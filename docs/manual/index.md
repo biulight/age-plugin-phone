@@ -6,25 +6,24 @@ slug: /
 
 # Phone-authorized age decryption
 
-Use `age-plugin-phone` with a compatible age client to encrypt files to a public recipient and approve decryption on your phone. The phone keeps the long-term decryption key; the desktop receives only the file key for the approved operation. Every unwrap requires fresh native phone verification.
+After pairing, you can encrypt a file on your computer with age even when your phone is offline. When you use the plugin to decrypt it on the paired computer, approve the request on your phone. The computer decrypts the file. The long-term decryption key stays on the phone, and each request needs a new approval.
 
-:::warning Limited technical beta
-This manual covers **0.1.0-beta.2**, published on September 11, 2026. The protocol v2 freeze starts at source `41dd48d`, after this Beta. Use synthetic or disposable data only, with an independently tested recovery recipient. Publication does not establish production safety or support for every device combination.
+:::warning Beta 2 is for testing only
+Use **0.1.0-beta.2** only with files you can afford to lose. Do not use it to protect real secrets. When you encrypt a test file, include both the phone recipient and a recipient for a separate recovery key. Check that the recovery key can open the file without the phone.
 :::
 
 ## Start here
 
-1. Check [supported platforms and prerequisites](support.md).
-2. Install on [Windows](installation/windows.md) or experimental [macOS](installation/macos.md).
-3. Complete [your first encryption and decryption](quick-start.md), including independent recovery.
+The tutorial pairs a Windows 11 or later x64 PC with an Android phone over USB. Both devices must meet the hardware requirements. macOS has an experimental source installation. There is no public iPhone package.
 
-Encryption uses a public **recipient** with `age -r`. Decryption uses a public **identity stub** with `age -i`, the paired desktop's intact state, and the phone. The stub alone is not a backup of the pairing or phone identity.
+1. Check [whether your computer and phone are supported](support.md).
+2. Follow the installation guide for [Windows](installation/windows.md) or [macOS](installation/macos.md).
+3. [Encrypt and decrypt your first test file](quick-start.md). You’ll open the same file once with phone approval and once with the recovery key.
 
-## After the first round trip
+## After your first test
 
-- Choose [Developer USB, foreground Wi-Fi, or experimental QR](guides/transports.md).
+- Explore [other ways to connect your phone](guides/transports.md).
 - Compare [phone and tag recipients](guides/recipients.md).
-- Configure [daily use and compatible applications](guides/applications.md).
-- Plan [upgrades, revocation, and recovery](guides/recovery.md) before replacing a device.
-
-The plugin is independent of Shine. Applications use the standard age interface; they do not need a plugin-specific service or ciphertext format. See [versions and limitations](reference/releases.md) before adopting a different release.
+- Use the plugin [with Shine or another age-compatible application](guides/applications.md).
+- Before replacing a device, read [how to recover your files](guides/recovery.md). The public identity stub on your computer is not a backup of your pairing or your phone key.
+- Before changing versions, check [compatibility and known limitations](reference/releases.md).
