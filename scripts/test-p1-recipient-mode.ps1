@@ -91,8 +91,11 @@ function Test-Preparation([string]$Mode,[bool]$WrongExport) {
             $r.Output="age1${exportMode}1${suffix}";return $r
         }
         if($File -eq 'fixture-age-keygen'){
-            if($Arguments[0] -eq '-o'){[IO.File]::WriteAllText($Arguments[1],'synthetic recovery')}
-            elseif($Arguments[0] -eq '-y'){$r.Output='age1recovery'}else{throw 'Unexpected keygen invocation'}
+            if ($Arguments.Count -eq 3 -and $Arguments[0] -ceq '-pq=false' -and $Arguments[1] -ceq '-o') {
+                [IO.File]::WriteAllText($Arguments[2],'synthetic recovery')
+            } elseif ($Arguments.Count -eq 2 -and $Arguments[0] -ceq '-y' -and (Test-Path -LiteralPath $Arguments[1] -PathType Leaf)) {
+                $r.Output='age1recovery'
+            } else { throw 'Expected explicit classic recovery key generation or recipient export.' }
             return $r
         }
         if($File -ne 'fixture-age'){throw 'Unexpected program'}

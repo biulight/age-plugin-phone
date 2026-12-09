@@ -338,7 +338,7 @@ where
         for (stanza_index, stanza) in stanzas.into_iter().enumerate() {
             if stanza.tag != STANZA_TAG
                 && stanza.tag != STANZA_TAG_V2
-                && stanza.tag != tag::STANZA_TAG
+                && tag::Version::from_tag(&stanza.tag).is_none()
             {
                 continue;
             }
@@ -366,7 +366,7 @@ where
 
         let mut public_match = None;
         for (position, (_, stanza)) in candidates.iter().enumerate() {
-            if stanza.tag != tag::STANZA_TAG {
+            if tag::Version::from_tag(&stanza.tag).is_none() {
                 continue;
             }
             let mut matched_key = None;
@@ -391,7 +391,7 @@ where
             continue;
         }
         if public_match.is_none() {
-            candidates.retain(|(_, stanza)| stanza.tag != tag::STANZA_TAG);
+            candidates.retain(|(_, stanza)| tag::Version::from_tag(&stanza.tag).is_none());
             if candidates.is_empty() {
                 continue;
             }
@@ -553,10 +553,9 @@ fn select_candidate<'a>(
         return Err(vec![internal("no phone identity was provided")]);
     }
 
-    if candidates
-        .iter()
-        .any(|(_, stanza)| stanza.tag == STANZA_TAG || stanza.tag == tag::STANZA_TAG)
-    {
+    if candidates.iter().any(|(_, stanza)| {
+        stanza.tag == STANZA_TAG || tag::Version::from_tag(&stanza.tag).is_some()
+    }) {
         if identities.len() != 1 || candidates.len() != 1 {
             return Err(candidates
                 .iter()
@@ -823,11 +822,15 @@ mod tests {
             }
         }
 
-        fn tag_stanza(&self, file_key: [u8; 16]) -> Stanza {
+        fn tag_stanza(&self, version: tag::Version, file_key: [u8; 16]) -> Stanza {
             let recipient = Recipient::parse(self.stub.recipient()).unwrap();
-            let stanza =
-                tag::wrap_with_ephemeral(&recipient, &file_key, &SecretKey::random(&mut OsRng))
-                    .unwrap();
+            let stanza = tag::wrap_version_with_ephemeral(
+                version,
+                &recipient,
+                &file_key,
+                &SecretKey::random(&mut OsRng),
+            )
+            .unwrap();
             Stanza {
                 tag: stanza.tag,
                 args: stanza.args,
@@ -860,22 +863,30 @@ mod tests {
         let other = Fixture::new();
         let missing = fixture.root.join("unavailable-private-state");
         let identities = [(0, fixture.stub.clone())];
-        let mut malformed = fixture.tag_stanza([1; 16]);
-        malformed.args.push("extra".into());
-        let results = unwrap_with_prepared_exchange(
-            &identities,
-            vec![
-                vec![other.tag_stanza([2; 16])],
-                vec![fixture.tag_stanza([3; 16]), malformed],
-            ],
-            || panic!("must not resolve private configuration"),
-            |_, _| -> Result<(), identity::Error> { panic!("must not prepare transport") },
-            |(), _, _| panic!("must not contact phone"),
-        )
-        .unwrap();
-        assert!(!results.contains_key(&0));
-        assert!(results[&1].is_err());
-        assert!(!missing.exists());
+        for version in [tag::Version::V1, tag::Version::V2] {
+            let mut malformed = fixture.tag_stanza(version, [1; 16]);
+            malformed.args.push("extra".into());
+            let results = unwrap_with_prepared_exchange(
+                &identities,
+                vec![
+                    vec![other.tag_stanza(version, [2; 16])],
+                    vec![fixture.tag_stanza(tag::Version::V1, [3; 16]), malformed],
+                    vec![Stanza {
+                        tag: "mlkem768p256tagv2".into(),
+                        args: vec![],
+                        body: vec![],
+                    }],
+                ],
+                || panic!("must not resolve private configuration"),
+                |_, _| -> Result<(), identity::Error> { panic!("must not prepare transport") },
+                |(), _, _| panic!("must not contact phone"),
+            )
+            .unwrap();
+            assert!(!results.contains_key(&0));
+            assert!(results[&1].is_err());
+            assert!(!results.contains_key(&2));
+            assert!(!missing.exists());
+        }
     }
 
     #[test]
@@ -900,36 +911,38 @@ mod tests {
         let fixture = Fixture::new();
         let mut missing = fixture.stub.clone();
         missing.desktop_id[0] ^= 1;
-        let results = unwrap_with_exchange(
-            &[(1, missing.clone()), (0, fixture.stub.clone())],
-            vec![vec![fixture.tag_stanza([7; 16])]],
-            &fixture.config,
-            |_, _| panic!("missing first pairing must not fall through"),
-        )
-        .unwrap();
-        assert!(results[&0].is_err());
-        for error in [
-            ExchangeError::Cancelled,
-            ExchangeError::Failed,
-            ExchangeError::ConnectionFailed,
-            ExchangeError::InvalidResponse,
-        ] {
-            let mut calls = 0;
+        for version in [tag::Version::V1, tag::Version::V2] {
             let results = unwrap_with_exchange(
-                &[(0, fixture.stub.clone()), (1, missing.clone())],
-                vec![vec![
-                    fixture.tag_stanza([7; 16]),
-                    fixture.selectable_stanza([7; 16]),
-                ]],
+                &[(1, missing.clone()), (0, fixture.stub.clone())],
+                vec![vec![fixture.tag_stanza(version, [7; 16])]],
                 &fixture.config,
-                |_, _| {
-                    calls += 1;
-                    Ok(Err(error))
-                },
+                |_, _| panic!("missing first pairing must not fall through"),
             )
             .unwrap();
             assert!(results[&0].is_err());
-            assert_eq!(calls, 1);
+            for error in [
+                ExchangeError::Cancelled,
+                ExchangeError::Failed,
+                ExchangeError::ConnectionFailed,
+                ExchangeError::InvalidResponse,
+            ] {
+                let mut calls = 0;
+                let results = unwrap_with_exchange(
+                    &[(0, fixture.stub.clone()), (1, missing.clone())],
+                    vec![vec![
+                        fixture.tag_stanza(version, [7; 16]),
+                        fixture.selectable_stanza([7; 16]),
+                    ]],
+                    &fixture.config,
+                    |_, _| {
+                        calls += 1;
+                        Ok(Err(error))
+                    },
+                )
+                .unwrap();
+                assert!(results[&0].is_err());
+                assert_eq!(calls, 1);
+            }
         }
     }
 
@@ -937,9 +950,10 @@ mod tests {
     fn tag_and_old_phone_use_same_signed_response_boundary() {
         let fixture = Fixture::new();
         let files = vec![
-            vec![fixture.tag_stanza([1; 16])],
+            vec![fixture.tag_stanza(tag::Version::V2, [1; 16])],
             vec![fixture.selectable_stanza([2; 16])],
             vec![fixture.stanza([3; 16])],
+            vec![fixture.tag_stanza(tag::Version::V1, [4; 16])],
         ];
         let mut calls = 0;
         let results = unwrap_with_exchange(
@@ -954,8 +968,8 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(calls, 3);
-        for (index, key) in [[1; 16], [2; 16], [3; 16]].iter().enumerate() {
+        assert_eq!(calls, 4);
+        for (index, key) in [[1; 16], [2; 16], [3; 16], [4; 16]].iter().enumerate() {
             use age_core::secrecy::ExposeSecret as _;
             let Ok(opened) = &results[&index] else {
                 panic!("expected authenticated file key")

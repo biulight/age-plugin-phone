@@ -19,7 +19,7 @@ macOS 的已记录基线为运行 macOS 26.6.2 的 MacBookPro18,3。Windows/Andr
 
 ## 工具与访问条件
 
-- 示例使用 age 1.3+。`rage` 是可替代的兼容客户端，无需同时安装。
+- 默认 phone 示例可使用 age 1.3.1 或 1.4.0。使用原生 tag 地址时，请核对[加密端版本](guides/recipients.md)。
 - 源码安装需要 Rust 1.88+，以及 Windows MSVC C++ Build Tools/Windows SDK 或 macOS Xcode Command Line Tools。
 - Developer USB 需要 Android platform-tools（`adb`）、USB 调试和明确的 ADB 授权。获准使用 ADB 的电脑对手机拥有比本应用所需更广的访问能力。
 - Wi-Fi 要求应用保持前台，并连接到可互通的本地 IPv4 网络；不支持后台唤醒。

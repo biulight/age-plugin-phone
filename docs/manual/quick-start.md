@@ -32,7 +32,7 @@ Generate a separate test recovery key and encrypt the file to both the phone and
 ```powershell
 $identityStub = "<printed-public-identity-stub-path>"
 $phoneRecipient = "<printed-recipient>"
-age-keygen -o .\recovery-test-identity.txt
+age-keygen -pq=false -o .\recovery-test-identity.txt
 $recoveryRecipient = age-keygen -y .\recovery-test-identity.txt
 Set-Content -NoNewline -Encoding utf8 .\probe.txt "synthetic beta probe"
 age -e -r $phoneRecipient -r $recoveryRecipient -o .\probe.txt.age .\probe.txt
@@ -64,7 +64,7 @@ Generate a separate test recovery key and encrypt the file to both the phone and
 ```sh
 identityStub='<printed-public-identity-stub-path>'
 phoneRecipient='<printed-recipient>'
-age-keygen -o recovery-test-identity.txt
+age-keygen -pq=false -o recovery-test-identity.txt
 recoveryRecipient=$(age-keygen -y recovery-test-identity.txt)
 printf '%s' 'synthetic beta probe' > probe.txt
 age -e -r "$phoneRecipient" -r "$recoveryRecipient" -o probe.txt.age probe.txt

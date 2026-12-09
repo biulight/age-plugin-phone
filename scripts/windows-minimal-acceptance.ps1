@@ -236,7 +236,7 @@ function Invoke-MinimalAcceptance {
         [IO.File]::WriteAllBytes($probe, [Text.Encoding]::UTF8.GetBytes('synthetic age-plugin-phone minimum regression'))
         $digest = (Get-FileHash -LiteralPath $probe).Hash
         $stage = 'encrypt'
-        $result = Invoke-AcceptanceProcess $AgeKeygenExe @('-o', $recovery)
+        $result = Invoke-AcceptanceProcess $AgeKeygenExe @('-pq=false', '-o', $recovery)
         if ($result.ExitCode -ne 0) { throw 'recovery_generation_failed' }
         $result = Invoke-AcceptanceProcess $AgeKeygenExe @('-y', $recovery)
         if ($result.ExitCode -ne 0 -or $result.Output.Trim() -cnotmatch '^age1[0-9a-z]+$') { throw 'recovery_recipient_failed' }

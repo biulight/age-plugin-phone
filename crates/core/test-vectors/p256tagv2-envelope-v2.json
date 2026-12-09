@@ -1,0 +1,21 @@
+{
+  "desktop_id_hex": "11111111111111111111111111111111",
+  "desktop_session_scalar": 5,
+  "desktop_signing_scalar": 1,
+  "expires_at_unix": 1000300,
+  "file_key_hex": "55555555555555555555555555555555",
+  "identity_id_hex": "22222222222222222222222222222222",
+  "identity_scalar": 3,
+  "now_unix": 1000000,
+  "phone_session_scalar": 6,
+  "phone_signing_scalar": 2,
+  "request_digest_base64": "5k/retubuas2fwSfymyDLcjMi9AN9t6oJlYvlCfw1Hc",
+  "request_id_hex": "33333333333333333333333333333333",
+  "request_nonce_hex": "4444444444444444444444444444444444444444444444444444444444444444",
+  "response_nonce_hex": "6666666666666666666666666666666666666666666666666666666666666666",
+  "schema": "age-plugin-phone/p256tagv2-envelope-test-vector/v2",
+  "signed_request_base64": "glkBG4sCAwFQMzMzMzMzMzMzMzMzMzMzM1AiIiIiIiIiIiIiIiIiIiIiUBERERERERERERERERERERFYIQJRWQt6UVFA0teEyFYIZo/f74yC/R9b5SQhVUoNw9Az7YNpcDI1NnRhZ3YygmZlQkxONmd4V0JPSlRTalV5MEkrN29DM2VaWjdtSzlBREgrTGJlRldXNzFDVEFrUnJBd2hTNFBGWFdreGpQTWNaMys1ZjJvWXRkazc4bHNQekR1QUZYRUxDUHhoTzJNWVggfyorYBX4JQ5EpUGw5r4/QMiTbCnufzVtdJZHMYB2jY1YIEREREREREREREREREREREREREREREREREREREREREREGgAPQ2xrdGVzdCBjYWxsZXJYQGvop8URYLSpg1N7gisGh+LIfXdtoh8wODwSaUHGjF30SyEx06aXcKHMnOYCMyTrq3QLOEi60mWddOUx3Z29eF0",
+  "signed_response_base64": "gljAigIEAVAzMzMzMzMzMzMzMzMzMzMzWCDmT+t625u5qzZ/BJ/KbIMtyMyL0A323qgmVi+UJ/DUd1AiIiIiIiIiIiIiIiIiIiIiUBERERERERERERERERERERFYIQKwGhcqdqRgLJLTJCy4l93jAkx0DeuyFbTGsKrpPCKRqVggZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZYIHu8Dm4yple7KxYFfZeBPo+wZXBa6RreVnPTB8ClOzzXWEAPI76ex1F6Iy3AEjogDsGvwyhktgRW2F3tWCxI5h3iz17GR+HuT3/29oFZzIry44YjNXnQV85IZzPo61EYOYgh",
+  "stanza_ephemeral_scalar": 4,
+  "warning": "All values are public deterministic test data and must never be used for real keys or requests."
+}

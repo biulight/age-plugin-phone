@@ -241,11 +241,25 @@ jobs:
   released-client-interoperability:
     needs: rust
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - age: "1.3.1"
+            age_sha256: bdc69c09cbdd6cf8b1f333d372a1f58247b3a33146406333e30c0f26e8f51377
+            rage: "0.12.1"
+            rage_sha256: c5d7ab41fbf1213590e89721fd2b8eb122e84518c155ce35866f1c5759a3a29f
+            stanza: p256tag
+          - age: "1.4.0"
+            age_sha256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+            rage: "0.13.0"
+            rage_sha256: b1b17f1be957953f92540527cbf1deca282a58cba780221d5762483580d4a7af
+            stanza: p256tagv2
     env:
-      AGE_VERSION: "1.3.1"
-      AGE_SHA256: bdc69c09cbdd6cf8b1f333d372a1f58247b3a33146406333e30c0f26e8f51377
-      RAGE_VERSION: "0.12.1"
-      RAGE_SHA256: c5d7ab41fbf1213590e89721fd2b8eb122e84518c155ce35866f1c5759a3a29f
+      AGE_VERSION: ${{ matrix.age }}
+      AGE_SHA256: ${{ matrix.age_sha256 }}
+      RAGE_VERSION: ${{ matrix.rage }}
+      RAGE_SHA256: ${{ matrix.rage_sha256 }}
+      P256TAG_EXPECTED_STANZA: ${{ matrix.stanza }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

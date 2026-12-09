@@ -22,7 +22,8 @@ import javax.crypto.spec.SecretKeySpec
 internal object TaggedRecipientCrypto {
     const val STANZA_TAG = "phone-p256-v1"
     const val STANZA_TAG_V2 = "phone-p256-v2"
-    const val STANDARD_TAG = "p256tag"
+    private const val STANDARD_TAG = "p256tag"
+    private const val STANDARD_TAG_V2 = "p256tagv2"
     const val FILE_KEY_BYTES = 16
     private const val POINT_BYTES = 33
     private const val BODY_BYTES = 32
@@ -43,7 +44,9 @@ internal object TaggedRecipientCrypto {
         val tag: String,
         val args: List<String>,
         val body: ByteArray,
-    )
+    ) {
+        val isStandardTag get() = tag == STANDARD_TAG || tag == STANDARD_TAG_V2
+    }
 
     class InvalidStanzaException : GeneralSecurityException()
 
@@ -123,7 +126,7 @@ internal object TaggedRecipientCrypto {
         val secret = agree(identityPrivate, parsed.ephemeralPublic)
         return try {
             open(
-                parsed.version,
+                stanza.tag,
                 secret,
                 parsed.ephemeralBytes,
                 encodeCompressed(identityPublic),
@@ -142,7 +145,7 @@ internal object TaggedRecipientCrypto {
         val parsed = parse(stanza)
         requireMatchingTag(identityPublic, stanza)
         return open(
-            parsed.version,
+            stanza.tag,
             sharedSecret,
             parsed.ephemeralBytes,
             encodeCompressed(identityPublic),
@@ -151,24 +154,23 @@ internal object TaggedRecipientCrypto {
     }
 
     fun parse(stanza: Stanza): ParsedStanza {
-        val version = when {
-            stanza.tag == STANDARD_TAG && stanza.args.size == 2 -> 3
-            stanza.tag == STANZA_TAG && stanza.args.size == 1 -> 1
-            stanza.tag == STANZA_TAG_V2 && stanza.args.size == 2 -> 2
-            stanza.tag == STANZA_TAG || stanza.tag == STANZA_TAG_V2 ->
-                throw InvalidStanzaException()
+        val argumentCount = when (stanza.tag) {
+            STANZA_TAG -> 1
+            STANZA_TAG_V2, STANDARD_TAG, STANDARD_TAG_V2 -> 2
             else -> throw InvalidStanzaException()
         }
-        if (stanza.body.size != BODY_BYTES) throw InvalidStanzaException()
-        val encoded = stanza.args[if (version == 3) 1 else 0]
-        if (version == 3) canonicalBase64(stanza.args[0], 4)
+        if (stanza.args.size != argumentCount || stanza.body.size != BODY_BYTES) throw InvalidStanzaException()
+        val encoded = if (stanza.isStandardTag) {
+            canonicalBase64(stanza.args[0], 4)
+            stanza.args[1]
+        } else stanza.args[0]
         val ephemeral = try {
             base64Decoder.decode(encoded)
         } catch (_: IllegalArgumentException) {
             throw InvalidStanzaException()
         }
         if (base64Encoder.encodeToString(ephemeral) != encoded) throw InvalidStanzaException()
-        if (version == 2) {
+        if (stanza.tag == STANZA_TAG_V2) {
             val selection = try {
                 base64Decoder.decode(stanza.args[1])
             } catch (_: IllegalArgumentException) {
@@ -182,8 +184,8 @@ internal object TaggedRecipientCrypto {
             }
             selection.fill(0)
         }
-        val publicKey = if (version == 3) decodeUncompressed(ephemeral) else decodeCompressed(ephemeral)
-        return ParsedStanza(version, publicKey, ephemeral, stanza.body.copyOf())
+        val publicKey = if (stanza.isStandardTag) decodeUncompressed(ephemeral) else decodeCompressed(ephemeral)
+        return ParsedStanza(publicKey, ephemeral, stanza.body.copyOf())
     }
 
     fun encodeRecipient(publicKey: PublicKey): String {
@@ -255,13 +257,12 @@ internal object TaggedRecipientCrypto {
     }
 
     data class ParsedStanza(
-        val version: Int,
         val ephemeralPublic: PublicKey,
         val ephemeralBytes: ByteArray,
         val body: ByteArray,
     )
 
-    private val HPKE_INFO = "age-encryption.org/p256tag".toByteArray(Charsets.US_ASCII)
+    private fun hpkeInfo(tag: String) = "age-encryption.org/$tag".toByteArray(Charsets.US_ASCII)
     private val HPKE_KEM = byteArrayOf(75, 69, 77, 0, 16)
     private val HPKE_SUITE = byteArrayOf(72, 80, 75, 69, 0, 16, 0, 1, 0, 3)
 
@@ -285,10 +286,11 @@ internal object TaggedRecipientCrypto {
     }
 
     fun requireMatchingTag(key: PublicKey, stanza: Stanza) {
-        if (stanza.tag != STANDARD_TAG) return
+        if (!stanza.isStandardTag) return
         val parsed = parse(stanza)
         val hash = MessageDigest.getInstance("SHA-256").digest(encodeCompressed(key))
-        val tag = hmac(HPKE_INFO, parsed.ephemeralBytes + hash.copyOfRange(0, 4))
+        val digest = if (stanza.tag == STANDARD_TAG) hash.copyOf(4) else hash
+        val tag = hmac(hpkeInfo(stanza.tag), parsed.ephemeralBytes + digest)
         if (!MessageDigest.isEqual(tag.copyOfRange(0, 4), canonicalBase64(stanza.args[0], 4))) throw AuthenticationException()
     }
 
@@ -309,7 +311,7 @@ internal object TaggedRecipientCrypto {
         return try { full.copyOf(size) } finally { full.fill(0); input.fill(0) }
     }
 
-    private fun hpkeOpen(dh: ByteArray, enc: ByteArray, recipient: ByteArray, body: ByteArray): ByteArray {
+    private fun hpkeOpen(infoBytes: ByteArray, dh: ByteArray, enc: ByteArray, recipient: ByteArray, body: ByteArray): ByteArray {
         if (dh.size != 32) throw InvalidStanzaException()
         val secrets = ArrayList<ByteArray>()
         fun keep(value: ByteArray): ByteArray = value.also { secrets.add(it) }
@@ -317,7 +319,7 @@ internal object TaggedRecipientCrypto {
             val eae = keep(hpkeExtract(HPKE_KEM, byteArrayOf(), "eae_prk", dh))
             val shared = keep(hpkeExpand(HPKE_KEM, eae, "shared_secret", enc + encodeUncompressed(decodeCompressed(recipient)), 32))
             val psk = keep(hpkeExtract(HPKE_SUITE, byteArrayOf(), "psk_id_hash", byteArrayOf()))
-            val info = keep(hpkeExtract(HPKE_SUITE, byteArrayOf(), "info_hash", HPKE_INFO))
+            val info = keep(hpkeExtract(HPKE_SUITE, byteArrayOf(), "info_hash", infoBytes))
             val context = keep(byteArrayOf(0) + psk + info)
             val secret = keep(hpkeExtract(HPKE_SUITE, shared, "secret", byteArrayOf()))
             val key = keep(hpkeExpand(HPKE_SUITE, secret, "key", context, 32))
@@ -397,13 +399,18 @@ internal object TaggedRecipientCrypto {
     }
 
     private fun open(
-        version: Int,
+        tag: String,
         sharedSecret: ByteArray,
         ephemeralPublic: ByteArray,
         recipientPublic: ByteArray,
         body: ByteArray,
     ): ByteArray {
-        if (version == 3) return hpkeOpen(sharedSecret, ephemeralPublic, recipientPublic, body)
+        val version = when (tag) {
+            STANDARD_TAG, STANDARD_TAG_V2 -> return hpkeOpen(hpkeInfo(tag), sharedSecret, ephemeralPublic, recipientPublic, body)
+            STANZA_TAG -> 1
+            STANZA_TAG_V2 -> 2
+            else -> throw InvalidStanzaException()
+        }
         val info = if (version == 2) FILE_KEY_KDF_INFO_V2 else KDF_INFO
         val key = deriveKey(sharedSecret, ephemeralPublic, recipientPublic, info)
         return try {

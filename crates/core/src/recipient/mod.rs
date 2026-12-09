@@ -444,7 +444,7 @@ pub fn unwrap_file_key(
     identity: &SecretKey,
     stanza: &TaggedStanza,
 ) -> Result<Zeroizing<[u8; FILE_KEY_BYTES]>, Error> {
-    if stanza.tag == tag::STANZA_TAG {
+    if tag::Version::from_tag(&stanza.tag).is_some() {
         return tag::unwrap(identity, stanza);
     }
     let parsed = ParsedStanza::parse(stanza)?;
@@ -516,7 +516,7 @@ pub fn matches_stanza_v2(
 /// Returns an error for an unknown tag, wrong argument or body length, non-canonical Base64, or an
 /// invalid P-256 ephemeral point.
 pub fn validate_stanza(stanza: &TaggedStanza) -> Result<(), Error> {
-    if stanza.tag == tag::STANZA_TAG {
+    if tag::Version::from_tag(&stanza.tag).is_some() {
         return tag::parse(stanza).map(|_| ());
     }
     ParsedStanza::parse(stanza).map(|_| ())

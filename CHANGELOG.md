@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Accept tagged P-256 files from age 1.4.0 and rage 0.13.0 with updated desktop and phone
+  endpoints. Existing addresses, pairings and legacy tagged files remain usable.
 - Prepared the [Beta 3 maintenance candidate](docs/releases/v0.1.0-beta.3.md) for exact-package
   testing of Android foreground Wi-Fi recovery. The iOS store now rejects an out-of-range replay
   capacity without terminating the app or replacing the corrupt record.

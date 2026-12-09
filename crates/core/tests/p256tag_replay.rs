@@ -24,8 +24,16 @@ fn public(n: u8) -> [u8; 33] {
 
 #[test]
 fn tag_consumption_survives_cancellation_restart_and_authenticated_response() {
-    let vector: serde_json::Value =
-        serde_json::from_str(include_str!("../test-vectors/p256tag-envelope-v2.json")).unwrap();
+    for json in [
+        include_str!("../test-vectors/p256tag-envelope-v2.json"),
+        include_str!("../test-vectors/p256tagv2-envelope-v2.json"),
+    ] {
+        check_consumption(json);
+    }
+}
+
+fn check_consumption(json: &str) {
+    let vector: serde_json::Value = serde_json::from_str(json).unwrap();
     let request = SignedUnwrapRequest::decode(
         &B64.decode(vector["signed_request_base64"].as_str().unwrap())
             .unwrap(),

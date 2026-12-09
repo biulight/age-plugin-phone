@@ -307,3 +307,46 @@ one iPhone Face ID and no Mac Touch ID; the reverse SE-only ciphertext caused on
 no iPhone Face ID. Both outputs matched. The owner confirmed all prompt observations. This closes
 the scoped mixed-recipient and matching-plugin selection row for macOS/iPhone without treating the
 4-byte public tag as authorization or adding a fallback identity.
+
+## Unreleased P-256 tag compatibility — 2026-12-10
+
+At `44d2a08`, the same synthetic public tag recipient and stub were given to four released
+macOS ARM64 clients. With an empty plugin state directory, age 1.3.1 and rage 0.12.1
+selected the legacy stanza and reported unavailable desktop state. Age 1.4.0 and rage 0.13.0
+emitted `p256tagv2` and reported no matching identity. The modified plugin reached the state
+check in all four cases. The independent software-fixture test authenticated the header and
+payload from each client. Its encryption process had no plugins on PATH.
+
+A separate end-to-end run used the locally built macOS desktop and the side-by-side
+Android ARM64 `.wifipoc` debug package on one SM-F9660. The installed APK matched
+SHA-256 `65e2689f2938b4920afb7b2ee5c26242ba1c013eb8ced09e091bdaa373caae0d`.
+The desktop executable matched `43e554a73e9fd25acf3cf55d2dc1912a3c6a5117b8e7ed65ca13f42bc80b9cca`.
+The owner compared the complete pairing fingerprint. All files used the same phone identity
+and pairing over foreground Wi-Fi. Independent recovery passed for each synthetic file
+before the phone checks.
+
+| Client and file | Owner-observed native prompt | Desktop result |
+| --- | --- | --- |
+| age 1.4.0, `p256tagv2` | Approved | Exit 0, 51 bytes identical to input |
+| rage 0.13.0, `p256tagv2` | Cancelled | Exit 1, zero output bytes |
+| Same rage file, fresh request | Approved | Exit 0, 51 bytes identical to input |
+| age 1.3.1, `p256tag` | Approved | Exit 0, 51 bytes identical to input |
+
+The owner confirmed four separate prompts. Windows provided the USB connection for APK
+installation. The decrypting desktop was macOS. iOS coverage for this extension is compilation,
+host vectors and signed-envelope conformance. Durable replay after restart and expiry were
+tested with host fixtures. The published Beta 3 packages retain their original capabilities.
+
+### Windows decryption follow-up — 2026-12-10
+
+Windows 11 x64 (build 22631) ran the age clients and the locally compiled plugin
+(SHA-256 `7ce6c4a095d06318c257826c3f830a265426053f6eec167564954b3efb984cc8`).
+The owner confirmed the full fingerprint of a new Windows TPM-backed pairing. The exported
+tag recipient matched the previous macOS run. The same SM-F9660 test APK and the same three
+ciphertext files were used over foreground Wi-Fi.
+
+The owner observed four separate prompts in the order shown in the table above. On Windows,
+age 1.4.0 returned the expected 51 bytes after approval. Cancelling rage 0.13.0 produced
+exit 1 and zero output bytes. A fresh request for that same file then succeeded. Finally,
+age 1.3.1 opened the legacy stanza with the same phone identity. Each successful output
+matched the original sample digest. No ADB reverse rules remained after the run.

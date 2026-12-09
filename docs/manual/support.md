@@ -19,7 +19,7 @@ The recorded macOS baseline is MacBookPro18,3 on macOS 26.6.2. Windows/Android a
 
 ## Tools and access
 
-- Install age 1.3+ for the examples. `rage` is an alternative compatible client, not an additional prerequisite.
+- The default phone examples work with age 1.3.1 and 1.4.0. For native tag addresses, check the [encrypting client version](guides/recipients.md).
 - Source installation requires Rust 1.88+, plus Windows MSVC C++ Build Tools/Windows SDK or macOS Xcode Command Line Tools.
 - Developer USB requires Android platform-tools (`adb`), USB debugging, and explicit ADB authorization. An authorized ADB host has broader phone access than this application needs.
 - Wi-Fi requires the app to remain in the foreground on a reachable local IPv4 network. It does not wake the phone in the background.

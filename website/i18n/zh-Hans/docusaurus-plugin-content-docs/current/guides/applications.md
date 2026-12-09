@@ -22,7 +22,7 @@ age -d -i '<identity-stub-path>' -o recovered.txt example.age
 
 Shine 使用标准 age CLI，不需要 `rage`。按照 [Shine 环境指南](https://biulight.github.io/shine/zh-Hans/guides/environment)和[配置参考](https://biulight.github.io/shine/zh-Hans/reference/configuration)配置公开收件人及本地身份存根路径。使用其手机引导配置流程前，先核对已安装的 Shine 版本。在加密配置中保留独立恢复收件人。
 
-其他应用同样需要这两类值，以及可交互的 age 插件调用路径。如果使用 [tag 模式](recipients.md)，应用必须支持原生 tag 收件人，并在加密端使用 age 1.3+。接入不会引入另一套手机插件协议或密文格式。
+其他应用同样需要这两类值，以及可交互的 age 插件调用路径。如果使用 [tag 模式](recipients.md)，请核对应用实际调用的加密客户端版本。接入不会引入另一套手机插件协议或密文格式。
 
 对于图形应用，需要单独检查它继承的可执行文件路径、摄像头与网络权限以及连接设置，不能直接套用终端验证结果。USB 和 Wi-Fi 的插件提示默认静默；`AGE_PLUGIN_PHONE_MESSAGES=1` 可启用不含载荷的提示。QR 仍会显示，因为手机必须扫描请求。详情见[环境变量参考](../reference/commands.md)。
 
