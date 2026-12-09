@@ -177,7 +177,7 @@ jobs:
         run: ./gradlew :tauri-plugin-phone-identity:testDebugUnitTest --no-daemon
 
   ios:
-    runs-on: macos-26-intel
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
