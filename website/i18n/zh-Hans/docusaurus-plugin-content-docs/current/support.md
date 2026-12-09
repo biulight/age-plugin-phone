@@ -15,11 +15,11 @@ sidebar_position: 2
 | iOS | 已有 iOS 17+ 开发设备群组，使用 Secure Enclave 与 Face ID/Touch ID | 不提供外部 iOS 安装包或 TestFlight 分发；不支持 Developer USB |
 | Linux 桌面 | 本 Beta 没有受支持的手机解密配置路径 | 可移植构建或测试不能证明桌面硬件密钥支持 |
 
-macOS 的已记录基线为运行 macOS 26.6.2 的 MacBookPro18,3。Windows/Android 和 macOS/Android 的 Developer USB、前台 Wi-Fi 有限定范围的记录；iPhone 群组使用前台 Wi-Fi。这些观察不能证明所有组合或另行发布的 Beta 2 安装包组合通过验收。使用确切发布包重复多身份回归测试仍待完成。
+macOS 的已记录基线为运行 macOS 26.6.2 的 MacBookPro18,3。Windows/Android 和 macOS/Android 的 Developer USB、前台 Wi-Fi 有限定范围的记录；iPhone 群组使用前台 Wi-Fi。这些观察不能证明所有组合通过验收。Beta 3 签名包的真机验收覆盖一台 Windows 电脑和一台三星手机。已测场景与升级限制见[版本与已知限制](reference/releases.md)。
 
 ## 工具与访问条件
 
-- 示例使用 age 1.3+。`rage` 是可替代的兼容客户端，无需同时安装。
+- 默认 phone 示例可使用 age 1.3.1 或 1.4.0。使用原生 tag 地址时，请核对[加密端版本](guides/recipients.md)。
 - 源码安装需要 Rust 1.88+，以及 Windows MSVC C++ Build Tools/Windows SDK 或 macOS Xcode Command Line Tools。
 - Developer USB 需要 Android platform-tools（`adb`）、USB 调试和明确的 ADB 授权。获准使用 ADB 的电脑对手机拥有比本应用所需更广的访问能力。
 - Wi-Fi 要求应用保持前台，并连接到可互通的本地 IPv4 网络；不支持后台唤醒。

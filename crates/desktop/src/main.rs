@@ -240,7 +240,7 @@ fn main() -> io::Result<()> {
             println!("mobile_identity: android_strongbox_or_ios_secure_enclave");
             println!("age_recipient_v1: available");
             println!(
-                "tagged_recipient: p256tag; encryption requires age 1.3+; public testable tag; phone remains default"
+                "tagged_recipient: p256tag, p256tagv2; encryption requires age 1.3+; public testable tag; phone remains default"
             );
             println!(
                 "age_identity_v1: implemented_requires_paired_hardware_and_fresh_phone_verification"

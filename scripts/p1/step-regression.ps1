@@ -66,7 +66,7 @@ if ($Case -eq 'prepare') {
     New-Item -ItemType Directory $work | Out-Null
     $plain=Join-Path $work 'synthetic.bin'; $cipher=Join-Path $work 'synthetic.age'; $recovery=Join-Path $work 'recovery.txt'
     [IO.File]::WriteAllBytes($plain,[Security.Cryptography.RandomNumberGenerator]::GetBytes(128))
-    $r=Invoke-AcceptanceProcess $keygen @('-o',$recovery); if($r.ExitCode -ne 0){throw 'Recovery creation failed'}
+    $r=Invoke-AcceptanceProcess $keygen @('-pq=false','-o',$recovery); if($r.ExitCode -ne 0){throw 'Recovery creation failed'}
     $r=Invoke-AcceptanceProcess $keygen @('-y',$recovery); if($r.ExitCode -ne 0){throw 'Recovery recipient failed'}
     $r=Invoke-AcceptanceProcess $age @('-e','-r',$selected.recipient,'-r',$r.Output.Trim(),'-o',$cipher,$plain)
     if($r.ExitCode -ne 0){throw 'Synthetic encryption failed'}

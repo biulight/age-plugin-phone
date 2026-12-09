@@ -98,7 +98,7 @@ struct IdentityPublicMetadata {
             signedRequest: b64(offline["signed_request_base64"] as! String),
             now: (offline["now_unix"] as! NSNumber).uint64Value)
 
-        for name in ["offline-envelope-v2.json", "p256tag-envelope-v2.json", "phone-v2-envelope.json"] {
+        for name in ["offline-envelope-v2.json", "p256tag-envelope-v2.json", "p256tagv2-envelope-v2.json", "phone-v2-envelope.json"] {
             let vector = try json(name)
             let request = try OfflineEnvelopeCrypto.verifyRequest(b64(vector["signed_request_base64"] as! String),
                 desktopId: offer.desktopId, identityId: metadata.identityId,
@@ -107,8 +107,8 @@ struct IdentityPublicMetadata {
             let (version, ephemeral, _) = try TaggedRecipientCrypto.parse(request.stanza)
             let secret = try identity.sharedSecretFromKeyAgreement(with: ephemeral)
             let opened: Data
-            if version == 3 {
-                opened = try P256Tag.open(secret: secret, recipient: identity.publicKey,
+            if let tagVersion = P256Tag.Version(rawValue: request.stanza.tag) {
+                opened = try P256Tag.open(version: tagVersion, secret: secret, recipient: identity.publicKey,
                     arguments: request.stanza.arguments, body: request.stanza.body)
             } else {
                 opened = try TaggedRecipientCrypto.openPhone(stanza: request.stanza, secret: secret, recipient: identity.publicKey)
@@ -165,6 +165,6 @@ struct IdentityPublicMetadata {
             count += 1
         }
         precondition(count == 18)
-        print("Swift production pairing, three envelope fixtures and \(count) inbound rejection cases passed")
+        print("Swift production pairing, four envelope fixtures and \(count) inbound rejection cases passed")
     }
 }

@@ -38,11 +38,19 @@ class TaggedRecipientCryptoTest {
 
     @Test
     fun standardP256TagVectorAndFailures() {
-        val v = ObjectMapper().readTree(requireNotNull(javaClass.classLoader?.getResourceAsStream("p256tag.json")))
+        for (tag in listOf("p256tag", "p256tagv2")) checkStandardVector(tag)
+    }
+
+    private fun checkStandardVector(tag: String) {
+        val v = ObjectMapper().readTree(requireNotNull(javaClass.classLoader?.getResourceAsStream("$tag.json")))
         val identity = keyPair(v["identity_scalar_hex"].asText())
         val node = v["stanza"]
-        val stanza = TaggedRecipientCrypto.Stanza("p256tag", node["args"].map { it.asText() }, Base64.getDecoder().decode(node["body_base64"].asText()))
+        val stanza = TaggedRecipientCrypto.Stanza(tag, node["args"].map { it.asText() }, Base64.getDecoder().decode(node["body_base64"].asText()))
         assertArrayEquals(hex(v["file_key_hex"].asText()), TaggedRecipientCrypto.unwrap(identity.private, identity.public, stanza))
+        val otherTag = if (tag == "p256tag") "p256tagv2" else "p256tag"
+        assertThrows(TaggedRecipientCrypto.AuthenticationException::class.java) {
+            TaggedRecipientCrypto.unwrap(identity.private, identity.public, stanza.copy(tag = otherTag))
+        }
         val parsed = TaggedRecipientCrypto.parse(stanza)
         val agreement = javax.crypto.KeyAgreement.getInstance("ECDH")
         agreement.init(identity.private)

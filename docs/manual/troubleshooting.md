@@ -32,7 +32,7 @@ age-plugin-phone wifi-doctor --identity-stub '<identity-stub-path>'
 
 Use the first command while the phone is waiting for new pairing, or the second for an existing pairing. It creates no pairing or unwrap request. Exit 0 means exactly one matching source; nonzero means failure. Multiple replies are an error, not a reason to choose an arbitrary phone.
 
-On Windows, use the reviewed `windows-wifi-firewall.ps1` helper from the Beta 2 ZIP (beside the executable) or its matching source checkout. In PowerShell, select the exact installed executable and physical interface:
+On Windows, use the reviewed `windows-wifi-firewall.ps1` helper from the Beta 3 ZIP (beside the executable) or its matching source checkout. In PowerShell, select the exact installed executable and physical interface:
 
 ```powershell
 Get-Command age-plugin-phone.exe -All | Select-Object Source
@@ -67,7 +67,7 @@ Do not overwrite an existing stub. Use [resume or cleanup](guides/recovery.md) f
 
 ## Tag decryption fails
 
-Confirm age 1.3+ on the encrypting machine and compatible desktop/phone Beta versions. Keep using the original public stub and paired desktop. An old phone rejects tag stanzas. Exporting another address does not convert an existing file or authorize fallback. See [recipient choices](guides/recipients.md).
+Check the client used for encryption. For a tag address, age 1.4.0 and rage 0.13.0 produce files that Beta 3 cannot open through the phone. Use a recovery identity included during encryption. For legacy tagged files, keep the original stub and check the paired desktop and phone. See [recipient choices](guides/recipients.md).
 
 ## Report an unresolved problem
 

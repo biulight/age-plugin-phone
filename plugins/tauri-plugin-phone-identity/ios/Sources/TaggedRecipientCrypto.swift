@@ -38,7 +38,7 @@ enum TaggedRecipientCrypto {
     }
 
     static func parse(_ stanza: RecipientStanza) throws -> (Int, P256.KeyAgreement.PublicKey, Data) {
-        if stanza.tag == "p256tag" {
+        if P256Tag.Version(rawValue: stanza.tag) != nil {
             let key = try P256Tag.parse(arguments: stanza.arguments, body: stanza.body)
             return (3, key, key.x963Representation)
         }
@@ -70,13 +70,13 @@ enum TaggedRecipientCrypto {
         stanza: RecipientStanza,
         identity: SecureEnclave.P256.KeyAgreement.PrivateKey
     ) throws -> Data {
-        let (version, ephemeral, _) = try parse(stanza)
-        if version == 3 {
-            guard try P256Tag.matches(recipient: identity.publicKey, arguments: stanza.arguments, body: stanza.body) else {
+        let (_, ephemeral, _) = try parse(stanza)
+        if let version = P256Tag.Version(rawValue: stanza.tag) {
+            guard try P256Tag.matches(version: version, recipient: identity.publicKey, arguments: stanza.arguments, body: stanza.body) else {
                 throw TaggedRecipientError.authentication
             }
             let secret = try identity.sharedSecretFromKeyAgreement(with: ephemeral)
-            return try P256Tag.open(secret: secret, recipient: identity.publicKey, arguments: stanza.arguments, body: stanza.body)
+            return try P256Tag.open(version: version, secret: secret, recipient: identity.publicKey, arguments: stanza.arguments, body: stanza.body)
         }
         let secret = try identity.sharedSecretFromKeyAgreement(with: ephemeral)
         return try openPhone(stanza: stanza, secret: secret, recipient: identity.publicKey)

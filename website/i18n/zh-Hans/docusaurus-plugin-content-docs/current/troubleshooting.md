@@ -32,7 +32,7 @@ age-plugin-phone wifi-doctor --identity-stub '<identity-stub-path>'
 
 手机等待新配对时使用第一条，已有配对使用第二条。命令不创建配对或解包请求。退出码 0 表示恰好一个匹配来源，非零表示失败。多个响应属于错误，不能任意挑选一部手机。
 
-Windows 可使用 Beta 2 ZIP 中位于可执行文件旁的 `windows-wifi-firewall.ps1`，或匹配源码版本的该脚本。在 PowerShell 中选定实际安装的可执行文件与物理接口：
+Windows 可使用 Beta 3 ZIP 中位于可执行文件旁的 `windows-wifi-firewall.ps1`，或匹配源码版本的该脚本。在 PowerShell 中选定实际安装的可执行文件与物理接口：
 
 ```powershell
 Get-Command age-plugin-phone.exe -All | Select-Object Source
@@ -67,7 +67,7 @@ $helper = '<absolute-path-to-windows-wifi-firewall.ps1>'
 
 ## Tag 解密失败
 
-确认加密端使用 age 1.3+，电脑和手机使用兼容的 Beta 版本。继续使用原公开存根与已配对电脑。旧手机应用会拒绝 tag 密文段。导出另一个地址不会转换已有文件，也不授权回退。请参阅[收件人选择](guides/recipients.md)。
+先检查加密时使用的客户端。对 tag 地址，age 1.4.0 和 rage 0.13.0 生成的文件无法通过 Beta 3 手机端解密，请使用加密时加入的恢复身份。对于旧版 tag 文件，保留原存根并检查已配对电脑与手机。参见[收件人选择](guides/recipients.md)。
 
 ## 报告未解决的问题
 

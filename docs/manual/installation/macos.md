@@ -13,7 +13,7 @@ Install Rust 1.88+ and Xcode Command Line Tools with the macOS SDK and Swift com
 
 ```sh
 xcrun swiftc --version
-cargo install age-plugin-phone --version 0.1.0-beta.2 --locked
+cargo install age-plugin-phone --version 0.1.0-beta.3 --locked
 age-plugin-phone --version
 age-plugin-phone status
 ```
@@ -22,10 +22,10 @@ Cargo places the executable in its normal `bin` directory. Include that director
 
 ## Prepare Android and age
 
-Install the signed Android ARM64 APK from [Beta 2](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.2). Compare its checksum with the release file before installation:
+Install the signed Android ARM64 APK from [Beta 3](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3). Compare its checksum with the release file before installation:
 
 ```sh
-shasum -a 256 age-plugin-phone-0.1.0-beta.2-android-arm64.apk
+shasum -a 256 age-plugin-phone-0.1.0-beta.3-android-arm64.apk
 ```
 
 Open the app. On first use, select **Create StrongBox identity** and complete the native flow; if an identity already exists, preserve it. Confirm StrongBox identity availability. Preserve existing app data when upgrading. Install [age](https://github.com/FiloSottile/age#installation) 1.3+ and Android SDK platform-tools, then check:

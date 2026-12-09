@@ -1,5 +1,11 @@
 # Beta release readiness
 
+## Beta 3 maintenance release
+
+Published December 9, 2026. The [release record](releases/v0.1.0-beta.3.md) binds the signed
+Windows/Android package hashes, scoped device results, registry publication and exclusions.
+Beta 3 targets frozen suite 1. The newer `p256tagv2` capability is post-release work.
+
 ## Beta 2 maintenance release
 
 Date: 2026-09-11. Version: `0.1.0-beta.2`. Status: **published for limited technical testing**.
@@ -78,13 +84,12 @@ passed all eight jobs. That run predates the newly configured `acceptance-toolin
 it is not evidence that the new CI steps have already executed. The
 [candidate record](android-wifi-network-recovery.md) separates the first local fix from
 R2, including 87 Android JVM tests, signed in-place installation, scoped physical results,
-and the source-to-installed-package hash chain. The latest published artifacts remain Beta 2;
+and the source-to-installed-package hash chain. At the time of this October run, the published artifacts were Beta 2;
 merged code and local fixed APKs do not replace or certify those published bytes.
 
 The CI matrix merged in PR #24 runs synthetic replay/negative tests in normal and optimized Python,
 Windows checked-ADB failure fixtures, and the three archived-evidence validators. Its
-uploaded tool-run records are automated evidence, not fresh phone verification. The current
-follow-up adds a fourth archive and recipient-mode fixtures; those additions await hosted CI.
+uploaded tool-run records are automated evidence, not fresh phone verification. The October follow-up added a fourth archive and recipient-mode fixtures, subsequently exercised by Beta 3 source CI.
 
 The subsequent [merged-main CI](https://github.com/biulight/age-plugin-phone/actions/runs/40851959029)
 passed all 11 jobs for `be46c54`, including all three P1 platforms. The
@@ -102,11 +107,10 @@ Maintenance-candidate acceptance:
 - [x] Reconcile Wi-Fi cancellation, timeout, hostile first connection, successful-request replay,
   peer disconnect, paused-listener/no-fallback and explicit USB recovery on the same pair.
   Background recovery is linked to the earlier R2 same-hash evidence, not rerun in this session.
-- [ ] Review the follow-up tooling/evidence changes and observe their hosted CI. Local Python and
-  PowerShell records are not hosted CI results for these new changes.
-- [ ] Choose and build/sign a new immutable maintenance version, then run its exact-artifact smoke
-  before publication. Existing R2 acceptance cannot certify future bytes. Do not overwrite Beta 2
-  or relabel its reproduced failure as passed.
+- [x] The follow-up tooling and evidence checks ran in the successful
+  [Beta 3 source CI](https://github.com/biulight/age-plugin-phone/actions/runs/48348738641).
+- [x] Build, sign and test the exact Beta 3 package pair before publication. The
+  [December 9 record](releases/v0.1.0-beta.3.md) identifies both assets and the tested cases.
 
 The follow-up retains 29 scoped accepted cases and 2 excluded attempts. AP/subnet roaming,
 upgrade/invalidation, fresh pairing and broader-device/public-use gates remain separate.

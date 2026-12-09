@@ -3,7 +3,7 @@
 Frozen baseline (2026-11-07): `41dd48d79bd7497f72ac1e7e3d63ffe97d4462d1`.
 The original seven-fixture inventory was recorded at `69b3cdf` on 2026-10-30.
 The sole source of fixture bytes is [crates/core/test-vectors](../../crates/core/test-vectors).
-There are **eleven JSON files: seven original fixtures, one D3 boundary fixture and three D5 additions**. Keep them packaged in core; do not copy JSON into this directory.
+The frozen baseline contains **eleven JSON files: seven original fixtures, one D3 boundary fixture and three D5 additions**. Keep them packaged in core; do not copy JSON into this directory.
 The original hashes pin the assessment baseline; the D3/D5 additions identify subsequent conformance evidence.
 See the [consolidated specification](../protocol-v2-spec.md) and
 [freeze decision](../protocol-v2-freeze-preparation.md).
@@ -151,3 +151,12 @@ binds the same runtime/test bytes, eleven-vector set and successful CI to `41dd4
 The [freeze decision](../protocol-v2-freeze-preparation.md#freeze-assessment--2026-11-07)
 accepts these exact vector bytes and the normative specification. The physical replay, native
 authorization and upgrade observations are recorded separately from fixture conformance.
+
+## Post-freeze tagged recipient extension
+
+The additive [p256tagv2 stanza](../../crates/core/test-vectors/p256tagv2.json) uses the same
+public fixture keys and file key as the legacy vector, with the full recipient hash and v2
+HPKE domain. The [signed envelope](../../crates/core/test-vectors/p256tagv2-envelope-v2.json)
+exercises the existing request and response bindings in Rust, Kotlin and Swift. Regenerate the
+envelope with `cargo run -p age-plugin-phone-core --example public_tag_envelope -- p256tagv2`.
+These fixtures are outside the eleven-vector freeze record.

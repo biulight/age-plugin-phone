@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Commands and environment variables
 
-Use this reference with **0.1.0-beta.2**. Public command options come from the CLI definitions; prefer managed `setup` for normal use. Run `age-plugin-phone --help` or `age-plugin-phone <command> --help` for usage. Running without a subcommand is equivalent to `status`.
+Use this reference with **0.1.0-beta.3**. Public command options come from the CLI definitions; prefer managed `setup` for normal use. Run `age-plugin-phone --help` or `age-plugin-phone <command> --help` for usage. Running without a subcommand is equivalent to `status`.
 
 ## Everyday commands
 

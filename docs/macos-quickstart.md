@@ -1,6 +1,6 @@
 # macOS source quick start — experimental acceptance
 
-> **Source acceptance guide.** For current Beta 2 user instructions, use the
+> **Source acceptance guide.** For current user instructions, use the
 > [English manual](https://biulight.github.io/age-plugin-phone/installation/macos) or
 > [简体中文手册](https://biulight.github.io/age-plugin-phone/zh-Hans/installation/macos).
 > This page is retained for existing links and its original evidence scope.

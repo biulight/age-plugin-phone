@@ -10,7 +10,12 @@ Choose the public address format for new encryption. Both formats use the same p
 | Choice | Encrypting machine | Privacy and compatibility |
 | --- | --- | --- |
 | `phone` (default) | Compatible age client and phone plugin | Phone v2 uses private paired-desktop selection; legacy v1 remains readable for unambiguous files |
-| `tag` (explicit) | age 1.3+; no phone plugin required for encryption | Anyone knowing the recipient can test whether a stanza may target it; older phone apps reject tag decryption |
+| `tag` (explicit) | A client with native tag encryption; no phone plugin needed | Anyone who knows the recipient can test whether a stanza may target it |
+
+For the same tag address, compatibility depends on the stanza the encrypting client writes.
+
+- **`p256tag`** — Beta 3 can open this format. Verified examples of clients that write it include age 1.3.1, age 1.3.2 and rage 0.12.1. Its short recipient-hash prefix also allows an observer to correlate files by enumeration.
+- **`p256tagv2`** — age 1.4.0 and rage 0.13.0 write this format. Phone decryption requires support on both the desktop and phone. That support is unreleased. With Beta 3, use the default `phone` address for new files from these clients. For an existing file, use an independent recovery identity included at encryption or keep the file until both endpoints support it.
 
 ## Export from an existing pairing
 
@@ -21,7 +26,7 @@ age-plugin-phone recipients -i phone-identity.txt --recipient-type tag
 age-plugin-phone recipients -i phone-identity.txt --recipient-type phone
 ```
 
-Each invocation prints one public recipient. Export does not contact the phone or open private state. Existing protocol v2 pairings do not need re-pairing solely for tag support; update desktop and phone to a compatible Beta release before decrypting tags.
+Each invocation prints one public recipient. Export does not contact the phone or open private state. You can keep your existing protocol v2 pairing when updating both endpoints for tag support.
 
 To make a new setup display a tag recipient:
 

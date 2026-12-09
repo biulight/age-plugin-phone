@@ -5,7 +5,7 @@ sidebar_position: 4
 
 # 第一次加密与解密
 
-通过 Developer USB 配对一部 Android 手机与电脑，加密可丢弃的文本，并分别验证手机解密和独立恢复解密。先完成[安装准备](support.md)。使用新的空测试目录，避免输出文件覆盖已有内容。
+先按 [Windows 安装指南](installation/windows.md)或 [macOS 安装指南](installation/macos.md)准备电脑和 Android 手机。在电脑上新建一个空目录，在其中完成下面的练习，以免覆盖已有文件。你会通过 USB 配对手机，然后用两种方式打开同一个测试文件。
 
 ## 1. 配对手机
 
@@ -21,44 +21,76 @@ age-plugin-phone setup --label "Test laptop" --transport adb
 
 如果连接了多台 ADB 设备，继续前先按照[环境变量参考](reference/commands.md)，在执行解密的终端中设置 `AGE_PLUGIN_PHONE_ADB_SERIAL`。
 
-## 2. 在 Windows 上加密并验证
+## 2. 加密测试文件，验证两种解密方式
 
-在 PowerShell 中将两个占位符替换为配对输出。下面的恢复密钥仅用于可丢弃的测试，应与插件状态分开保存。
+选择与你的电脑对应的一组命令。把前两行的占位符换成配对时输出的公开身份存根路径和手机收件人地址。任何命令报错时，先停下来排查。
+
+### Windows PowerShell
+
+生成一把单独的测试恢复密钥，再把测试文件同时加密给手机和恢复密钥。加密时手机不会提示确认。
 
 ```powershell
 $identityStub = "<printed-public-identity-stub-path>"
 $phoneRecipient = "<printed-recipient>"
-age-keygen -o .\recovery-test-identity.txt
+age-keygen -pq=false -o .\recovery-test-identity.txt
 $recoveryRecipient = age-keygen -y .\recovery-test-identity.txt
 Set-Content -NoNewline -Encoding utf8 .\probe.txt "synthetic beta probe"
 age -e -r $phoneRecipient -r $recoveryRecipient -o .\probe.txt.age .\probe.txt
+```
+
+保持 USB 连接，在电脑上运行下一条命令，然后查看手机上的解密请求并完成身份验证。电脑会把解密结果写入 `probe.phone.txt`。
+
+```powershell
 age -d -i $identityStub -o .\probe.phone.txt .\probe.txt.age
+```
+
+拔下手机的 USB 线，再用恢复密钥解密同一个文件。这一步无需手机确认，结果会写入 `probe.recovery.txt`。
+
+```powershell
 age -d -i .\recovery-test-identity.txt -o .\probe.recovery.txt .\probe.txt.age
+```
+
+将两份解密结果分别与原文件比较。两次比较都应成功，文件一致时不会输出任何内容。
+
+```powershell
 if ((Get-FileHash .\probe.txt -Algorithm SHA256).Hash -ne (Get-FileHash .\probe.phone.txt -Algorithm SHA256).Hash) { throw "phone digest mismatch" }
 if ((Get-FileHash .\probe.txt -Algorithm SHA256).Hash -ne (Get-FileHash .\probe.recovery.txt -Algorithm SHA256).Hash) { throw "recovery digest mismatch" }
 ```
 
-## 3. 或在 macOS 上验证
+### macOS
 
-用以下命令代替 Windows 命令，同样替换两个占位符：
+生成一把单独的测试恢复密钥，再把测试文件同时加密给手机和恢复密钥。加密时手机不会提示确认。
 
 ```sh
 identityStub='<printed-public-identity-stub-path>'
 phoneRecipient='<printed-recipient>'
-age-keygen -o recovery-test-identity.txt
+age-keygen -pq=false -o recovery-test-identity.txt
 recoveryRecipient=$(age-keygen -y recovery-test-identity.txt)
 printf '%s' 'synthetic beta probe' > probe.txt
 age -e -r "$phoneRecipient" -r "$recoveryRecipient" -o probe.txt.age probe.txt
+```
+
+保持 USB 连接，在电脑上运行下一条命令，然后查看手机上的解密请求并完成身份验证。电脑会把解密结果写入 `probe.phone.txt`。
+
+```sh
 age -d -i "$identityStub" -o probe.phone.txt probe.txt.age
+```
+
+拔下手机的 USB 线，再用恢复密钥解密同一个文件。这一步无需手机确认，结果会写入 `probe.recovery.txt`。
+
+```sh
 age -d -i recovery-test-identity.txt -o probe.recovery.txt probe.txt.age
+```
+
+将两份解密结果分别与原文件比较。两次比较都应成功，文件一致时不会输出任何内容。
+
+```sh
 cmp probe.txt probe.phone.txt
 cmp probe.txt probe.recovery.txt
 ```
 
-## 确认成功
+## 3. 确认手机每次都会询问
 
-加密不需要手机批准。手机解密必须触发新的原生身份验证。独立恢复解密必须不依赖手机。两次文件比较都应成功；文件一致时，`cmp` 成功退出且没有输出。任一命令失败都应停止，不要把后续输出当作成功证据。
-
-再解密一次到新的输出文件，确认手机再次提示验证。另起一次操作并取消：它必须失败，且不产生可用明文。重试需要新请求和新授权。若有多台 ADB 设备，执行 age 解密前也要设置 [ADB 序列号环境变量](reference/commands.md)。
+重新连接手机，再用插件解密到一个新文件，确认手机再次提示身份验证。另起一次解密并在手机上取消，这次操作应当失败，也不应产生可用的明文。重试时需要重新确认。
 
 不要把这个测试用恢复私钥放入仓库、验收日志或插件状态中。仅在同一电脑上配对另一部手机，不能覆盖电脑丢失的情况。删除任何身份前，先阅读[恢复指南](guides/recovery.md)，然后了解[连接方式](guides/transports.md)或[应用接入](guides/applications.md)。

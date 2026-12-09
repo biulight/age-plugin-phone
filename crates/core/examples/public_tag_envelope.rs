@@ -28,7 +28,13 @@ fn main() {
     )
     .unwrap();
     let mut payload = original.payload;
-    payload.recipient_stanza = tag::wrap_with_ephemeral(
+    let version = match std::env::args().nth(1).as_deref() {
+        None | Some("p256tag") => tag::Version::V1,
+        Some("p256tagv2") => tag::Version::V2,
+        _ => panic!("expected p256tag or p256tagv2"),
+    };
+    payload.recipient_stanza = tag::wrap_version_with_ephemeral(
+        version,
         &Recipient::from_public_key_bytes(&public(3)).unwrap(),
         &[0x55; 16],
         &key(4),
@@ -53,7 +59,11 @@ fn main() {
         [0x66; 32],
     )
     .unwrap();
-    vector["schema"] = "age-plugin-phone/p256tag-envelope-test-vector/v2".into();
+    vector["schema"] = format!(
+        "age-plugin-phone/{}-envelope-test-vector/v2",
+        verified.payload().recipient_stanza.tag
+    )
+    .into();
     vector["signed_request_base64"] = B64.encode(request.encode()).into();
     vector["request_digest_base64"] = B64.encode(verified.digest()).into();
     vector["signed_response_base64"] = B64.encode(response.encode()).into();

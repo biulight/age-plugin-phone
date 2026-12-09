@@ -212,8 +212,11 @@ try {
                 if ($Arguments -contains 'get-state') { $response.Output = 'device' }
                 elseif ($FailureMode -eq 'residue' -and $state.Unwraps -gt 0) { $response.Output = 'private-reverse-fixture' }
             } elseif ($File -eq $AgeKeygenExe) {
-                if ($Arguments[0] -eq '-y') { $response.Output = 'age1fixture' }
-                else { Set-Content -LiteralPath $Arguments[1] -Value 'private-recovery-fixture' }
+                if ($Arguments.Count -eq 3 -and $Arguments[0] -ceq '-pq=false' -and $Arguments[1] -ceq '-o') {
+                    Set-Content -LiteralPath $Arguments[2] -Value 'private-recovery-fixture'
+                } elseif ($Arguments.Count -eq 2 -and $Arguments[0] -ceq '-y' -and (Test-Path -LiteralPath $Arguments[1] -PathType Leaf)) {
+                    $response.Output = 'age1fixture'
+                } else { throw 'Expected explicit classic recovery key generation or recipient export.' }
             } elseif ($File -eq $AgeExe) {
                 $outputFile = $Arguments[[Array]::IndexOf($Arguments, '-o') + 1]
                 if ($Arguments[0] -eq '-e') {

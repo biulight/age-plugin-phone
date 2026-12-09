@@ -6,25 +6,24 @@ slug: /
 
 # 通过手机授权 age 解密
 
-将 `age-plugin-phone` 与兼容的 age 客户端配合使用，即可向公开收件人地址加密文件，并在手机上批准解密。长期解密密钥保留在手机上，电脑只获得本次获准操作所需的文件密钥。每次解包都需要手机重新进行原生身份验证。
+配对后，即使手机不在身边，你也可以在电脑上用 age 加密文件。当你在配对的电脑上用插件解密时，需要在手机上确认这次请求。文件在电脑上解密，长期解密密钥留在手机上。下次用插件解密时，手机会再次请你确认。
 
-:::warning 有限技术测试版
-本手册适用于 **0.1.0-beta.2**，该版本于 2026 年 9 月 11 日发布。协议 v2 的冻结基线为 `41dd48d`，晚于本 Beta。仅使用合成或可丢弃的数据，并添加经过独立验证的恢复收件人。发布不代表适合保护真实秘密，也不代表所有设备组合均受支持。
+:::warning Beta 3 仅供测试
+请只用 **0.1.0-beta.3** 加密丢失也无妨的测试文件，不要用它保护真实秘密。加密时，同时填入手机的收件人地址和独立恢复密钥的收件人地址。然后试一次只用恢复密钥打开文件。
 :::
 
-## 从这里开始
+## 第一次试用
 
-1. 检查[支持范围与前置条件](support.md)。
-2. 在 [Windows](installation/windows.md) 或实验性的 [macOS](installation/macos.md) 上安装。
-3. 完成[第一次加密与解密](quick-start.md)，包括独立恢复验证。
+教程使用 USB 连接 Windows 11 或更新版本的 x64 电脑和 Android 手机，两台设备都需要满足硬件要求。macOS 提供实验性源码安装。iPhone 没有公开安装包。
 
-加密时，将公开的**收件人地址**传给 `age -r`。解密时，将公开的**身份存根文件**传给 `age -i`，同时需要完整的已配对电脑状态和手机。仅备份存根文件不能备份配对关系或手机身份。
+1. [检查我的电脑和手机是否支持](support.md)。
+2. 按照 [Windows 安装指南](installation/windows.md)或 [macOS 安装指南](installation/macos.md)准备电脑和手机。
+3. [第一次加密与解密](quick-start.md)会带你打开同一份测试文件两次，一次在手机上确认，一次只用恢复密钥。
 
-## 完成首次往返后
+## 第一次加密和解密成功后
 
-- 选择 [Developer USB、前台 Wi-Fi 或实验性 QR](guides/transports.md)。
-- 比较 [phone 与 tag 收件人](guides/recipients.md)。
-- 配置[日常使用与兼容应用](guides/applications.md)。
-- 在更换设备之前规划[升级、撤销与恢复](guides/recovery.md)。
-
-插件独立于 Shine。应用通过标准 age 接口接入，无需插件专用服务或密文格式。采用其他版本之前，请阅读[版本与已知限制](reference/releases.md)。
+- 了解[手机与电脑的其他连接方式](guides/transports.md)。
+- 比较 [phone 和 tag 两种收件人](guides/recipients.md)。
+- 在 [Shine 或其他兼容 age 的应用中使用插件](guides/applications.md)。
+- 更换设备前，先了解[如何恢复文件](guides/recovery.md)。仅备份电脑上的公开身份存根文件，无法恢复配对关系或手机密钥。
+- 更换版本前，先检查[兼容性与已知限制](reference/releases.md)。

@@ -21,7 +21,12 @@ recovery, foreground Wi-Fi unwrap, foreground/background listener lifecycle, fin
 and zero ADB reverse residue. This supports publication of the developer prerelease only; it does
 not mark any deferred public-Alpha gate as passed.
 
-As of 2026-10-29, the latest published release is `v0.1.0-beta.2` from `e08d631`.
+The [published Beta 3 pair](releases/v0.1.0-beta.3.md) passed scoped owner acceptance on
+December 9, 2026, including first discovery after both network-loss cases, cancellation and
+replay after process restart. The starting APK for the in-place update was locally built.
+Only one Windows/Android pair was exercised.
+
+Beta 2 was published from `e08d631`.
 Its exact-commit CI, four-crate publication and Windows/Android signing workflows passed.
 The [2026-10-23 exact-package run](beta2-package-acceptance-2026-10-23.md) subsequently
 recorded the scoped `phone` multi-identity, failure/recovery and foreground Wi-Fi cases.
@@ -77,4 +82,4 @@ remains unverified, and any discovered protocol security defect still requires r
 Owner-only use does not relax any protocol or custody invariant: Windows stores no reusable age
 private identity, every unwrap requires fresh phone user verification, failures remain fail closed,
 transport properties provide no authentication, and an independent recovery recipient remains
-required. Protocol v2 is still experimental and must not protect real secrets.
+required. Suite 1 is frozen. The product remains limited to disposable or synthetic data.

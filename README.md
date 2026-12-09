@@ -4,7 +4,7 @@ Approve individual [age](https://age-encryption.org/) decryption operations on
 your phone while keeping its long-term decryption key off the desktop. Works
 through the standard age plugin interface and is independent of Shine.
 
-> **Limited technical beta:** `0.1.0-beta.2` was published on September 11, 2026.
+> **Limited technical beta:** `0.1.0-beta.3` was published on December 9, 2026.
 > The [protocol v2 freeze](docs/protocol-v2-freeze-preparation.md) starts at `41dd48d`, after Beta 2.
 > Use synthetic or disposable data only, with an
 > independently verified recovery recipient. Do not use it to protect real secrets.
@@ -22,9 +22,9 @@ ZIP, and a signed Android ARM64 APK. macOS remains experimental and iOS remains
 an existing development-device cohort, without external distribution. BLE is
 not implemented. Published packages do not certify every hardware combination.
 
-See the [Beta 2 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.2)
+See the [Beta 3 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3)
 for artifacts and the [version guide](https://biulight.github.io/age-plugin-phone/reference/releases) for known
-limitations, including the pending exact-package regression repeat.
+limitations, including which clients can encrypt tagged files for Beta 3.
 
 ## Development and security
 

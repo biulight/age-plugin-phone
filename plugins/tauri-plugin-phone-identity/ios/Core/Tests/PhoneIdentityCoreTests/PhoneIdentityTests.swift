@@ -4,9 +4,15 @@ import XCTest
 
 final class PhoneIdentityTests: XCTestCase {
     func testP256TagSharedVectorAndCryptoKitHPKE() throws {
+        for version in [P256Tag.Version.v1, .v2] {
+            try checkTaggedVector(version)
+        }
+    }
+
+    private func checkTaggedVector(_ version: P256Tag.Version) throws {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<7 { root.deleteLastPathComponent() }
-        let bytes = try Data(contentsOf: root.appendingPathComponent("crates/core/test-vectors/p256tag.json"))
+        let bytes = try Data(contentsOf: root.appendingPathComponent("crates/core/test-vectors/\(version.rawValue).json"))
         let vector = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
         let stanza = vector["stanza"] as! [String: Any]
         let args = stanza["args"] as! [String]
@@ -17,10 +23,12 @@ final class PhoneIdentityTests: XCTestCase {
         XCTAssertEqual(try RecipientEncoding.encode(key.publicKey, tagged: true), vector["recipient"] as? String)
         let enc = try P256Tag.parse(arguments: args, body: body)
         let shared = try key.sharedSecretFromKeyAgreement(with: enc)
-        XCTAssertEqual(try P256Tag.open(secret: shared, recipient: key.publicKey, arguments: args, body: body), expected)
+        XCTAssertEqual(try P256Tag.open(version: version, secret: shared, recipient: key.publicKey, arguments: args, body: body), expected)
+        let other: P256Tag.Version = version == .v1 ? .v2 : .v1
+        XCTAssertThrowsError(try P256Tag.open(version: other, secret: shared, recipient: key.publicKey, arguments: args, body: body))
         // Apple's independent RFC 9180 implementation also opens the fixed Rust ciphertext.
         if #available(macOS 14.0, iOS 17.0, *) {
-            var native = try HPKE.Recipient(privateKey: key, ciphersuite: HPKE.Ciphersuite(kem: .P256_HKDF_SHA256, kdf: .HKDF_SHA256, aead: .chaChaPoly), info: Data("age-encryption.org/p256tag".utf8), encapsulatedKey: enc.x963Representation)
+            var native = try HPKE.Recipient(privateKey: key, ciphersuite: HPKE.Ciphersuite(kem: .P256_HKDF_SHA256, kdf: .HKDF_SHA256, aead: .chaChaPoly), info: Data(("age-encryption.org/" + version.rawValue).utf8), encapsulatedKey: enc.x963Representation)
             XCTAssertEqual(try native.open(body), expected)
         }
         for bad in [[], Array(args.prefix(1)), args + ["extra"], [args[0] + "=", args[1]], [args[0], args[1] + "="], ["AAAA", args[1]], [args[0], Data(repeating: 0, count: 65).base64EncodedString().replacingOccurrences(of: "=", with: "")]] {
@@ -30,14 +38,15 @@ final class PhoneIdentityTests: XCTestCase {
             XCTAssertThrowsError(try P256Tag.parse(arguments: args, body: Data(repeating: 0, count: size)))
         }
         var modified = body; modified[0] ^= 1
-        XCTAssertThrowsError(try P256Tag.open(secret: shared, recipient: key.publicKey, arguments: args, body: modified))
-        XCTAssertThrowsError(try P256Tag.open(secret: shared, recipient: key.publicKey, arguments: ["AAAAAA", args[1]], body: body))
+        XCTAssertThrowsError(try P256Tag.open(version: version, secret: shared, recipient: key.publicKey, arguments: args, body: modified))
+        XCTAssertThrowsError(try P256Tag.open(version: version, secret: shared, recipient: key.publicKey, arguments: ["AAAAAA", args[1]], body: body))
         let wrong = P256.KeyAgreement.PrivateKey()
-        XCTAssertFalse(try P256Tag.matches(recipient: wrong.publicKey, arguments: args, body: body))
-        XCTAssertThrowsError(try P256Tag.open(secret: wrong.sharedSecretFromKeyAgreement(with: enc), recipient: wrong.publicKey, arguments: args, body: body))
+        XCTAssertFalse(try P256Tag.matches(version: version, recipient: wrong.publicKey, arguments: args, body: body))
+        XCTAssertThrowsError(try P256Tag.open(version: version, secret: wrong.sharedSecretFromKeyAgreement(with: enc), recipient: wrong.publicKey, arguments: args, body: body))
     }
 
     func testRealTagCollisionIsNotHpkeAuthentication() throws {
+        let version = P256Tag.Version.v1
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<7 { root.deleteLastPathComponent() }
         let bytes = try Data(contentsOf: root.appendingPathComponent("crates/core/test-vectors/p256tag-collision.json"))
@@ -51,10 +60,10 @@ final class PhoneIdentityTests: XCTestCase {
         let args = [v["tag_base64"]!, v["enc_base64"]!]
         let body = try XCTUnwrap(Data(base64Encoded: v["body_base64"]! + "="))
         let enc = try P256Tag.parse(arguments: args, body: body)
-        XCTAssertTrue(try P256Tag.matches(recipient: first.publicKey, arguments: args, body: body))
-        XCTAssertTrue(try P256Tag.matches(recipient: second.publicKey, arguments: args, body: body))
-        XCTAssertEqual(try P256Tag.open(secret: first.sharedSecretFromKeyAgreement(with: enc), recipient: first.publicKey, arguments: args, body: body), Data(repeating: 4, count: 16))
-        XCTAssertThrowsError(try P256Tag.open(secret: second.sharedSecretFromKeyAgreement(with: enc), recipient: second.publicKey, arguments: args, body: body))
+        XCTAssertTrue(try P256Tag.matches(version: version, recipient: first.publicKey, arguments: args, body: body))
+        XCTAssertTrue(try P256Tag.matches(version: version, recipient: second.publicKey, arguments: args, body: body))
+        XCTAssertEqual(try P256Tag.open(version: version, secret: first.sharedSecretFromKeyAgreement(with: enc), recipient: first.publicKey, arguments: args, body: body), Data(repeating: 4, count: 16))
+        XCTAssertThrowsError(try P256Tag.open(version: version, secret: second.sharedSecretFromKeyAgreement(with: enc), recipient: second.publicKey, arguments: args, body: body))
     }
 
     func testCanonicalCBORRoundTripAndRejectsNonCanonicalInteger() throws {

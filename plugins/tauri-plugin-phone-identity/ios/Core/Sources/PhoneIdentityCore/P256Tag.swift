@@ -4,7 +4,12 @@ import Foundation
 // C2SP age v1.1.0 / RFC 9180. The caller owns fresh hardware authentication and replay consumption.
 package enum P256Tag {
     package enum Failure: Error { case malformed, authentication }
-    private static let info = Data("age-encryption.org/p256tag".utf8)
+    package enum Version: String {
+        case v1 = "p256tag"
+        case v2 = "p256tagv2"
+
+        var info: Data { Data(("age-encryption.org/" + rawValue).utf8) }
+    }
     private static let kem = Data([75, 69, 77, 0, 16])
     private static let suite = Data([72, 80, 75, 69, 0, 16, 0, 1, 0, 3])
 
@@ -18,10 +23,11 @@ package enum P256Tag {
         return key
     }
 
-    package static func matches(recipient: P256.KeyAgreement.PublicKey, arguments: [String], body: Data) throws -> Bool {
+    package static func matches(version: Version, recipient: P256.KeyAgreement.PublicKey, arguments: [String], body: Data) throws -> Bool {
         let enc = try parse(arguments: arguments, body: body).x963Representation
         let hash = Data(SHA256.hash(data: try RecipientEncoding.compressed(recipient)))
-        let tag = HMAC<SHA256>.authenticationCode(for: enc + hash.prefix(4), using: SymmetricKey(data: info))
+        let digest = version == .v1 ? hash.prefix(4) : hash
+        let tag = HMAC<SHA256>.authenticationCode(for: enc + digest, using: SymmetricKey(data: version.info))
         return Data(tag.prefix(4)) == (try base64(arguments[0], count: 4))
     }
 
@@ -49,9 +55,9 @@ package enum P256Tag {
         return SymmetricKey(data: output.prefix(Int(count)))
     }
 
-    package static func open(secret: SharedSecret, recipient: P256.KeyAgreement.PublicKey, arguments: [String], body: Data) throws -> Data {
+    package static func open(version: Version, secret: SharedSecret, recipient: P256.KeyAgreement.PublicKey, arguments: [String], body: Data) throws -> Data {
         let enc = try parse(arguments: arguments, body: body).x963Representation
-        guard try matches(recipient: recipient, arguments: arguments, body: body) else { throw Failure.authentication }
+        guard try matches(version: version, recipient: recipient, arguments: arguments, body: body) else { throw Failure.authentication }
         let empty = SymmetricKey(data: Data())
         var dh = secret.withUnsafeBytes { Data($0) }
         defer { dh.resetBytes(in: 0..<dh.count) }
@@ -59,7 +65,7 @@ package enum P256Tag {
         let eae = extract(kem, salt: empty, label: "eae_prk", input: dh)
         let shared = expand(kem, key: eae, label: "shared_secret", info: enc + recipient.x963Representation, count: 32)
         let psk = extract(suite, salt: empty, label: "psk_id_hash", input: Data())
-        let infoHash = extract(suite, salt: empty, label: "info_hash", input: info)
+        let infoHash = extract(suite, salt: empty, label: "info_hash", input: version.info)
         var context = Data([0]) + psk.withUnsafeBytes { Data($0) } + infoHash.withUnsafeBytes { Data($0) }
         defer { context.resetBytes(in: 0..<context.count) }
         let keySecret = extract(suite, salt: shared, label: "secret", input: Data())

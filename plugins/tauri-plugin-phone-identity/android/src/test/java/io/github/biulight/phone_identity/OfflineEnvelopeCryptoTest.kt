@@ -240,7 +240,7 @@ class OfflineEnvelopeCryptoTest {
 
     @Test
     fun verifiesAndDecryptsSharedRustVector() {
-        for (resource in listOf("offline-envelope-v2.json", "p256tag-envelope-v2.json", "phone-v2-envelope.json")) {
+        for (resource in listOf("offline-envelope-v2.json", "p256tag-envelope-v2.json", "p256tagv2-envelope-v2.json", "phone-v2-envelope.json")) {
         val vector = ObjectMapper().readTree(requireNotNull(javaClass.classLoader?.getResourceAsStream(resource)))
         val desktopSigning = keyPair(vector["desktop_signing_scalar"].asInt())
         val phoneSigning = keyPair(vector["phone_signing_scalar"].asInt())
@@ -334,7 +334,7 @@ class OfflineEnvelopeCryptoTest {
 
     @Test
     fun rejectsTamperingWrongDeviceAndExpiry() {
-        for (resource in listOf("offline-envelope-v2.json", "p256tag-envelope-v2.json", "phone-v2-envelope.json")) {
+        for (resource in listOf("offline-envelope-v2.json", "p256tag-envelope-v2.json", "p256tagv2-envelope-v2.json", "phone-v2-envelope.json")) {
         val vector = ObjectMapper().readTree(requireNotNull(javaClass.classLoader?.getResourceAsStream(resource)))
         val desktopSigning = keyPair(vector["desktop_signing_scalar"].asInt())
         val request = base64(vector["signed_request_base64"].asText())

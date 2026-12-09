@@ -44,7 +44,8 @@ phone_recipient_a="age1phone1qypkk9737tsjcsj8lz7wdetr53q0yacr0kqjm6en5r62zw29mzv
 phone_recipient_b="age1phone1qyp9ajly6xnrxzjyerm7l9gaf0cktekxkus7ltdfsha5zesmcmnl6mqlcfacm"
 phone_recipient_v2="age1phone1qgpkk9737tsjcsj8lz7wdetr53q0yacr0kqjm6en5r62zw29mzvv99sztm97f5dxxv9yfj8ha7236jl3vhnvddepa7k6np0mg9nph3h8l4kyysjzgfpyysjzgfpyysjzgfpyy9amcse"
 
-"$age_keygen_bin" -o "$work_dir/recovery.identity" >/dev/null 2>&1
+# P-256 phone recipients can be combined with classic X25519 recovery keys.
+"$age_keygen_bin" -pq=false -o "$work_dir/recovery.identity" >/dev/null 2>&1
 recovery_recipient=$("$age_keygen_bin" -y "$work_dir/recovery.identity")
 if [[ -z "$recovery_recipient" ]]; then
   echo "recovery recipient generation failed" >&2
