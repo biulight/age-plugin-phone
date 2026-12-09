@@ -9,6 +9,52 @@ struct IdentityPublicMetadata {
 }
 
 @main struct Harness {
+    static func checkCorruptReplayCapacity(offer: VerifiedPairingOffer, response: VerifiedPairingResponse,
+                                           signedRequest: Data, now: UInt64) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Prepare synthetic consumed state directly. This host test exercises production
+        // decoding and rejection; native protection and durable writes have device gates.
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let request = try OfflineEnvelopeCrypto.verifyRequest(signedRequest,
+            desktopId: offer.desktopId, identityId: response.identityId,
+            desktopSigningKey: offer.desktopSigningPublicKey, nowUnix: now)
+        let scope = Data("age-plugin-phone/ios-pairing-state-scope/v2".utf8)
+            + Data([0]) + offer.desktopId + response.identityId
+        let file = root.appendingPathComponent(Data(SHA256.hash(data: scope)).hex + ".cbor")
+        let consumed = try StrictCBOR.encode(.array([
+            .unsigned(2), .bytes(offer.desktopId), .bytes(response.identityId),
+            .text(offer.desktopLabel), .text(response.recipient),
+            .bytes(try TaggedRecipientCrypto.compressedSigning(offer.desktopSigningPublicKey)),
+            .bytes(try RecipientEncoding.compressed(offer.desktopSelectionPublicKey)),
+            .bytes(try TaggedRecipientCrypto.compressedSigning(response.phoneSigningPublicKey)),
+            .bytes(offer.digest), .bytes(OfflineEnvelopeCrypto.pairingFingerprint(offer, response)),
+            .unsigned(now), .unsigned(now), .unsigned(1_024),
+            .array([.array([.bytes(request.requestId), .bytes(request.nonce), .unsigned(request.expiresAtUnix)])])
+        ]))
+        try consumed.write(to: file)
+        do {
+            _ = try PairingStateStore(root: root).verifyAndConsume(signedRequest, nowUnix: now)
+            preconditionFailure("consumed request accepted")
+        } catch PairingStoreError.replay {}
+        let afterReplay = try Data(contentsOf: file)
+        precondition(afterReplay == consumed, "consumed record was replaced")
+        var fields = try StrictCBOR.decode(consumed).exactArray(14)
+        for capacity: UInt64 in [0, 16_385, UInt64(Int.max) + 1, UInt64.max] {
+            fields[12] = .unsigned(capacity)
+            let corrupt = try StrictCBOR.encode(.array(fields))
+            try corrupt.write(to: file)
+            let reopened = PairingStateStore(root: root)
+            do {
+                _ = try reopened.verifyAndConsume(signedRequest, nowUnix: now)
+                preconditionFailure("corrupt capacity accepted")
+            } catch PairingStoreError.malformed {}
+            let after = try Data(contentsOf: file)
+            precondition(after == corrupt, "corrupt record was replaced")
+        }
+        print("Swift corrupt replay capacity rejected with stored bytes preserved")
+    }
+
     static func main() throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1])
         func json(_ name: String) throws -> [String: Any] {
@@ -47,6 +93,10 @@ struct IdentityPublicMetadata {
         let paired = VerifiedPairingResponse(identityId: metadata.identityId, recipient: metadata.recipient,
             phoneSigningPublicKey: phoneSigning, offerDigest: offer.digest, nonce: hex(pairing["response_nonce_hex"] as! String), encoded: pairingBytes)
         equal(OfflineEnvelopeCrypto.pairingFingerprint(offer, paired), b64(pairing["fingerprint_base64"] as! String), "transcript fingerprint")
+        let offline = try json("offline-envelope-v2.json")
+        try checkCorruptReplayCapacity(offer: offer, response: paired,
+            signedRequest: b64(offline["signed_request_base64"] as! String),
+            now: (offline["now_unix"] as! NSNumber).uint64Value)
 
         for name in ["offline-envelope-v2.json", "p256tag-envelope-v2.json", "phone-v2-envelope.json"] {
             let vector = try json(name)
