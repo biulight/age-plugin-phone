@@ -238,7 +238,8 @@ jobs:
       - name: Statically lint GitHub Actions workflows
         uses: docker://rhysd/actionlint:1.7.9
 
-  released-client-interoperability:
+  client-matrix:
+    name: age ${{ matrix.age }} and rage ${{ matrix.rage }} interoperability
     needs: rust
     runs-on: ubuntu-latest
     strategy:
@@ -298,3 +299,13 @@ jobs:
             cargo test --locked -p age-plugin-phone-core --test p256tag native_client -- --ignored
           P256TAG_AGE_CLIENT="$RUNNER_TEMP/released-clients/rage/rage" \
             cargo test --locked -p age-plugin-phone-core --test p256tag native_client -- --ignored
+
+  released-client-interoperability:
+    needs: client-matrix
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all client versions to pass
+        env:
+          MATRIX_RESULT: ${{ needs.client-matrix.result }}
+        run: test "$MATRIX_RESULT" = success
