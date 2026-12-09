@@ -13,7 +13,7 @@ sidebar_position: 2
 
 ```sh
 xcrun swiftc --version
-cargo install age-plugin-phone --version 0.1.0-beta.2 --locked
+cargo install age-plugin-phone --version 0.1.0-beta.3 --locked
 age-plugin-phone --version
 age-plugin-phone status
 ```
@@ -22,10 +22,10 @@ Cargo 将可执行文件安装到其常规 `bin` 目录。确保 age 使用的 `
 
 ## 准备 Android 和 age
 
-从 [Beta 2](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.2) 下载已签名的 Android ARM64 APK，安装前将其校验值与发布文件比较：
+从 [Beta 3](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3) 下载已签名的 Android ARM64 APK，安装前将其校验值与发布文件比较：
 
 ```sh
-shasum -a 256 age-plugin-phone-0.1.0-beta.2-android-arm64.apk
+shasum -a 256 age-plugin-phone-0.1.0-beta.3-android-arm64.apk
 ```
 
 打开应用。首次使用时点击 **Create StrongBox identity** 并完成原生流程；已有身份则保留它。确认 StrongBox 身份可用。升级时保留已有应用数据。安装 [age](https://github.com/FiloSottile/age#installation) 1.3+ 和 Android SDK platform-tools，然后检查：

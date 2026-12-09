@@ -6,12 +6,15 @@ All notable changes to this project are documented here.
 
 - Accept tagged P-256 files from age 1.4.0 and rage 0.13.0 with updated desktop and phone
   endpoints. Existing addresses, pairings and legacy tagged files remain usable.
-- Prepared the [Beta 3 maintenance candidate](docs/releases/v0.1.0-beta.3.md) for exact-package
-  testing of Android foreground Wi-Fi recovery. The iOS store now rejects an out-of-range replay
-  capacity without terminating the app or replacing the corrupt record.
-- Froze protocol v2, suite 1, on 2026-11-07 at source `41dd48d`. The
-  [freeze decision](docs/protocol-v2-freeze-preparation.md) binds the normative specification
-  and eleven public fixtures. Published Beta packages predate the baseline.
+
+## [0.1.0-beta.3] - 2026-12-09
+
+- Fixed Android foreground Wi-Fi discovery after network restoration. The signed Windows/Android
+  pair passed the scoped idle and interrupted-approval recovery cases.
+- Shipped the first release targeting frozen protocol v2, suite 1. The iOS source build rejects
+  an out-of-range replay capacity while preserving the stored record.
+
+See the [Beta 3 release and exact-package evidence](docs/releases/v0.1.0-beta.3.md).
 
 ## [0.1.0-beta.2] - 2026-09-11
 

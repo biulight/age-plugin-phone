@@ -23,7 +23,7 @@ recovery procedure.
 
 ## Upgrade without replacing the pairing
 
-Install the compatible desktop version and matching phone release while preserving app data and desktop state. Beta 2's multi-identity fix does not require re-pairing or state migration from Beta 1. Test phone and recovery decryption after updating. Do not uninstall the phone app to resolve a signing conflict, clear its data, or create a replacement identity as a troubleshooting step.
+Install the compatible desktop version and matching phone release while preserving app data and desktop state. For Beta 3, update the desktop first and then update Android in place. The tested upgrade started from a locally built Beta 2 APK. An upgrade from the exact published Beta 2 APK remains unverified. Test phone and recovery decryption after updating. Do not uninstall the phone app to resolve a signing conflict, clear its data, or create a replacement identity as a troubleshooting step.
 
 `cargo uninstall age-plugin-phone` removes the executable, not pairing state. Reinstallation does not restore lost hardware keys. Do not restore replay files from an older snapshot, copy pairing state through a device migration tool, or delete pending markers to make a request work. Windows and macOS do not guarantee detection of older valid desktop replay snapshots.
 

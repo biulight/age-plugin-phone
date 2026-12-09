@@ -8,8 +8,8 @@ slug: /
 
 After pairing, you can encrypt a file on your computer with age even when your phone is offline. When you use the plugin to decrypt it on the paired computer, approve the request on your phone. The computer decrypts the file. The long-term decryption key stays on the phone, and each request needs a new approval.
 
-:::warning Beta 2 is for testing only
-Use **0.1.0-beta.2** only with files you can afford to lose. Do not use it to protect real secrets. When you encrypt a test file, include both the phone recipient and a recipient for a separate recovery key. Check that the recovery key can open the file without the phone.
+:::warning Beta 3 is for testing only
+Use **0.1.0-beta.3** only with files you can afford to lose. Do not use it to protect real secrets. When you encrypt a test file, include both the phone recipient and a recipient for a separate recovery key. Check that the recovery key can open the file without the phone.
 :::
 
 ## Start here

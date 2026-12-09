@@ -32,7 +32,7 @@ age-plugin-phone wifi-doctor --identity-stub '<identity-stub-path>'
 
 Use the first command while the phone is waiting for new pairing, or the second for an existing pairing. It creates no pairing or unwrap request. Exit 0 means exactly one matching source; nonzero means failure. Multiple replies are an error, not a reason to choose an arbitrary phone.
 
-On Windows, use the reviewed `windows-wifi-firewall.ps1` helper from the Beta 2 ZIP (beside the executable) or its matching source checkout. In PowerShell, select the exact installed executable and physical interface:
+On Windows, use the reviewed `windows-wifi-firewall.ps1` helper from the Beta 3 ZIP (beside the executable) or its matching source checkout. In PowerShell, select the exact installed executable and physical interface:
 
 ```powershell
 Get-Command age-plugin-phone.exe -All | Select-Object Source

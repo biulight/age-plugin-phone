@@ -1,5 +1,12 @@
 # Roadmap
 
+## Current maintenance work
+
+[Beta 3](releases/v0.1.0-beta.3.md) was published on December 9, 2026 after scoped acceptance
+on its signed Windows/Android pair. The next compatibility change adds the P-256 tagged stanza
+emitted by age 1.4.0 and rage 0.13.0. Both endpoints need the extension. Hybrid tagged keys
+and broader physical-device coverage remain separate work.
+
 ## Beta 2 maintenance release — published 2026-09-11
 
 `0.1.0-beta.2` was published from immutable commit
@@ -18,7 +25,7 @@ The [subsequent Android fix](android-wifi-network-recovery.md) was merged in PR 
 `196943f`; its signed local candidates have separate evidence and are not published
 Beta 2 artifacts. See [the release checklist](beta-readiness.md).
 
-## Next execution plan — updated 2026-10-29
+## Maintenance acceptance plan — October to December 2026
 
 Keep the owner-only, synthetic-data scope. P0 acceptance tooling and the scoped P1
 package/fix evidence are merged. The [2026-10-29 fixed-pair follow-up](evidence/maintenance-candidate-2026-10-29/README.md)
@@ -60,7 +67,7 @@ first discovery after both idle and pending-request cycles without an intervenin
 - [x] Configure synthetic P1 regressions and all three evidence-archive checks in the
   `acceptance-tooling` CI matrix. This adds ongoing validation, not new physical passes;
   PR #24 and [merged main CI](https://github.com/biulight/age-plugin-phone/actions/runs/40851959029)
-  passed all 11 jobs. The new 2026-10-29 archive/mode-fixture CI additions remain locally verified only.
+  passed all 11 jobs. The October 29 archive and mode fixtures subsequently ran in [Beta 3 source CI](https://github.com/biulight/age-plugin-phone/actions/runs/48348738641).
 - [x] On the fixed published-Windows/R2-Android pair, record first automatic discovery after idle
   and pending-authorization restoration without direct-address or listener-toggle workarounds.
   Reconcile adverse-condition rows on that same pair; background recovery retains its earlier
@@ -71,8 +78,8 @@ first discovery after both idle and pending-request cycles without an intervenin
 - [ ] Keep AP/subnet roaming explicitly unverified until exercised. Wrong-phone and multiple-phone
   physical cases remain in Phase 3. A new request may choose another transport; a signed request
   may never silently fall back, reconnect or retry.
-- [ ] Before a maintenance publication, bind the immutable candidate, signatures, installed hashes
-  and required acceptance rows. Never replace the published Beta 2 assets or rewrite their failure.
+- [x] Bind the Beta 3 signing source, signatures, installed hashes and scoped acceptance rows in the
+  [release record](releases/v0.1.0-beta.3.md).
 
 ### Phase 3: broader-use re-entry
 
@@ -83,15 +90,11 @@ first discovery after both idle and pending-request cycles without an intervenin
 - [ ] Move Windows signing to a publicly trusted open-source program and conduct a limited
   technical-user Alpha before expanding beyond the repository owner.
 - [ ] Complete the broader platform/distribution matrix without treating protocol freeze as
-  hardware acceptance or production-secret approval. Freeze preparation follows the separate gates below.
-
-The scoped published-package core regression is complete. The next stage ends when the final
-release candidate is built, signed and checked as its own immutable package pair. The existing
-R2 pair's scoped matrix is recorded, with failures and exclusions retained. Broader-device, public-signing and external-user gates remain open.
+  hardware acceptance or production-secret approval. The completed freeze decision is recorded below.
 
 ## Protocol v2 freeze — 2026-11-07
 
-Beta remains a limited technical-testing stage. Both published Betas use protocol v2. For
+Beta remains a limited technical-testing stage. Beta 1 and Beta 2 predate the freeze. For
 **prerelease versions before protocol freeze**, clearly announced breaking updates are allowed;
 cross-version interoperability, automatic state migration and downgrade support are not promised.
 Stable commitments begin only at an explicitly selected freeze baseline. The authoritative
@@ -325,7 +328,7 @@ release gate, not an open question about whether the ADB transport can carry the
 - [x] Obtain independent cryptographic and implementation review and resolve its findings. The
   source review resolved ISR-001 and documented ISR-002's unreachable advisory preconditions;
   native Windows and remaining physical/package evidence remain separate Alpha gates.
-- [ ] Freeze a stable protocol baseline after the current freeze-preparation gates close, with
+- [x] Freeze suite 1 at `41dd48d` with
   explicit future versioning and safe rejection rules. Earlier prereleases have no cross-version
   compatibility promise and may require announced recovery/re-pairing/re-encryption.
 

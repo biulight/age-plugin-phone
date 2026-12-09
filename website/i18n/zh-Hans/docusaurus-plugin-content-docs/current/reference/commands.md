@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # 命令与环境变量
 
-本参考适用于 **0.1.0-beta.2**。公开选项以 CLI 定义为准；日常使用优先选择托管的 `setup`。运行 `age-plugin-phone --help` 或 `age-plugin-phone <command> --help` 查看用法。不带子命令执行等同于 `status`。
+本参考适用于 **0.1.0-beta.3**。公开选项以 CLI 定义为准；日常使用优先选择托管的 `setup`。运行 `age-plugin-phone --help` 或 `age-plugin-phone <command> --help` 查看用法。不带子命令执行等同于 `status`。
 
 ## 常用命令
 

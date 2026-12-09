@@ -5,7 +5,15 @@ sidebar_position: 2
 
 # Versions and known limitations
 
-This manual targets **0.1.0-beta.2**, a limited technical beta published on September 11, 2026. Use disposable or synthetic data only. The protocol v2 freeze starts at source `41dd48d` on November 7, 2026, after this Beta.
+This manual covers **0.1.0-beta.3**, published on December 9, 2026 for owner testing with disposable or synthetic data.
+
+## Beta 3
+
+The [release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3) provides the signed Android ARM64 APK, private-root test-signed Windows x64 ZIP and verification records. The desktop CLI is also on crates.io. This is the first release targeting frozen protocol v2, suite 1.
+
+On one Windows desktop and one Samsung SM-F9660, the signed pair passed independent recovery, fresh USB verification, cancellation, replay rejection after app restart, and multi-identity selection for `phone` and legacy `tag`. The first foreground Wi-Fi discovery after network restoration passed both while idle and after an interrupted approval. The in-place update preserved the pairing from a locally built Beta 2 APK. An upgrade from the exact published Beta 2 APK remains unverified.
+
+For new files with age 1.4.0 or rage 0.13.0, select the default `phone` recipient. Their `age1tag1…` files use `p256tagv2`, which the published Beta 3 cannot open. For an existing file, use an independent recovery identity included during encryption. Support for the new format requires a later desktop and phone build. Keep the existing tag address and P-256 keys. See [recipient choices](../guides/recipients.md).
 
 ## Compatibility before protocol freeze
 
@@ -36,7 +44,7 @@ The immutable tag/release body retains pre-publication candidate wording. The pu
 
 - Every unwrap requires fresh native phone verification. No cached authorization or unattended mode exists.
 - The Windows ZIP uses a private test root, not publicly trusted signing. Do not add that root to a system trust store.
-- The exact published Windows/Android pair passed the scoped Beta 2 multi-identity regression on October 23, 2026. That run also reproduced automatic-discovery failure after network restoration. Later unpublished Android repair results do not certify the published packages or a future release.
+- The exact published Windows/Android pair passed the scoped Beta 2 multi-identity regression on October 23, 2026. That run also reproduced automatic-discovery failure after network restoration.
 - macOS acceptance is restricted to recorded hardware. Other OS versions, Intel/T2, GUI callers, and broader lifecycle/device combinations remain unverified.
 - Wi-Fi is foreground-only and experimental. BLE is unavailable. QR/tag physical coverage and broader multi-phone coverage remain incomplete.
 - Windows/macOS do not guarantee detection of older valid desktop replay snapshots. Do not restore replay state as recovery.

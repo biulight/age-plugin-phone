@@ -32,7 +32,7 @@ age-plugin-phone wifi-doctor --identity-stub '<identity-stub-path>'
 
 手机等待新配对时使用第一条，已有配对使用第二条。命令不创建配对或解包请求。退出码 0 表示恰好一个匹配来源，非零表示失败。多个响应属于错误，不能任意挑选一部手机。
 
-Windows 可使用 Beta 2 ZIP 中位于可执行文件旁的 `windows-wifi-firewall.ps1`，或匹配源码版本的该脚本。在 PowerShell 中选定实际安装的可执行文件与物理接口：
+Windows 可使用 Beta 3 ZIP 中位于可执行文件旁的 `windows-wifi-firewall.ps1`，或匹配源码版本的该脚本。在 PowerShell 中选定实际安装的可执行文件与物理接口：
 
 ```powershell
 Get-Command age-plugin-phone.exe -All | Select-Object Source

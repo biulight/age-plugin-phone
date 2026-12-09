@@ -1,6 +1,6 @@
 # macOS state removal and recovery
 
-> **Detailed platform recovery record.** For current Beta 2 user instructions, use the
+> **Detailed platform recovery record.** For current user instructions, use the
 > [English manual](https://biulight.github.io/age-plugin-phone/guides/recovery) or
 > [简体中文手册](https://biulight.github.io/age-plugin-phone/zh-Hans/guides/recovery).
 > This page is retained for existing links and its original evidence scope.
