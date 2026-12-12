@@ -48,11 +48,17 @@ test("About distinguishes the application version, protocol and native debug bui
   expect(about("3.4.5")).toContain("Debug");
 });
 
-test("iOS keeps listener and QR actions without Android request history, USB or debug controls", () => {
+test("iOS shows native Wi-Fi outcomes and QR actions without USB or debug controls", () => {
   const model = fixture("ios");
   expect(home(model)).toContain("扫码验证");
   expect(home(model)).toContain("等待验证请求");
-  expect(home(model)).not.toContain("上次请求");
+  expect(home(model)).toContain("上次请求");
+  model.runtime!.lastRequest = { transport: "wifi", outcome: "connection_lost", finishedAtUnix: 1 };
+  model.runtime!.wifi.networkReady = false;
+  expect(home(model)).toContain("连接中断");
+  expect(home(model)).toContain("恢复监听后");
+  model.runtime!.wifi.networkReady = true;
+  expect(home(model)).toContain("请在电脑上重新发起解密");
   expect(renderToStaticMarkup(<AddDevice model={model} nav={nav} />)).not.toContain("USB");
   expect(renderToStaticMarkup(<Settings model={model} theme="system" preference="system" nav={nav} />)).not.toContain("开发诊断");
 });

@@ -40,6 +40,17 @@ test("launcher vectors use the in-app ribbon, including its monochrome silhouett
   }
 });
 
+test("the SDK 27 package and regenerated Xcode project select Tao's scene delegate", () => {
+  for (const path of ["Info.ios.plist", apple + "/age-plugin-phone-mobile_iOS/Info.plist"]) {
+    expect(native(path).toString()).toMatch(
+      /<key>UIApplicationSceneManifest<\/key>\s*<dict>\s*<key>UIApplicationSupportsMultipleScenes<\/key>\s*<true\s*\/>/,
+    );
+  }
+  expect(native(apple + "/project.yml").toString()).toMatch(
+    /UIApplicationSceneManifest:\s+UIApplicationSupportsMultipleScenes: true/,
+  );
+});
+
 function checkIcon(source: string, packaged: string, pixels: number) {
   const data = native(packaged);
   expect(data.equals(native("icons/" + source)), packaged).toBe(true);

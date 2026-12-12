@@ -72,10 +72,11 @@ See the [protocol](protocol.md) and [version guide](manual/reference/releases.md
 
 ### Platform issues to investigate
 
-- **iOS launch with SDK 27.** Recheck the stock build on a physical device. An earlier
-  SDK 27 build crashed at launch without a scene declaration. The working iPhone test
-  package used a separate scene configuration. Verify the default package before
-  relying on that result for device testing. [Original observation](https://github.com/biulight/age-plugin-phone/blob/6d88143bff0a5913057a55f279dd467377e44472/docs/protocol-v2-g3-acceptance-plan.md#iphone-preflight--2026-11-07)
+- **iOS launch with SDK 27.** The [scene configuration](development.md#mobile-development)
+  is now part of the project. An isolated iPhone installation launched after an in-place
+  upgrade and used its existing pairing over Wi-Fi. Verify the default bundle on a
+  physical device and check iPad scene transitions separately.
+  [Original observation](https://github.com/biulight/age-plugin-phone/blob/6d88143bff0a5913057a55f279dd467377e44472/docs/protocol-v2-g3-acceptance-plan.md#iphone-preflight--2026-11-07)
 - **macOS replay storage.** Investigate the intermittent reopen failure in
   `replaced_lock_and_missing_state_cannot_commit`. Lock contention can reproduce
   the symptom. The CI cause is unknown. On recurrence, capture the failing operation

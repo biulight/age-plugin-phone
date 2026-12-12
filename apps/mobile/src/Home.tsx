@@ -77,7 +77,7 @@ export function Home({ model, devices, settings }: { model: Phone; devices: () =
             : <Row icon={Wifi} title={t("autoListen")} value={runtime === null ? t("unknown") : t("checking")} />}
           <Row icon={Monitor} title={t("pairedDevices")} value={count} action={devices} />
         </section>
-        {project?.platform === "android" && runtime && <LastRequest runtime={runtime} />}
+        {runtime && <LastRequest runtime={runtime} />}
       </>}
   </>;
 }

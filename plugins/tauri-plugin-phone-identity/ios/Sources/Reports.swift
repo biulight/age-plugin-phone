@@ -47,7 +47,76 @@ struct PairingOfferScanReport: Codable {
 struct WifiAutoListenStatusReport: Codable {
     let enabled: Bool
     let state: String
+    let networkReady: Bool
     let errorCategory: String?
+}
+
+struct PhoneRuntimeStatus: Encodable {
+    struct Current: Encodable {
+        let transport = "wifi"
+        let desktopLabel: String
+        let requestFingerprint: String
+        var phase: String
+        var deadlineUnixMs: UInt64
+    }
+    struct Last: Encodable {
+        let transport = "wifi"
+        let outcome: String
+        let finishedAtUnix: UInt64
+    }
+    let revision: UInt64
+    let wifi: WifiAutoListenStatusReport
+    let currentRequest: Current?
+    let lastRequest: Last?
+}
+
+// Confined to the plugin state queue. Only durably consumed requests reach
+// begin(). A socket failure before verification must not replace the last result.
+struct WifiFeedback {
+    private var revision: UInt64 = 0
+    private var current: PhoneRuntimeStatus.Current?
+    private var last: PhoneRuntimeStatus.Last?
+
+    mutating func begin(label: String, fingerprint: String, deadline: TimeInterval) {
+        let hint = label.unicodeScalars.map { scalar -> String in
+            switch scalar.properties.generalCategory {
+            case .control, .format, .lineSeparator, .paragraphSeparator: return " "
+            default: return String(scalar)
+            }
+        }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+        current = .init(desktopLabel: hint, requestFingerprint: fingerprint,
+                        phase: "verifying", deadlineUnixMs: UInt64(deadline * 1000))
+    }
+
+    mutating func sending(deadline: TimeInterval) {
+        current?.phase = "sending_response"
+        current?.deadlineUnixMs = UInt64(deadline * 1000)
+    }
+
+    mutating func finish(error: String?, now: TimeInterval = Date().timeIntervalSince1970) {
+        guard let request = current else { return }
+        current = nil
+        let outcome: String
+        switch error {
+        case nil where request.phase == "sending_response": outcome = "response_sent"
+        case "user_cancelled": outcome = "cancelled"
+        case "timeout", "expired": outcome = "timed_out"
+        case "wifi_transport_failure": outcome = "connection_lost"
+        case "lifecycle_cancelled": outcome = "interrupted"
+        default: outcome = "failed"
+        }
+        last = .init(outcome: outcome, finishedAtUnix: UInt64(max(0, now)))
+    }
+
+    mutating func clear() {
+        current = nil
+        last = nil
+    }
+
+    mutating func snapshot(wifi: WifiAutoListenStatusReport) -> PhoneRuntimeStatus {
+        revision += 1
+        return PhoneRuntimeStatus(revision: revision, wifi: wifi, currentRequest: current, lastRequest: last)
+    }
 }
 
 struct CapabilityReport: Codable {

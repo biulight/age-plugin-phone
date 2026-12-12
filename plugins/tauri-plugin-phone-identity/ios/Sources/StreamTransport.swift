@@ -9,16 +9,34 @@ enum StreamPurpose: UInt8 { case pairing = 1, unwrap = 2 }
 // listener through accept, verification and response delivery. Pairing and
 // lifecycle changes invalidate it before reusing the same socket slots.
 struct AutomaticWifiOwner {
+    enum Endpoint { case stream, discovery }
     private(set) var token: UUID?
+    private var endpoints: Set<Endpoint> = []
+    private var accepted = false
 
     mutating func reserve() -> UUID? {
         guard token == nil else { return nil }
         token = UUID()
+        endpoints.removeAll()
+        accepted = false
         return token
     }
 
-    mutating func release(matching expected: UUID?) -> Bool {
+    mutating func ready(_ endpoint: Endpoint, owner: UUID) -> Bool {
+        guard token == owner, !accepted else { return false }
+        endpoints.insert(endpoint)
+        return endpoints.count == 2
+    }
+
+    mutating func accept(owner: UUID) -> Bool {
+        guard token == owner, !accepted else { return false }
+        accepted = true
+        return true
+    }
+
+    mutating func release(matching expected: UUID?, listenerOnly: Bool = false) -> Bool {
         if let expected, expected != token { return false }
+        if listenerOnly && accepted { return false }
         token = nil
         return true
     }
@@ -246,10 +264,11 @@ final class ForegroundStreamListener {
         self.purpose = purpose; self.completion = completion
         let parameters = NWParameters.tcp
         parameters.allowLocalEndpointReuse = true
+        if purpose == .unwrap { parameters.requiredInterfaceType = .wifi }
         listener = try NWListener(using: parameters, on: 47_140)
     }
 
-    func start() {
+    func start(ready: @escaping () -> Void = {}) {
         listener.newConnectionHandler = { [weak self] connection in
             guard let self, !self.terminal else { connection.cancel(); return }
             self.terminal = true; self.listener.cancel()
@@ -257,15 +276,23 @@ final class ForegroundStreamListener {
         }
         listener.stateUpdateHandler = { [weak self] state in
             guard let self, !self.terminal else { return }
-            if case .failed(let error) = state {
+            switch state {
+            case .ready: ready()
+            case .waiting(let error), .failed(let error):
                 self.terminal = true
                 self.completion(.failure(error))
+            default: break
             }
         }
         listener.start(queue: queue)
     }
 
-    func cancel() { terminal = true; listener.cancel() }
+    func cancel() {
+        queue.async {
+            self.terminal = true
+            self.listener.cancel()
+        }
+    }
 }
 
 struct WifiDiscoveryQuery {
@@ -310,10 +337,18 @@ final class WifiDiscoveryResponder {
     init(purpose: StreamPurpose, response: @escaping (WifiDiscoveryQuery) throws -> Data?) throws {
         self.purpose = purpose; self.response = response
         let parameters = NWParameters.udp; parameters.allowLocalEndpointReuse = false
+        if purpose == .unwrap { parameters.requiredInterfaceType = .wifi }
         listener = try NWListener(using: parameters, on: WifiDiscoveryCodec.port)
     }
 
-    func start() {
+    func start(onState: ((Bool) -> Void)? = nil) {
+        listener.stateUpdateHandler = { state in
+            switch state {
+            case .ready: onState?(true)
+            case .waiting, .failed: onState?(false)
+            default: break
+            }
+        }
         listener.newConnectionHandler = { [weak self] connection in self?.handle(connection) }
         listener.start(queue: queue)
     }

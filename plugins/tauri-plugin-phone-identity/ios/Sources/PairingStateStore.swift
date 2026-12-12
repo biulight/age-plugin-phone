@@ -80,7 +80,7 @@ final class PairingStateStore {
         }
     }
 
-    func verifyAndConsume(_ encoded: Data, nowUnix: UInt64) throws -> VerifiedUnwrapRequest {
+    func verifyAndConsume(_ encoded: Data, nowUnix: UInt64) throws -> (request: VerifiedUnwrapRequest, desktopLabel: String) {
         try queue.sync {
             let scope = try OfflineEnvelopeCrypto.requestScope(encoded)
             let url = stateURL(desktopId: scope.desktopId, identityId: scope.identityId)
@@ -101,7 +101,7 @@ final class PairingStateStore {
                 state.entries.sort(by: entryLess)
                 let next = PairingState(record: state.record, createdAt: state.createdAt, lastSeen: nowUnix, capacity: state.capacity, entries: state.entries)
                 try durableReplace(encode(next), at: url, createOnly: false)
-                return request
+                return (request, state.record.desktopLabel)
             }
         }
     }

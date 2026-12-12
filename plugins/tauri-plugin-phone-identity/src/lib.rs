@@ -322,10 +322,10 @@ fn runtime_status<R: Runtime>(
     _app: AppHandle<R>,
     _identity: State<'_, PhoneIdentity<R>>,
 ) -> Result<PhoneRuntimeStatus, Error> {
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     return _identity.runtime_status();
 
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     Err(Error::Unsupported)
 }
 

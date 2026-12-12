@@ -4,6 +4,11 @@
 <dict>
   <key>CFBundleDisplayName</key>
   <string>Lumekey</string>
+  <key>UIApplicationSceneManifest</key>
+  <dict>
+    <key>UIApplicationSupportsMultipleScenes</key>
+    <true/>
+  </dict>
   <key>NSCameraUsageDescription</key>
   <string>Scan authenticated pairing and one-time age unwrap QR messages.</string>
   <key>NSFaceIDUsageDescription</key>

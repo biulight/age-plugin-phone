@@ -49,14 +49,57 @@ final class NWConnection {
         var owner = AutomaticWifiOwner()
         let old = owner.reserve()!
         precondition(owner.reserve() == nil)
+        precondition(!owner.ready(.stream, owner: old))
+        precondition(!owner.ready(.stream, owner: old))
+        precondition(owner.ready(.discovery, owner: old))
+        precondition(owner.accept(owner: old))
+        precondition(!owner.ready(.stream, owner: old))
+        precondition(!owner.release(matching: old, listenerOnly: true))
+        precondition(!owner.accept(owner: old))
         // A local pairing takes over while the old request's callback is queued.
         precondition(owner.release(matching: nil))
         precondition(!owner.release(matching: old))
         let retry = owner.reserve()!
+        precondition(!owner.ready(.discovery, owner: retry))
+        precondition(!owner.ready(.stream, owner: old))
+        precondition(!owner.accept(owner: old))
+        precondition(owner.ready(.stream, owner: retry))
         precondition(!owner.release(matching: old))
         precondition(owner.token == retry)
         precondition(owner.release(matching: retry))
         precondition(!owner.release(matching: retry))
+
+        let wifi = WifiAutoListenStatusReport(enabled: true, state: "listening", networkReady: true, errorCategory: nil)
+        var feedback = WifiFeedback()
+        feedback.finish(error: "wifi_transport_failure")
+        precondition(feedback.snapshot(wifi: wifi).lastRequest == nil)
+        let fingerprint = String(repeating: "a", count: 64)
+        for (error, outcome) in [("user_cancelled", "cancelled"), ("timeout", "timed_out"),
+                                 ("wifi_transport_failure", "connection_lost"),
+                                 ("lifecycle_cancelled", "interrupted"), ("authentication_failed", "failed")] {
+            feedback.begin(label: "  PC\n\u{202e}test", fingerprint: fingerprint, deadline: 120)
+            let active = feedback.snapshot(wifi: wifi)
+            precondition(active.currentRequest?.phase == "verifying")
+            precondition(active.currentRequest?.deadlineUnixMs == 120000)
+            precondition(active.currentRequest?.desktopLabel == "PC  test")
+            feedback.finish(error: error, now: 100)
+            feedback.finish(error: nil, now: 101)
+            let stopped = feedback.snapshot(wifi: wifi)
+            precondition(stopped.revision > active.revision && stopped.currentRequest == nil)
+            precondition(stopped.lastRequest?.outcome == outcome && stopped.lastRequest?.finishedAtUnix == 100)
+        }
+        feedback.begin(label: "test", fingerprint: fingerprint, deadline: 110)
+        feedback.sending(deadline: 118)
+        let sending = feedback.snapshot(wifi: wifi)
+        precondition(sending.currentRequest?.phase == "sending_response")
+        precondition(sending.currentRequest?.deadlineUnixMs == 118000)
+        feedback.finish(error: nil, now: 109)
+        let sent = feedback.snapshot(wifi: wifi)
+        precondition(sent.lastRequest?.outcome == "response_sent")
+        let encoded = try JSONEncoder().encode(sent)
+        precondition(!String(decoding: encoded, as: UTF8.self).contains(fingerprint))
+        feedback.clear()
+        precondition(feedback.snapshot(wifi: wifi).lastRequest == nil)
 
         let connection = NWConnection()
         connection.bytes = try StreamTransportCodec.encode(
@@ -139,6 +182,6 @@ with tempfile.TemporaryDirectory(prefix="phone-ios-stream-test-") as temporary:
     executable = work / "stream-lifecycle"
     subprocess.run([
         "swiftc", "-module-cache-path", str(work / "module-cache"),
-        str(session_source), str(harness), "-o", str(executable)
+        str(session_source), str(SOURCE.with_name("Reports.swift")), str(harness), "-o", str(executable)
     ], check=True)
     subprocess.run([str(executable)], check=True)

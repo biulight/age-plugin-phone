@@ -71,6 +71,17 @@ Team IDs, certificates, provisioning profiles, archives, and TestFlight/App Stor
 must not be committed. The simulator cannot validate Secure Enclave custody or fresh Face ID/Touch
 ID authorization.
 
+Keep `UIApplicationSupportsMultipleScenes` enabled in the scene manifest in
+`Info.ios.plist`, the generated iOS Info.plist and `gen/apple/project.yml`. The pinned
+Tao version uses that flag to select its scene delegate. After regenerating the project,
+run `bun test tests` in `apps/mobile` and check that the first screen renders on launch.
+
+To check foreground Wi-Fi on an upgraded test installation, use the original desktop
+pairing. Run `age-plugin-phone wifi-doctor --identity-stub <path>` before and after
+decrypting disposable data. Signed discovery checks reachability only. Verify each
+request on the phone and compare the decrypted data on the desktop. Check that the
+phone reports the delivery outcome separately from its readiness for another request.
+
 ## Why Tauri
 
 Tauri 2 provides one mobile application shell while keeping protocol logic in Rust and allowing the

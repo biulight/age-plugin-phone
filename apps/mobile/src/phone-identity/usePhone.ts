@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { phone, type IdentityStatusReport, type ProjectStatus } from "./api";
-import { createRuntimeReader, readWifiStatus, setWifiAutoListen, type PhoneRuntimeStatus } from "./runtime";
+import { createRuntimeReader, setWifiAutoListen, type PhoneRuntimeStatus } from "./runtime";
 
 export function usePhone() {
   const [project, setProject] = useState<ProjectStatus | null>();
@@ -35,12 +35,7 @@ export function usePhone() {
     async function refresh() {
       const revision = ++read;
       try {
-        if (android) return await reader.refresh();
-        // iOS only supports the listener query. No request history is implied.
-        const wifi = await readWifiStatus();
-        if (!disposed && read === revision) {
-          setRuntime({ revision, wifi, currentRequest: null, lastRequest: null });
-        }
+        await reader.refresh();
       } catch {
         if (!disposed && read === revision) setRuntime(null);
       }
@@ -54,6 +49,8 @@ export function usePhone() {
       if (document.visibilityState === "visible") void refreshIdentity();
     }
     visible();
+    // iOS reads the same snapshot on its foreground timer. Tauri's Swift plugin
+    // registry is owned by a separate IPC queue from the network callbacks.
     const listener = android ? reader.listen(visible) : undefined;
     void listener?.then(visible, visible);
     const timer = window.setInterval(visible, android ? 5000 : 1000);
