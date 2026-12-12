@@ -104,7 +104,7 @@ export function Pairing({ method, model, nav }: { method: PairMethod; model: Pho
     </>;
   }
   return <>
-    {waiting ? <header><h1>{t(route.title)}</h1></header> : <Heading title={t(route.title)} back={nav.back} />}
+    <Heading title={t(route.title)} back={waiting ? undefined : nav.back} />
     <div className={waiting ? "summary loading" : "summary"}>
       <Art icon={route.icon} />
       <h2>{waiting ? (wifi ? t("waitComputer") : qr ? t("scanPhone") : t("connectingComputer")) :

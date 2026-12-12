@@ -31,9 +31,9 @@ export function Fingerprint({ value }: { value: string }) {
   return <code className="fingerprint" dir="ltr">{value.match(/.{1,16}/g)?.join(" ")}</code>;
 }
 
-export function Heading({ title, back }: { title: string; back: () => void }) {
+export function Heading({ title, back }: { title: string; back?: () => void }) {
   return <header className="subhead">
-    <button className="icon" aria-label={t("back")} onClick={back}><ChevronLeft /></button>
+    {back && <button className="icon" aria-label={t("back")} onClick={back}><ChevronLeft /></button>}
     <h1>{title}</h1>
   </header>;
 }

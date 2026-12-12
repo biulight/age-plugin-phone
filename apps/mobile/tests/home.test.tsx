@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { Heading } from "../src/components";
 import { Home } from "../src/Home";
 import { AddDevice, pairingFailureKey } from "../src/Pairing";
 import { About, DeviceDetail, Settings, lifecycleFailureKey } from "../src/Management";
@@ -35,6 +36,18 @@ function fixture(platform: "android" | "ios"): Phone {
 }
 
 const home = (model: Phone) => renderToStaticMarkup(<Home model={model} devices={noop} settings={noop} />);
+
+test("a waiting pairing keeps the same subheading without a focusable back action", () => {
+  const title = t("pairWifi");
+  const initial = renderToStaticMarkup(<Heading title={title} back={nav.back} />);
+  const waiting = renderToStaticMarkup(<Heading title={title} />);
+  for (const markup of [initial, waiting]) {
+    expect(markup).toContain('class="subhead"');
+    expect(markup).toContain(`<h1>${title}</h1>`);
+  }
+  expect(initial).toContain(`aria-label="${t("back")}"`);
+  expect(waiting).not.toContain("<button");
+});
 
 test("About distinguishes the application version, protocol and native debug build", () => {
   const model = fixture("android");
