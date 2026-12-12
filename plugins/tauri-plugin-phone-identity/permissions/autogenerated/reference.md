@@ -4,13 +4,18 @@ Allows product identity, pairing, unwrap, and lifecycle commands.
 
 #### This default permission set includes the following:
 
+- `allow-presentation-language`
 - `allow-scan-pairing-offer`
 - `allow-pair-phone`
 - `allow-pair-phone-usb`
 - `allow-pair-phone-wifi`
+- `allow-cancel-pairing`
 - `allow-unwrap-phone`
 - `allow-set-wifi-auto-listen`
 - `allow-wifi-auto-listen-status`
+- `allow-runtime-status`
+- `allow-register-listener`
+- `allow-remove-listener`
 - `allow-identity-status`
 - `allow-provision-identity`
 - `allow-revoke-pairing`
@@ -24,6 +29,32 @@ Allows product identity, pairing, unwrap, and lifecycle commands.
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`phone-identity:allow-cancel-pairing`
+
+</td>
+<td>
+
+Enables the cancel_pairing command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:deny-cancel-pairing`
+
+</td>
+<td>
+
+Denies the cancel_pairing command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>
@@ -314,6 +345,32 @@ Denies the pair_phone_wifi command without any pre-configured scope.
 <tr>
 <td>
 
+`phone-identity:allow-presentation-language`
+
+</td>
+<td>
+
+Enables the presentation_language command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:deny-presentation-language`
+
+</td>
+<td>
+
+Denies the presentation_language command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `phone-identity:allow-provision-identity`
 
 </td>
@@ -340,6 +397,58 @@ Denies the provision_identity command without any pre-configured scope.
 <tr>
 <td>
 
+`phone-identity:allow-register-listener`
+
+</td>
+<td>
+
+Enables the register_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:deny-register-listener`
+
+</td>
+<td>
+
+Denies the register_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:allow-remove-listener`
+
+</td>
+<td>
+
+Enables the remove_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:deny-remove-listener`
+
+</td>
+<td>
+
+Denies the remove_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `phone-identity:allow-revoke-pairing`
 
 </td>
@@ -359,6 +468,32 @@ Enables the revoke_pairing command without any pre-configured scope.
 <td>
 
 Denies the revoke_pairing command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:allow-runtime-status`
+
+</td>
+<td>
+
+Enables the runtime_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:deny-runtime-status`
+
+</td>
+<td>
+
+Denies the runtime_status command without any pre-configured scope.
 
 </td>
 </tr>

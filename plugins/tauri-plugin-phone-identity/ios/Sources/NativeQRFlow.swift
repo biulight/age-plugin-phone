@@ -9,6 +9,7 @@ final class NativeQRScannerViewController: UIViewController, AVCaptureMetadataOu
     private let captureSession = AVCaptureSession()
     private let reassembler = QRReassembler()
     private let completion: (Result<(Data, Int), Error>) -> Void
+    private let language = PresentationLanguage.current
     private let progressLabel = UILabel()
     private var previewLayer: AVCaptureVideoPreviewLayer?
     private var accepted = 0
@@ -55,7 +56,7 @@ final class NativeQRScannerViewController: UIViewController, AVCaptureMetadataOu
                 let status = try reassembler.push(value, nowMilliseconds: now)
                 accepted += 1
                 switch status {
-                case .inProgress(let received, let total): progressLabel.text = "Authenticated message frames: \(received)/\(total)"
+                case .inProgress(let received, let total): progressLabel.text = language.text("QR frames", "已扫描帧数") + " · \(received)/\(total)"
                 case .complete(let message): finish(.success((message, accepted)))
                 }
             } catch QRFramingError.differentTransfer { continue }
@@ -85,12 +86,12 @@ final class NativeQRScannerViewController: UIViewController, AVCaptureMetadataOu
     }
 
     private func configureOverlay() {
-        progressLabel.text = "Point the camera at an age-plugin-phone QR"
+        progressLabel.text = language.text("Point the camera at an age-plugin-phone QR code", "请扫描 age-plugin-phone 二维码")
         progressLabel.textColor = .white; progressLabel.numberOfLines = 2; progressLabel.textAlignment = .center
         progressLabel.backgroundColor = UIColor.black.withAlphaComponent(0.65)
         progressLabel.translatesAutoresizingMaskIntoConstraints = false
         let cancelButton = UIButton(type: .system)
-        cancelButton.setTitle("Cancel", for: .normal); cancelButton.tintColor = .white
+        cancelButton.setTitle(language.text("Cancel", "取消"), for: .normal); cancelButton.tintColor = .white
         cancelButton.backgroundColor = UIColor.black.withAlphaComponent(0.65)
         cancelButton.addTarget(self, action: #selector(cancel), for: .touchUpInside)
         cancelButton.translatesAutoresizingMaskIntoConstraints = false
@@ -135,10 +136,12 @@ final class NativeQRResponseViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad(); view.backgroundColor = .systemBackground
-        let titleLabel = UILabel(); titleLabel.text = titleText; titleLabel.font = .preferredFont(forTextStyle: .title2); titleLabel.textAlignment = .center
-        let fingerprintLabel = UILabel(); fingerprintLabel.text = fingerprint.groupedFingerprint; fingerprintLabel.font = .monospacedSystemFont(ofSize: 13, weight: .regular); fingerprintLabel.numberOfLines = 2; fingerprintLabel.textAlignment = .center
+        let language = PresentationLanguage.current
+        let titleLabel = UILabel(); titleLabel.numberOfLines = 0; titleLabel.text = titleText; titleLabel.font = .preferredFont(forTextStyle: .title2); titleLabel.textAlignment = .center
+        let fingerprintLabel = UILabel(); fingerprintLabel.text = fingerprint.groupedFingerprint; fingerprintLabel.font = .monospacedSystemFont(ofSize: 13, weight: .regular); fingerprintLabel.numberOfLines = 0; fingerprintLabel.textAlignment = .center
         imageView.contentMode = .scaleAspectFit
-        let cancel = UIButton(type: .system); cancel.setTitle(confirmLabel == nil ? "Done" : "Cancel", for: .normal)
+        imageView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        let cancel = UIButton(type: .system); cancel.setTitle(confirmLabel == nil ? language.text("Done", "完成") : language.text("Cancel", "取消"), for: .normal)
         cancel.addTarget(self, action: #selector(cancelOrDone), for: .touchUpInside)
         let stack = UIStackView(arrangedSubviews: [titleLabel, imageView, fingerprintLabel, cancel])
         stack.axis = .vertical; stack.spacing = 20; stack.translatesAutoresizingMaskIntoConstraints = false
@@ -154,7 +157,7 @@ final class NativeQRResponseViewController: UIViewController {
             stack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -24),
             stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 24),
             stack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
-            imageView.heightAnchor.constraint(equalTo: imageView.widthAnchor)
+            imageView.heightAnchor.constraint(lessThanOrEqualTo: imageView.widthAnchor)
         ])
         showFrame(); timer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: true) { [weak self] _ in self?.advance() }
     }

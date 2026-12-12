@@ -9,8 +9,10 @@ internal class UnwrapOperationState<T>(private val tokenOf: (T) -> UUID) {
     var response: T? = null
         private set
 
-    fun publishWifi(token: UUID, value: T): Boolean {
+    fun publishWifi(token: UUID, value: T, queuePrompt: () -> Unit): Boolean {
         if (wifiToken != token || pending != null || response != null) return false
+        // The worker owns cleanup and re-arming until the watcher and UI handoff succeed.
+        queuePrompt()
         wifiToken = null
         pending = value
         return true
@@ -35,4 +37,12 @@ internal class UnwrapOperationState<T>(private val tokenOf: (T) -> UUID) {
         if (response === owned) response = null
         return owned
     }
+}
+
+/** The signed expiry includes the entire final Unix second. */
+internal fun unwrapTimeoutMillis(expiresAtUnix: Long, nowMillis: Long, limit: Long): Long {
+    if (nowMillis < 0 || expiresAtUnix < nowMillis / 1_000) return 0
+    val seconds = expiresAtUnix - nowMillis / 1_000
+    if (seconds > limit / 1_000) return limit
+    return minOf(limit, (seconds + 1) * 1_000 - nowMillis % 1_000)
 }

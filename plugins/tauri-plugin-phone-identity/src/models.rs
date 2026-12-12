@@ -32,7 +32,36 @@ pub struct LifecycleReport {
 pub struct WifiAutoListenStatusReport {
     pub enabled: bool,
     pub state: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub network_ready: Option<bool>,
     pub error_category: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneRuntimeStatus {
+    pub revision: u64,
+    pub wifi: WifiAutoListenStatusReport,
+    pub current_request: Option<CurrentRequest>,
+    pub last_request: Option<LastRequest>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrentRequest {
+    pub transport: String,
+    pub desktop_label: String,
+    pub request_fingerprint: String,
+    pub phase: String,
+    pub deadline_unix_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LastRequest {
+    pub transport: String,
+    pub outcome: String,
+    pub finished_at_unix: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -15,12 +15,12 @@ class UnwrapOperationStateTest {
         state.wifiToken = null // network loss before the worker publishes its prepared request
         val newWorker = UUID.randomUUID()
         state.wifiToken = newWorker
-        assertFalse(state.publishWifi(oldWorker, Pending()))
+        assertFalse(state.publishWifi(oldWorker, Pending()) { fail("stale worker started watcher") })
         assertEquals(newWorker, state.wifiToken)
         assertNull(state.pending)
         val current = Pending()
-        assertTrue(state.publishWifi(newWorker, current))
-        assertFalse(state.publishWifi(oldWorker, Pending()))
+        assertTrue(state.publishWifi(newWorker, current) {})
+        assertFalse(state.publishWifi(oldWorker, Pending()) { fail("stale worker started watcher") })
         assertSame(current, state.pending)
     }
 
@@ -64,7 +64,17 @@ class UnwrapOperationStateTest {
         assertNull(state.cancelMatching { it.wifi })
         val worker = UUID.randomUUID()
         state.wifiToken = worker
-        assertFalse(state.publishWifi(worker, Pending()))
+        assertFalse(state.publishWifi(worker, Pending()) { fail("busy operation started watcher") })
         assertSame(usb, state.pending)
+    }
+
+    @Test
+    fun promptAndSendTimeoutUseEarlierOfLocalLimitAndInclusiveRequestExpiry() {
+        assertEquals(60_000L, unwrapTimeoutMillis(310, 10_123, 60_000))
+        assertEquals(30_000L, unwrapTimeoutMillis(310, 10_123, PhoneStreamSession.WRITE_TIMEOUT_MS))
+        assertEquals(877L, unwrapTimeoutMillis(10, 10_123, 60_000))
+        assertEquals(1L, unwrapTimeoutMillis(10, 10_999, PhoneStreamSession.WRITE_TIMEOUT_MS))
+        assertEquals(0L, unwrapTimeoutMillis(10, 11_000, 60_000))
+        assertEquals(0L, unwrapTimeoutMillis(10, -1, 60_000))
     }
 }

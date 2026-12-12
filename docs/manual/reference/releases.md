@@ -7,6 +7,41 @@ sidebar_position: 2
 
 This manual covers **0.1.0-beta.4**, published on December 12, 2026 as a limited technical beta for testing with disposable or synthetic data.
 
+## Lumekey preview for Beta 5 {#lumekey}
+
+Beta 5 is in preparation. These steps apply if you have a Lumekey test build.
+For the published Beta 4 packages, use the instructions below.
+
+The phone app is called **Lumekey**. The desktop command stays
+`age-plugin-phone`. Check the phone version in **Settings → About Lumekey**.
+Use the globe on the welcome screen or **Settings → Language** to choose
+English, Simplified Chinese or the system preference.
+
+- **Upgrading an existing installation?** Verify [independent recovery](../guides/recovery.md)
+  first. Keep the original phone identity, pairing and desktop state. If Android
+  reports a signing conflict or an existing installation asks you to create a
+  new identity, stop. Do not uninstall the app or clear its data.
+- **First use on a new phone?** Choose **Get started → Create identity**.
+  Tap **Add computer** or open **Devices → +**. Check all 64 characters of
+  the pairing fingerprint on both screens before confirming on either device.
+  The computer name is unverified.
+- **Encrypting a new file?** Use the paired address from desktop `setup` or
+  [`recipients`](../guides/recipients.md). The **Phone address · v1** under
+  **Settings → Public address** is for legacy use.
+
+| [Connection](../guides/transports.md) | Pairing order in Lumekey |
+| --- | --- |
+| Wi-Fi | Select **Wi-Fi pairing → Start waiting**, then run desktop `age-plugin-phone setup --label "My PC" --transport wifi`. |
+| Developer USB on Android | Start desktop `age-plugin-phone setup --label "My PC" --transport adb`, then select **Developer USB pairing → Connect to computer**. |
+| QR | Start desktop `age-plugin-phone setup --label "My PC" --transport qr`, then select **QR pairing → Scan pairing code**. Scan the phone response on the computer. |
+
+For Wi-Fi decryption, enable **Wi-Fi auto-listen** on **Home** and keep the app
+in the foreground. **Ready for requests** describes the listener. **Last request**
+shows what happened to the previous attempt. After cancellation, timeout or a
+lost connection, wait for readiness and retry on the computer. Listening resumes without
+automatically retrying the request. Each retry needs fresh verification. **Response sent** still
+requires checking the result on the computer.
+
 ## Quick upgrade summary
 
 | Upgrading from | Keep existing pairing? | Action needed |

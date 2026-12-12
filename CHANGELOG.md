@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here.
 
+## [0.1.0-beta.5] - Unreleased
+
+- Renamed the mobile app to Lumekey. Added English and Simplified Chinese,
+  appearance settings, guided pairing and recovery instructions.
+- Separated foreground Wi-Fi readiness from the previous request outcome.
+  After a cancellation, timeout or disconnect, start a new request on the
+  computer when listening resumes.
+- Improved desktop Wi-Fi diagnostics and native dialog cancellation handling.
+  Kept the CLI name, mobile identifiers, protocol v2 and recipient formats.
+
+See the [Beta 5 upgrade instructions](docs/releases/v0.1.0-beta.5.md).
+
 ## [0.1.0-beta.4] - 2026-12-12
 
 - Added support for `p256tagv2` files from age 1.4.0 and rage 0.13.0 on both desktop and phone.

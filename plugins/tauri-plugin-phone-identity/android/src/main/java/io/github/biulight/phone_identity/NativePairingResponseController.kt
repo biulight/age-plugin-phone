@@ -29,6 +29,7 @@ internal class NativePairingResponseController(
     private val onComplete: (CommittedPairingDisplay) -> Unit,
     private val onFailure: (String) -> Unit,
 ) {
+    private val language = activity.presentationLanguage()
     private val handler = Handler(Looper.getMainLooper())
     private var dialog: Dialog? = null
     private var fingerprint: TextView? = null
@@ -57,20 +58,22 @@ internal class NativePairingResponseController(
             setBackgroundColor(Color.WHITE)
         }
         root.addView(TextView(activity).apply {
-            text = prepared.responseDelivery?.let { "$it response sent to the desktop" }
-                ?: "Scan this response on the desktop"
+            text = prepared.responseDelivery?.let {
+                language.text("$it response sent to the desktop", "已通过 $it 向电脑发送响应")
+            }
+                ?: language.text("Scan this response on the desktop", "请用电脑扫描配对响应码")
             textSize = 21f
             setTextColor(Color.BLACK)
             gravity = Gravity.CENTER
         })
         root.addView(TextView(activity).apply {
-            text = "Desktop label (untrusted display hint):"
+            text = language.text("Desktop label (untrusted display hint):", "电脑名称（未经验证）")
             textSize = 14f
             setTextColor(Color.DKGRAY)
             gravity = Gravity.CENTER
         })
         root.addView(TextView(activity).apply {
-            text = prepared.display.desktopLabel
+            text = displayHint(prepared.display.desktopLabel)
             textSize = 16f
             setTextColor(Color.BLACK)
             gravity = Gravity.CENTER
@@ -88,7 +91,7 @@ internal class NativePairingResponseController(
             }
         }
         root.addView(TextView(activity).apply {
-            text = "Compare the full transcript fingerprint on both screens:"
+            text = language.text("Compare the full transcript fingerprint on both screens:", "请逐位核对两端完整的配对指纹")
             textSize = 15f
             setTextColor(Color.DKGRAY)
             gravity = Gravity.CENTER
@@ -101,11 +104,11 @@ internal class NativePairingResponseController(
             setTextIsSelectable(false)
         }.also(root::addView)
         root.addView(Button(activity).apply {
-            text = "Fingerprints match"
+            text = language.text("Fingerprints match", "完整指纹一致")
             setOnClickListener { confirm() }
         })
         root.addView(Button(activity).apply {
-            text = "Cancel"
+            text = language.text("Cancel", "取消")
             setOnClickListener { fail("user_cancelled") }
         })
         dialog = Dialog(activity, android.R.style.Theme_Material_Light_NoActionBar_Fullscreen).apply {

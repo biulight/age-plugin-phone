@@ -36,6 +36,7 @@ internal class NativeQrScannerController<T>(
     private val onComplete: (T, Int) -> Unit,
     private val onFailure: (String) -> Unit,
 ) {
+    private val language = activity.presentationLanguage()
     private val handler = Handler(Looper.getMainLooper())
     private val session = QrScanSession(verifier)
     private val scanner: BarcodeScanner = BarcodeScanning.getClient(
@@ -90,13 +91,13 @@ internal class NativeQrScannerController<T>(
             setBackgroundColor(0x99000000.toInt())
         }
         status = TextView(activity).apply {
-            text = "Scan pairing QR · 0 frames"
+            text = language.text("Scan QR code", "请扫描二维码")
             setTextColor(Color.WHITE)
             textSize = 18f
             gravity = Gravity.CENTER
         }
         val cancel = Button(activity).apply {
-            text = "Cancel"
+            text = language.text("Cancel", "取消")
             setOnClickListener { finishFailure("user_cancelled") }
         }
         controls.addView(status)
@@ -151,7 +152,7 @@ internal class NativeQrScannerController<T>(
             when (val result = session.accept(rawValue, SystemClock.elapsedRealtime())) {
                 QrScanStatus.Ignored -> Unit
                 is QrScanStatus.InProgress -> {
-                    status?.text = "Scan pairing QR · ${result.received}/${result.total} frames"
+                    status?.text = language.text("QR frames", "已扫描帧数") + " · ${result.received}/${result.total}"
                     if (!assemblyDeadlineScheduled) {
                         assemblyDeadlineScheduled = true
                         handler.postDelayed(

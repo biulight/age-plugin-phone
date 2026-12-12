@@ -32,14 +32,26 @@ struct IdentityPublicMetadata {
             .unsigned(now), .unsigned(now), .unsigned(1_024),
             .array([.array([.bytes(request.requestId), .bytes(request.nonce), .unsigned(request.expiresAtUnix)])])
         ]))
-        try consumed.write(to: file)
-        do {
-            _ = try PairingStateStore(root: root).verifyAndConsume(signedRequest, nowUnix: now)
-            preconditionFailure("consumed request accepted")
-        } catch PairingStoreError.replay {}
-        let afterReplay = try Data(contentsOf: file)
-        precondition(afterReplay == consumed, "consumed record was replaced")
         var fields = try StrictCBOR.decode(consumed).exactArray(14)
+        // A retry must be fresh on both axes. Reopen the store for every
+        // attempt, including collisions on just one field of a consumed entry.
+        var otherId = request.requestId
+        var otherNonce = request.nonce
+        otherId[otherId.startIndex] ^= 1
+        otherNonce[otherNonce.startIndex] ^= 1
+        for (id, nonce) in [(request.requestId, request.nonce), (otherId, request.nonce),
+                            (request.requestId, otherNonce)] {
+            var stored = fields
+            stored[13] = .array([.array([.bytes(id), .bytes(nonce), .unsigned(request.expiresAtUnix)])])
+            let before = try StrictCBOR.encode(.array(stored))
+            try before.write(to: file)
+            do {
+                _ = try PairingStateStore(root: root).verifyAndConsume(signedRequest, nowUnix: now)
+                preconditionFailure("consumed request ID or nonce accepted")
+            } catch PairingStoreError.replay {}
+            let afterReplay = try Data(contentsOf: file)
+            precondition(afterReplay == before, "consumed record was replaced")
+        }
         for capacity: UInt64 in [0, 16_385, UInt64(Int.max) + 1, UInt64.max] {
             fields[12] = .unsigned(capacity)
             let corrupt = try StrictCBOR.encode(.array(fields))

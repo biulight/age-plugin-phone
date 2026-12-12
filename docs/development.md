@@ -25,6 +25,24 @@ guides when preparing a release.
 
 ## Mobile development
 
+The mobile app is called **Lumekey**. The CLI remains `age-plugin-phone`. Preserve the
+Android application ID and iOS bundle identifier when changing the launcher or display name.
+For an isolated Android test installation, run `bun run android:build:wifi-poc` in
+`apps/mobile`. This builds **Lumekey Debug** with the `.wifipoc` suffix. A normal debug
+build shares the release application ID. Use the [signed acceptance build](release-signing.md#signed-android-acceptance-build)
+to test an upgrade of an existing release installation.
+
+The launcher and the in-app Aurora Key share the paths in
+[`AuroraKey.tsx`](../apps/mobile/src/AuroraKey.tsx). Run `bun run icons` from
+`apps/mobile` after changing the artwork, then run `bun test tests` to check the
+mobile project resources against the bootstrap icons.
+
+For each mobile release, increase `bundle.android.versionCode` in
+`src-tauri/tauri.conf.json`. The default calculation ignores the prerelease suffix,
+so two betas of the same version would otherwise receive the same code. Increase
+the iOS build number in `src-tauri/tauri.ios.conf.json` and keep it in sync with
+the Xcode project template and Info.plist.
+
 The Android build runs on Temurin JDK 17. Install the project JDK with [mise](https://mise.jdx.dev/)
 from the repository root:
 
@@ -56,6 +74,47 @@ Tauri prompt or generated Xcode project. Local development signing may be select
 Team IDs, certificates, provisioning profiles, archives, and TestFlight/App Store configuration
 must not be committed. The simulator cannot validate Secure Enclave custody or fresh Face ID/Touch
 ID authorization.
+
+Keep `UIApplicationSupportsMultipleScenes` enabled in the scene manifest in
+`Info.ios.plist`, the generated iOS Info.plist and `gen/apple/project.yml`. The pinned
+Tao version uses that flag to select its scene delegate. After regenerating the project,
+run `bun test tests` in `apps/mobile` and check that the first screen renders on launch.
+
+To check foreground Wi-Fi on an upgraded test installation, use the original desktop
+pairing. Run `age-plugin-phone wifi-doctor --identity-stub <path>` before and after
+decrypting disposable data. Signed discovery checks reachability only. Verify each
+request on the phone and compare the decrypted data on the desktop. Check that the
+phone reports the delivery outcome separately from its readiness for another request.
+
+Exercise cancellation, disconnect and timeout in separate attempts. On a Face ID
+device, turn the camera away before starting each negative case. Keep the app in
+the foreground with a pending prompt.
+
+| Action | Expected phone behavior |
+| --- | --- |
+| Cancel the system prompt | The last request shows cancellation. |
+| Stop only the test plugin process on the desktop | The prompt closes and the last request shows a lost connection. |
+| Leave the prompt untouched until the app's verification deadline | The prompt closes and the last request shows a timeout. |
+
+In each case, check for a failed desktop command with empty standard output. A test
+harness timeout leaves the case unverified. As soon as listening resumes, retry the
+same ciphertext without restarting the app or pairing again. Check for a fresh prompt,
+complete verification and compare the result. A late callback from the previous
+attempt must leave the new request intact.
+
+### Native confirmation dismissal
+
+Use a disposable test identity and pairing. Open the native confirmation for
+revocation or identity deletion. Leave the destructive action unconfirmed.
+On Android, dismiss the dialog with Back or a tap outside it. On both platforms,
+also try switching apps and returning while the dialog is open. Each dismissal
+must settle the pending action, preserve the identity and pairing, and allow
+Wi-Fi listening to resume. Reopen the confirmation and cancel it to check that
+the UI can accept another action.
+
+During pairing, check a test label containing line breaks and text direction
+controls. The label must remain a single display hint, separate from the
+complete fingerprint. Compare all 64 fingerprint characters on both devices.
 
 ## Why Tauri
 

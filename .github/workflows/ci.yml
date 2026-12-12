@@ -153,6 +153,9 @@ jobs:
       - name: TypeScript production build
         working-directory: apps/mobile
         run: bun run build
+      - name: Mobile UI and translation tests
+        working-directory: apps/mobile
+        run: bun test tests
       - name: Generate Android build settings
         working-directory: apps/mobile
         run: |

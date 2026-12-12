@@ -30,6 +30,26 @@ class WifiDiscoveryReceptionTest {
     }
 
     @Test
+    fun readinessRequiresBothLiveEndpointsAndEndsOnAcceptOrClose() {
+        PhoneWifiListener.start(0).use { listener ->
+            assertEquals(false, wifiEndpointsReady(listener, null))
+            val reception = WifiDiscoveryReception.acquire({}, {})
+            WifiDiscoveryResponder.start(PhoneStreamSession.Purpose.UNWRAP, { reception }) { null }.use { discovery ->
+                assertEquals(false, wifiEndpointsReady(null, discovery))
+                assertEquals(true, wifiEndpointsReady(listener, discovery))
+                java.net.Socket("127.0.0.1", listener.localPort).use {
+                    listener.acceptUnwrap().close()
+                    assertEquals(false, wifiEndpointsReady(listener, discovery))
+                }
+                discovery.close()
+                PhoneWifiListener.start(0).use { replacement ->
+                    assertEquals(false, wifiEndpointsReady(replacement, discovery))
+                }
+            }
+        }
+    }
+
+    @Test
     fun listenerCloseAndBindFailureReleaseReception() {
         var released = 0
         val reception = WifiDiscoveryReception.acquire({}, { released += 1 })

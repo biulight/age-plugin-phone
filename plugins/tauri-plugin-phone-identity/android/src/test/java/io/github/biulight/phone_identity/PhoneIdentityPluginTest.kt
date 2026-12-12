@@ -6,7 +6,8 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import java.lang.reflect.Modifier
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
-import java.util.UUID
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,11 +15,48 @@ import org.junit.Test
 
 class PhoneIdentityPluginTest {
     @Test
-    fun lifecycleCancellationPreventsPairingResponseUiHandoff() {
-        val expected = UUID.randomUUID()
-        assertTrue(pairingResponseMayReachUi(expected, expected))
-        assertFalse(pairingResponseMayReachUi(null, expected))
-        assertFalse(pairingResponseMayReachUi(UUID.randomUUID(), expected))
+    fun onlyMatchingAttemptCanCloseTheWaitingListenerAndRetryCanRebind() {
+        val attempt = StreamPairing(true, "first")
+        val listener = attempt.own(PhoneWifiListener.start(port = 0))
+        val port = listener.localPort
+        val waiting = FutureTask {
+            runCatching { listener.accept(PhoneStreamSession.Purpose.PAIRING) }.exceptionOrNull()
+        }
+        Thread(waiting).start()
+        assertFalse(attempt.cancelFromUi(null))
+        assertFalse(attempt.cancelFromUi("other"))
+        assertTrue(listener.listening)
+        assertTrue(attempt.cancelFromUi("first"))
+        assertTrue(waiting.get(2, TimeUnit.SECONDS) is StreamTransportException)
+        assertEquals("user_cancelled", attempt.cancellation)
+        assertFalse(attempt.finish())
+        val retry = StreamPairing(true, "second")
+        val next = retry.own(PhoneWifiListener.start(port = port))
+        assertFalse(retry.cancelFromUi("first"))
+        assertTrue(next.listening)
+        assertTrue(retry.finish())
+        assertFalse(retry.cancelFromUi("second"))
+        assertFalse(next.listening)
+    }
+
+    @Test
+    fun lifecycleCancellationPreventsLateResourceInstallationAndUiHandoff() {
+        val attempt = StreamPairing(false, "usb")
+        assertTrue(attempt.cancel("lifecycle_cancelled"))
+        var closed = false
+        val error = runCatching { attempt.own(AutoCloseable { closed = true }) }.exceptionOrNull()
+        assertTrue(error is StreamTransportException)
+        assertTrue(closed)
+        assertFalse(attempt.cancelFromUi("usb"))
+        assertFalse(attempt.finish())
+        assertEquals("lifecycle_cancelled", attempt.cancellation)
+    }
+
+    @Test
+    fun streamArgumentsRemainDeserializableInMinifiedBuilds() {
+        assertTrue(PairingArgs::class.java.isAnnotationPresent(InvokeArg::class.java))
+        val args = ObjectMapper().readValue("""{"attemptId":"attempt"}""", PairingArgs::class.java)
+        assertEquals("attempt", args.attemptId)
     }
 
     @Test

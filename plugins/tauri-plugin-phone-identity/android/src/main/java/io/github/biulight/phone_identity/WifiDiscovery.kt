@@ -150,6 +150,7 @@ internal class WifiDiscoveryResponder private constructor(
         isDaemon = true
         start()
     }
+    val running: Boolean get() = !closed && worker.isAlive
 
     private fun run() {
         val buffer = ByteArray(WifiDiscoveryCodec.QUERY_BYTES + 1)

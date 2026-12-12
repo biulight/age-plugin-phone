@@ -1,11 +1,16 @@
 import CryptoKit
 import LocalAuthentication
+import Network
 import PhoneIdentityCore
 import Security
 import SwiftRs
 import Tauri
 import UIKit
 import WebKit
+
+private struct PairingArgs: Decodable {
+    let attemptId: String?
+}
 
 final class PhoneIdentityPlugin: Plugin {
     private let identity = IdentityKeyStore.shared
@@ -14,56 +19,111 @@ final class PhoneIdentityPlugin: Plugin {
     private let cryptoQueue = DispatchQueue(label: "io.github.biulight.phone-identity.crypto", qos: .userInitiated)
     private let wifiSetting = WifiAutoSetting()
     private var operationActive = false
+    private var confirmation = NativeConfirmation()
+    private weak var confirmationAlert: UIAlertController?
     private var wifiEnabled = false
     private var wifiForeground = false
+    private weak var hostWebView: WKWebView?
+    private weak var hostScene: UIWindowScene?
+    private var wifiMonitor: NWPathMonitor?
+    private var networkReady = false
+    private var feedback = WifiFeedback()
     private var wifiState = "disabled"
     private var wifiError: String?
     private var wifiListener: ForegroundStreamListener?
     private var wifiDiscovery: WifiDiscoveryResponder?
     private var wifiSession: PhoneStreamSession?
+    private var automaticWifi = AutomaticWifiOwner()
     private var wifiPairingToken: UUID?
     private var wifiPairingInvoke: Invoke?
+    private var waitingAttemptId: String?
     private var activeAuthenticationContext: LAContext?
     private var doctorProbeRepresentation: Data?
 
     override func load(webview: WKWebView) {
+        hostWebView = webview
         stateQueue.sync {
             wifiEnabled = wifiSetting.enabled()
-            wifiForeground = UIApplication.shared.applicationState == .active
             wifiState = wifiEnabled ? "waiting_for_prerequisites" : "disabled"
         }
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(applicationDidEnterBackground),
-            name: UIApplication.didEnterBackgroundNotification,
-            object: nil
-        )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(applicationDidBecomeActive),
-            name: UIApplication.didBecomeActiveNotification,
-            object: nil
-        )
-        evaluateWifiAutoListener()
+        for name in [UIApplication.didEnterBackgroundNotification, UIScene.didEnterBackgroundNotification,
+                     UIScene.didDisconnectNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(didLeaveForeground(_:)), name: name, object: nil)
+        }
+        for name in [UIApplication.didBecomeActiveNotification, UIScene.didActivateNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(didActivate), name: name, object: nil)
+        }
+        // Tauri may load the plugin just before attaching the WebView to its window.
+        DispatchQueue.main.async { [weak self] in self?.didActivate() }
     }
 
-    @objc private func applicationDidBecomeActive() {
+    @objc private func didActivate() {
+        guard let scene = hostWebView?.window?.windowScene, scene.activationState == .foregroundActive else { return }
+        hostScene = scene
         stateQueue.sync { wifiForeground = true }
-        evaluateWifiAutoListener()
+        observeWifi()
     }
 
-    @objc private func applicationDidEnterBackground() {
+    private func observeWifi() {
+        let monitor = NWPathMonitor(requiredInterfaceType: .wifi)
+        let start = stateQueue.sync { () -> Bool in
+            guard wifiForeground, wifiMonitor == nil else { return false }
+            wifiMonitor = monitor
+            return true
+        }
+        guard start else { return }
+        monitor.pathUpdateHandler = { [weak self, weak monitor] path in
+            guard let self, let monitor else { return }
+            let ready = path.status == .satisfied && path.supportsIPv4
+            let owner = self.stateQueue.sync { () -> UUID? in
+                guard self.wifiMonitor === monitor, self.wifiForeground else { return nil }
+                self.networkReady = ready
+                return self.automaticWifi.token
+            }
+            if ready {
+                self.evaluateWifiAutoListener()
+            } else if let owner {
+                self.finishAutomaticWifi(owner, error: "wifi_transport_failure")
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "io.github.biulight.phone-identity.path"))
+    }
+
+    @objc private func didLeaveForeground(_ notification: Notification) {
+        // Another iPad scene must neither keep this window listening nor cancel its request.
+        if let scene = notification.object as? UIScene, scene !== hostScene { return }
+        hostScene = nil
+        guard stateQueue.sync(execute: { wifiForeground }) else { return }
         let context = stateQueue.sync { () -> LAContext? in
+            wifiForeground = false
+            networkReady = false
+            wifiMonitor?.cancel()
+            wifiMonitor = nil
+            feedback.finish(error: "lifecycle_cancelled")
             let value = activeAuthenticationContext
             activeAuthenticationContext = nil
             return value
         }
         context?.invalidate()
-        stateQueue.sync { wifiForeground = false }
-        if !cancelWifiPairingForLifecycle() {
+        if !cancelWifiPairing(attemptId: nil) {
             stopWifiResources(nextState: wifiEnabled ? "waiting_for_prerequisites" : "disabled", error: nil)
         }
-        DispatchQueue.main.async { [weak self] in self?.manager.viewController?.presentedViewController?.dismiss(animated: false) }
+        // Programmatic dismissal does not call either UIAlertAction handler.
+        let cancelConfirmation = stateQueue.sync { confirmation.cancel() }
+        confirmationAlert?.dismiss(animated: false)
+        confirmationAlert = nil
+        cancelConfirmation?()
+        if let presented = manager.viewController?.presentedViewController,
+           presented is NativeQRScannerViewController || presented is NativeQRResponseViewController {
+            presented.dismiss(animated: false)
+        }
+    }
+
+    @objc func presentationLanguage(_ invoke: Invoke) throws {
+        let args = try invoke.parseArgs(PresentationLanguageArgs.self)
+        let preference = try PresentationLanguage.preference(update: args.preference)
+        let resolved = PresentationLanguage.resolve(preference, system: Locale.preferredLanguages.first ?? "en")
+        invoke.resolve(["preference": preference, "resolved": resolved.rawValue])
     }
 
     @objc func identityStatus(_ invoke: Invoke) {
@@ -107,10 +167,11 @@ final class PhoneIdentityPlugin: Plugin {
             invoke.resolve(LifecycleReport(completed: false, state: "ready", errorCategory: "pairing_missing"))
             return
         }
+        let language = PresentationLanguage.current
         confirm(
-            title: "Revoke paired desktop?",
-            message: "Untrusted label: \(summary.displayLabel)\n\nFingerprint: \(summary.transcriptFingerprint)\n\nOld ciphertext may require recovery and re-encryption.",
-            destructive: "Revoke desktop"
+            title: language.text("Revoke paired desktop?", "撤销电脑配对？"),
+            message: language.text("Untrusted label: \(summary.displayLabel)\n\nFingerprint: \(summary.transcriptFingerprint)\n\nOld ciphertext may require recovery and re-encryption.", "名称（未经验证）：\(summary.displayLabel)\n\n配对指纹：\(summary.transcriptFingerprint)\n\n旧文件可能需要通过恢复身份解密后重新加密。"),
+            destructive: language.text("Revoke desktop", "撤销配对")
         ) { [weak self] accepted in
             guard let self else { return }
             defer { self.endOperationAndResume() }
@@ -139,10 +200,11 @@ final class PhoneIdentityPlugin: Plugin {
             invoke.resolve(LifecycleReport(completed: false, state: "unavailable", errorCategory: "identity_unavailable"))
             return
         }
+        let language = PresentationLanguage.current
         confirm(
-            title: "Delete phone identity?",
-            message: "This permanently destroys the Secure Enclave identity and revokes every paired desktop. Verify an independent recovery recipient first.",
-            destructive: "Delete identity"
+            title: language.text("Delete phone identity?", "删除手机身份？"),
+            message: language.text("This permanently destroys the Secure Enclave identity and revokes every paired desktop. Verify an independent recovery recipient first.", "此操作将永久删除 Secure Enclave 身份并撤销所有电脑配对。请先验证独立恢复方式可用。"),
+            destructive: language.text("Delete identity", "删除身份")
         ) { [weak self] accepted in
             guard let self else { return }
             defer { self.endOperationAndResume() }
@@ -158,6 +220,7 @@ final class PhoneIdentityPlugin: Plugin {
                     try self.pairings.revokeAll(identityId: metadata.identityId)
                     switch self.identity.finishDeletion(metadata) {
                     case .success:
+                        self.stateQueue.sync { self.feedback.clear() }
                         invoke.resolve(LifecycleReport(completed: true, state: "not_configured", errorCategory: nil))
                     case .failure(let error):
                         invoke.resolve(LifecycleReport(completed: false, state: "deletion_pending", errorCategory: error.category))
@@ -215,7 +278,11 @@ final class PhoneIdentityPlugin: Plugin {
                         let fingerprint = OfflineEnvelopeCrypto.pairingFingerprint(offer, response).hex
                         let frames = try QRFraming.fragment(response.encoded)
                         DispatchQueue.main.async {
-                            self.presentResponse(frames: frames, title: "Scan this pairing response", fingerprint: fingerprint, confirmLabel: "Fingerprint matches · Save") { accepted in
+                            let language = PresentationLanguage.current
+                            self.presentResponse(
+                                frames: frames, title: language.text("Scan this pairing response", "请用电脑扫描配对响应码"),
+                                fingerprint: fingerprint, confirmLabel: language.text("Fingerprint matches · Save", "完整指纹一致，保存配对")
+                            ) { accepted in
                                 guard accepted else { self.finishPairing(invoke, label: offer.desktopLabel, fingerprint: fingerprint, error: "user_cancelled"); return }
                                 do {
                                     _ = try self.pairings.create(offer: offer, response: response, nowUnix: try ProtocolBounds.unixTime())
@@ -228,8 +295,20 @@ final class PhoneIdentityPlugin: Plugin {
             }
         }
     }
-    @objc func pairPhoneWifi(_ invoke: Invoke) {
-        guard let token = beginWifiPairing(invoke) else {
+    @objc func cancelPairing(_ invoke: Invoke) throws {
+        let args = try invoke.parseArgs(PairingArgs.self)
+        guard let id = args.attemptId, !id.isEmpty else {
+            invoke.resolve(["cancelled": false])
+            return
+        }
+        let cancelled = cancelWifiPairing(attemptId: id)
+        invoke.resolve(["cancelled": cancelled])
+        if cancelled { evaluateWifiAutoListener() }
+    }
+
+    @objc func pairPhoneWifi(_ invoke: Invoke) throws {
+        let args = try invoke.parseArgs(PairingArgs.self)
+        guard let token = beginWifiPairing(invoke, attemptId: args.attemptId) else {
             invoke.resolve(PhonePairingReport(paired: false, desktopLabel: nil, transcriptFingerprint: nil, errorCategory: "operation_active")); return
         }
         guard case .success(let metadata) = identity.status() else {
@@ -243,7 +322,7 @@ final class PhoneIdentityPlugin: Plugin {
                     if case .success(let session) = accepted { session.close() }
                     return
                 }
-                self.stopDiscoveryOnly()
+                self.stopDiscoveryOnly(pairing: token)
                 switch accepted {
                 case .failure(let error): self.finishWifiPairing(token, error: self.errorCategory(error))
                 case .success(let session):
@@ -272,6 +351,9 @@ final class PhoneIdentityPlugin: Plugin {
             }
             guard installed else { listener.cancel(); discovery.cancel(); return }
             listener.start(); discovery.start()
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 30) { [weak self] in
+                self?.finishWifiPairing(token, error: "pairing_timeout", onlyIfWaiting: true)
+            }
         } catch { finishWifiPairing(token, error: errorCategory(error)) }
     }
 
@@ -287,14 +369,14 @@ final class PhoneIdentityPlugin: Plugin {
                 self.cryptoQueue.async {
                     var message = pair.0; defer { message.resetBytes(in: 0..<message.count) }
                     do {
-                        let request = try self.pairings.verifyAndConsume(message, nowUnix: try ProtocolBounds.unixTime())
+                        let (request, _) = try self.pairings.verifyAndConsume(message, nowUnix: try ProtocolBounds.unixTime())
                         let requestFingerprint = request.digest.hex
                         var fileKey = try self.openAuthenticatedFileKey(request)
                         defer { fileKey.resetBytes(in: 0..<fileKey.count) }
                         let response = try OfflineEnvelopeCrypto.sealResponse(request: request, fileKey: fileKey, signingKey: self.identity.signingKey())
                         let frames = try QRFraming.fragment(response)
                         DispatchQueue.main.async {
-                            self.presentResponse(frames: frames, title: "Scan this one-time unwrap response", fingerprint: requestFingerprint, confirmLabel: nil) { completed in
+                            self.presentResponse(frames: frames, title: PresentationLanguage.current.text("Scan this one-time unwrap response", "请用电脑扫描本次解密的响应码"), fingerprint: requestFingerprint, confirmLabel: nil) { completed in
                                 self.finishUnwrap(invoke, fingerprint: requestFingerprint, authenticated: completed, displayed: true, error: completed ? nil : "user_cancelled")
                             }
                         }
@@ -308,14 +390,22 @@ final class PhoneIdentityPlugin: Plugin {
         let args = try invoke.parseArgs(SetWifiAutoListenArgs.self)
         do { try wifiSetting.setEnabled(args.enabled) }
         catch {
-            invoke.resolve(WifiAutoListenStatusReport(enabled: stateQueue.sync { wifiEnabled }, state: "disabled", errorCategory: "wifi_setting_unavailable")); return
+            invoke.resolve(stateQueue.sync { wifiReport(error: "wifi_setting_unavailable") }); return
         }
         stateQueue.sync { wifiEnabled = args.enabled; wifiState = args.enabled ? "waiting_for_prerequisites" : "disabled"; wifiError = nil }
-        if args.enabled { evaluateWifiAutoListener() } else { stopWifiResources(nextState: "disabled", error: nil) }
+        if args.enabled { evaluateWifiAutoListener() } else { stopWifiResources(nextState: "disabled", error: "user_cancelled") }
         invoke.resolve(wifiStatus())
     }
 
     @objc func wifiAutoListenStatus(_ invoke: Invoke) { invoke.resolve(wifiStatus()) }
+
+    @objc func runtimeStatus(_ invoke: Invoke) {
+        let report = stateQueue.sync {
+            let wifi = wifiReport()
+            return feedback.snapshot(wifi: wifi)
+        }
+        invoke.resolve(report)
+    }
 
     @objc func doctorCapabilities(_ invoke: Invoke) {
         let context = LAContext()
@@ -382,7 +472,7 @@ final class PhoneIdentityPlugin: Plugin {
             invoke.resolve(AgreementReport(recipientProtocol: "phone-p256-v2", authenticated: false, agreementMatch: false, responseEnvelopeMatch: false, errorCategory: "probe_missing")); return
         }
         cryptoQueue.async {
-            let context = LAContext(); context.localizedReason = "Authorize the synthetic Secure Enclave Doctor probe"
+            let context = LAContext(); context.localizedReason = PresentationLanguage.current.text("Authorize the synthetic Secure Enclave Doctor probe", "授权本次 Secure Enclave 诊断测试")
             context.touchIDAuthenticationAllowableReuseDuration = 0
             self.stateQueue.sync { self.activeAuthenticationContext = context }
             defer {
@@ -467,7 +557,15 @@ final class PhoneIdentityPlugin: Plugin {
     }
 
     private func wifiStatus() -> WifiAutoListenStatusReport {
-        stateQueue.sync { WifiAutoListenStatusReport(enabled: wifiEnabled, state: wifiState, errorCategory: wifiError) }
+        stateQueue.sync { wifiReport() }
+    }
+
+    // Caller holds stateQueue. A listener being started is not yet discoverable.
+    private func wifiReport(error: String? = nil) -> WifiAutoListenStatusReport {
+        let unavailable = !wifiForeground || !networkReady || wifiListener == nil || wifiDiscovery == nil
+        let state = wifiState == "listening" && unavailable ? "suspended" : wifiState
+        return WifiAutoListenStatusReport(enabled: wifiEnabled, state: state, networkReady: networkReady,
+                                          errorCategory: error ?? wifiError)
     }
 
     private func beginOperation() -> Bool {
@@ -480,12 +578,13 @@ final class PhoneIdentityPlugin: Plugin {
         return began
     }
 
-    private func beginWifiPairing(_ invoke: Invoke) -> UUID? {
+    private func beginWifiPairing(_ invoke: Invoke, attemptId: String?) -> UUID? {
         let token = UUID()
         let began = stateQueue.sync { () -> Bool in
             guard !operationActive else { return false }
             operationActive = true
             wifiPairingToken = token
+            waitingAttemptId = attemptId
             wifiPairingInvoke = invoke
             return true
         }
@@ -518,12 +617,23 @@ final class PhoneIdentityPlugin: Plugin {
                     switch result {
                     case .failure(let error): self.finishWifiPairing(token, error: self.errorCategory(error))
                     case .success:
-                        guard self.wifiPairingIsActive(token) else { return }
+                        // Once the native alert owns the transcript, only its buttons or
+                        // lifecycle cancellation can end confirmation.
+                        let transferred = self.stateQueue.sync { () -> Bool in
+                            guard self.wifiPairingToken == token else { return false }
+                            self.waitingAttemptId = nil
+                            return true
+                        }
+                        guard transferred else { return }
+                        let language = PresentationLanguage.current
+                        let label = displayHint(offer.desktopLabel)
                         self.confirm(
-                            title: "Compare pairing fingerprint",
-                            message: "Untrusted label: \(offer.desktopLabel)\n\n\(fingerprint)\n\nSave only if the desktop shows the same full fingerprint.",
-                            destructive: "Fingerprint matches · Save"
-                        ) { accepted in
+                            title: language.text("Compare pairing fingerprint", "核对配对指纹"),
+                            message: language.text("Untrusted label: \(label)\n\nFingerprint: \(fingerprint)\n\nSave only if the desktop shows the same full fingerprint.", "电脑名称（未经验证）：\(label)\n\n配对指纹：\(fingerprint)\n\n仅在两端完整指纹完全一致时保存配对。"),
+                            destructive: language.text("Fingerprint matches · Save", "完整指纹一致，保存配对"),
+                            pairingToken: token
+                        ) { [weak self] accepted in
+                            guard let self else { return }
                             guard accepted else {
                                 self.finishWifiPairing(token, label: offer.desktopLabel, fingerprint: fingerprint, error: "user_cancelled")
                                 return
@@ -548,11 +658,14 @@ final class PhoneIdentityPlugin: Plugin {
         _ token: UUID,
         label: String? = nil,
         fingerprint: String? = nil,
-        error: String?
+        error: String?,
+        onlyIfWaiting: Bool = false
     ) {
         let invoke = stateQueue.sync { () -> Invoke? in
             guard wifiPairingToken == token else { return nil }
+            if onlyIfWaiting && wifiSession != nil { return nil }
             wifiPairingToken = nil
+            waitingAttemptId = nil
             let value = wifiPairingInvoke
             wifiPairingInvoke = nil
             return value
@@ -561,10 +674,12 @@ final class PhoneIdentityPlugin: Plugin {
         finishPairing(invoke, label: label, fingerprint: fingerprint, error: error)
     }
 
-    private func cancelWifiPairingForLifecycle() -> Bool {
+    private func cancelWifiPairing(attemptId: String?) -> Bool {
         let invoke = stateQueue.sync { () -> Invoke? in
             guard wifiPairingToken != nil else { return nil }
+            if let attemptId, waitingAttemptId != attemptId { return nil }
             wifiPairingToken = nil
+            waitingAttemptId = nil
             let value = wifiPairingInvoke
             wifiPairingInvoke = nil
             return value
@@ -576,29 +691,53 @@ final class PhoneIdentityPlugin: Plugin {
             paired: false,
             desktopLabel: nil,
             transcriptFingerprint: nil,
-            errorCategory: "lifecycle_cancelled"
+            errorCategory: attemptId == nil ? "lifecycle_cancelled" : "user_cancelled"
         ))
         return true
     }
 
     private func evaluateWifiAutoListener() {
-        let shouldStart = stateQueue.sync { wifiEnabled && wifiForeground && !operationActive && wifiListener == nil && wifiSession == nil }
-        guard shouldStart, case .success(let metadata) = identity.status(),
-              let summaries = try? pairings.summaries(identityId: metadata.identityId), !summaries.isEmpty else {
-            stateQueue.sync { if wifiEnabled && wifiState != "handling_request" { wifiState = "waiting_for_prerequisites" } }
+        let owner = stateQueue.sync { () -> UUID? in
+            guard wifiEnabled, wifiForeground, networkReady, !operationActive,
+                  wifiListener == nil, wifiSession == nil else { return nil }
+            return automaticWifi.reserve()
+        }
+        guard let owner else { return }
+        guard case .success(let metadata) = identity.status(),
+              let summaries = try? pairings.summaries(identityId: metadata.identityId),
+              summaries.contains(where: { !$0.deletionPending }) else {
+            stateQueue.sync {
+                if automaticWifi.release(matching: owner) { wifiState = "waiting_for_prerequisites" }
+            }
             return
         }
         do {
-            let listener = try ForegroundStreamListener(purpose: .unwrap) { [weak self] result in self?.acceptAutomaticWifi(result) }
+            let listener = try ForegroundStreamListener(purpose: .unwrap) { [weak self] result in
+                self?.acceptAutomaticWifi(result, owner: owner)
+            }
             let discovery = try WifiDiscoveryResponder(purpose: .unwrap) { [weak self] query in
                 guard let self else { return nil }
                 return try self.discoveryResponse(query)
             }
-            stateQueue.sync { wifiListener = listener; wifiDiscovery = discovery; wifiState = "listening"; wifiError = nil }
-            listener.start(); discovery.start()
+            let installed = stateQueue.sync { () -> Bool in
+                guard automaticWifi.token == owner else { return false }
+                wifiListener = listener; wifiDiscovery = discovery; wifiState = "suspended"; wifiError = nil
+                return true
+            }
+            guard installed else { listener.cancel(); discovery.cancel(); return }
+            listener.start { [weak self] in self?.endpointReady(.stream, owner: owner) }
+            discovery.start { [weak self] ready in
+                if ready { self?.endpointReady(.discovery, owner: owner) }
+                else { self?.finishAutomaticWifi(owner, error: "wifi_listener_unavailable", listenerOnly: true) }
+            }
         } catch {
-            stopWifiResources(nextState: "waiting_for_prerequisites", error: "wifi_listener_unavailable")
-            scheduleWifiRetry()
+            finishAutomaticWifi(owner, error: "wifi_listener_unavailable")
+        }
+    }
+
+    private func endpointReady(_ endpoint: AutomaticWifiOwner.Endpoint, owner: UUID) {
+        stateQueue.sync {
+            if automaticWifi.ready(endpoint, owner: owner) { wifiState = "listening" }
         }
     }
 
@@ -610,49 +749,39 @@ final class PhoneIdentityPlugin: Plugin {
         return try WifiDiscoveryCodec.signedResponse(query, signingKey: signing)
     }
 
-    private func acceptAutomaticWifi(_ result: Result<PhoneStreamSession, Error>) {
-        stopDiscoveryOnly()
+    private func acceptAutomaticWifi(_ result: Result<PhoneStreamSession, Error>, owner: UUID) {
         switch result {
         case .failure:
-            stopWifiResources(nextState: "waiting_for_prerequisites", error: "wifi_transport_failure"); scheduleWifiRetry()
+            finishAutomaticWifi(owner, error: "wifi_transport_failure")
         case .success(let session):
-            stateQueue.sync { wifiListener = nil; wifiSession = session; wifiState = "handling_request" }
-            session.watchPeerDisconnect { [weak self, weak session] in
-                guard let self, let session else { return }
-                self.automaticWifiDisconnected(session)
+            let discovery = stateQueue.sync { () -> WifiDiscoveryResponder? in
+                guard let discovery = wifiDiscovery, automaticWifi.accept(owner: owner) else { return nil }
+                wifiDiscovery = nil; wifiListener = nil; wifiSession = session; wifiState = "handling_request"
+                return discovery
+            }
+            guard let discovery else { session.close(); return }
+            discovery.cancel()
+            session.watchPeerDisconnect { [weak self] in
+                self?.finishAutomaticWifi(owner, error: "wifi_transport_failure")
             }
             session.start { [weak self] request in
                 guard let self else { return }
                 switch request {
                 case .failure:
-                    self.stopWifiResources(nextState: "waiting_for_prerequisites", error: "wifi_transport_failure"); self.scheduleWifiRetry()
-                case .success(let message): self.handleAutomaticWifiUnwrap(message, session: session)
+                    self.finishAutomaticWifi(owner, error: "wifi_transport_failure")
+                case .success(let message):
+                    self.handleAutomaticWifiUnwrap(message, session: session, owner: owner)
                 }
             }
         }
-    }
-
-    private func automaticWifiDisconnected(_ session: PhoneStreamSession) {
-        let result = stateQueue.sync { () -> (Bool, LAContext?) in
-            guard wifiSession === session else { return (false, nil) }
-            wifiSession = nil
-            wifiState = "waiting_for_prerequisites"
-            wifiError = "wifi_transport_failure"
-            let value = activeAuthenticationContext
-            activeAuthenticationContext = nil
-            return (true, value)
-        }
-        guard result.0 else { return }
-        result.1?.invalidate()
-        session.close()
-        scheduleWifiRetry()
     }
 
     // Request verification and durable replay consumption precede this method on every path.
     // Transport receive timers stop protecting us once the request has been delivered.
     private func openAuthenticatedFileKey(
         _ request: VerifiedUnwrapRequest,
-        ownerSession: PhoneStreamSession? = nil
+        ownerSession: PhoneStreamSession? = nil,
+        desktopLabel: String = ""
     ) throws -> Data {
         guard try ProtocolBounds.unixTime() <= request.expiresAtUnix else {
             throw NativeQRFlowError.timeout
@@ -664,10 +793,20 @@ final class PhoneIdentityPlugin: Plugin {
             throw NativeQRFlowError.lifecycle
         }
         let context = LAContext()
-        context.localizedReason = "Approve one age unwrap: \(request.digest.hex.prefix(16))"
+        context.localizedReason = PresentationLanguage.current.text("Approve one age unwrap: \(request.digest.hex.prefix(16))", "验证本次 age 解密请求：\(request.digest.hex.prefix(16))")
         context.touchIDAuthenticationAllowableReuseDuration = 0
+        let now = Date().timeIntervalSince1970
+        let end = min(now + 60, Double(request.expiresAtUnix) + 1)
+        guard end > now else {
+            context.invalidate()
+            throw NativeQRFlowError.timeout
+        }
         let installed = stateQueue.sync { () -> Bool in
-            if let ownerSession, wifiSession !== ownerSession { return false }
+            guard wifiForeground else { return false }
+            if let ownerSession {
+                guard wifiSession === ownerSession, networkReady, wifiEnabled else { return false }
+                feedback.begin(label: desktopLabel, fingerprint: request.digest.hex, deadline: end)
+            }
             activeAuthenticationContext = context
             return true
         }
@@ -675,13 +814,7 @@ final class PhoneIdentityPlugin: Plugin {
             context.invalidate()
             throw NativeQRFlowError.lifecycle
         }
-        let remaining = Double(request.expiresAtUnix) + 1 - Date().timeIntervalSince1970
-        guard remaining > 0 else {
-            context.invalidate()
-            stateQueue.sync { activeAuthenticationContext = nil }
-            throw NativeQRFlowError.timeout
-        }
-        let deadline = AuthenticationDeadline(timeout: min(60, remaining)) { context.invalidate() }
+        let deadline = AuthenticationDeadline(timeout: end - now) { context.invalidate() }
         defer {
             deadline.invalidate()
             context.invalidate()
@@ -707,12 +840,12 @@ final class PhoneIdentityPlugin: Plugin {
         return fileKey
     }
 
-    private func handleAutomaticWifiUnwrap(_ raw: Data, session: PhoneStreamSession) {
+    private func handleAutomaticWifiUnwrap(_ raw: Data, session: PhoneStreamSession, owner: UUID) {
         cryptoQueue.async {
             var message = raw; defer { message.resetBytes(in: 0..<message.count) }
             do {
-                let request = try self.pairings.verifyAndConsume(message, nowUnix: try ProtocolBounds.unixTime())
-                var fileKey = try self.openAuthenticatedFileKey(request, ownerSession: session)
+                let (request, label) = try self.pairings.verifyAndConsume(message, nowUnix: try ProtocolBounds.unixTime())
+                var fileKey = try self.openAuthenticatedFileKey(request, ownerSession: session, desktopLabel: label)
                 defer { fileKey.resetBytes(in: 0..<fileKey.count) }
                 let signingKey = try self.identity.signingKey()
                 let response = try self.stateQueue.sync { () -> Data in
@@ -723,35 +856,66 @@ final class PhoneIdentityPlugin: Plugin {
                         signingKey: signingKey
                     )
                 }
+                // Bound delivery independently of the authentication timer. A late
+                // send callback can only finish the same, still-owned session.
+                let now = Date().timeIntervalSince1970
+                let end = min(now + 30, Double(request.expiresAtUnix) + 1)
+                guard end > now else { throw NativeQRFlowError.timeout }
+                let sending = self.stateQueue.sync { () -> Bool in
+                    guard self.wifiSession === session, self.automaticWifi.token == owner,
+                          self.wifiForeground, self.networkReady, self.wifiEnabled else { return false }
+                    self.feedback.sending(deadline: end)
+                    return true
+                }
+                guard sending else { throw NativeQRFlowError.lifecycle }
+                let deadline = AuthenticationDeadline(timeout: end - now) { [weak self] in
+                    self?.finishAutomaticWifi(owner, error: "timeout")
+                }
                 session.sendResponse(response) { result in
-                    self.stopWifiResources(nextState: "waiting_for_prerequisites", error: result.failureCategory)
-                    self.scheduleWifiRetry()
+                    guard deadline.complete() else { return }
+                    let error = Date().timeIntervalSince1970 < end ? result.failureCategory : "timeout"
+                    self.finishAutomaticWifi(owner, error: error)
                 }
             } catch {
-                session.close(); self.stopWifiResources(nextState: "waiting_for_prerequisites", error: self.errorCategory(error)); self.scheduleWifiRetry()
+                self.finishAutomaticWifi(owner, error: self.errorCategory(error))
             }
         }
     }
 
-    private func scheduleWifiRetry() {
+    private func finishAutomaticWifi(_ owner: UUID, error: String?, listenerOnly: Bool = false) {
+        guard stopWifiResources(nextState: "suspended", error: error, owner: owner, listenerOnly: listenerOnly) else { return }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1) { [weak self] in self?.evaluateWifiAutoListener() }
     }
 
-    private func stopDiscoveryOnly() {
-        let discovery = stateQueue.sync { () -> WifiDiscoveryResponder? in let value = wifiDiscovery; wifiDiscovery = nil; return value }
+    private func stopDiscoveryOnly(pairing: UUID) {
+        let discovery = stateQueue.sync { () -> WifiDiscoveryResponder? in
+            guard wifiPairingToken == pairing else { return nil }
+            let value = wifiDiscovery
+            wifiDiscovery = nil
+            return value
+        }
         discovery?.cancel()
     }
 
-    private func stopWifiResources(nextState: String, error: String?) {
-        let resources = stateQueue.sync { () -> (ForegroundStreamListener?, WifiDiscoveryResponder?, PhoneStreamSession?, LAContext?) in
+    @discardableResult
+    private func stopWifiResources(
+        nextState: String, error: String?, owner: UUID? = nil, listenerOnly: Bool = false
+    ) -> Bool {
+        let resources = stateQueue.sync { () -> (ForegroundStreamListener?, WifiDiscoveryResponder?, PhoneStreamSession?, LAContext?)? in
+            guard automaticWifi.release(matching: owner, listenerOnly: listenerOnly) else { return nil }
+            // Only a successful delivery callback can report a sent response.
+            feedback.finish(error: owner == nil ? (error ?? "lifecycle_cancelled") : error)
             let values = (wifiListener, wifiDiscovery, wifiSession)
             let context = wifiSession == nil ? nil : activeAuthenticationContext
-            wifiListener = nil; wifiDiscovery = nil; wifiSession = nil; wifiState = nextState; wifiError = error
+            wifiListener = nil; wifiDiscovery = nil; wifiSession = nil; wifiState = nextState
+            wifiError = error == "wifi_listener_unavailable" ? error : nil
             if context != nil { activeAuthenticationContext = nil }
             return (values.0, values.1, values.2, context)
         }
+        guard let resources else { return false }
         resources.3?.invalidate()
         resources.0?.cancel(); resources.1?.cancel(); resources.2?.close()
+        return true
     }
 
     private func presentScanner(completion: @escaping (Result<(Data, Int), Error>) -> Void) {
@@ -809,6 +973,9 @@ final class PhoneIdentityPlugin: Plugin {
             }
         }
         if error is OfflineProtocolError || error is TaggedRecipientError || error is StrictCBORError { return "malformed_message" }
+        if (error as NSError).domain == NSOSStatusErrorDomain && (error as NSError).code == Int(errSecUserCanceled) {
+            return "user_cancelled"
+        }
         if let error = error as? LAError {
             return error.code == .userCancel || error.code == .appCancel || error.code == .systemCancel ? "user_cancelled" : "authentication_failed"
         }
@@ -819,16 +986,27 @@ final class PhoneIdentityPlugin: Plugin {
         title: String,
         message: String,
         destructive: String,
+        pairingToken: UUID? = nil,
         completion: @escaping (Bool) -> Void
     ) {
+        let token = stateQueue.sync { () -> UUID? in
+            guard wifiForeground, wifiPairingToken == pairingToken else { return nil }
+            return confirmation.begin(completion)
+        }
+        guard let token else { completion(false); return }
         DispatchQueue.main.async { [weak self] in
-            guard let root = self?.manager.viewController else {
-                completion(false)
-                return
+            guard let self, self.stateQueue.sync(execute: { self.confirmation.owns(token) }) else { return }
+            let finish: (Bool) -> Void = { [weak self] accepted in
+                guard let self else { return }
+                let callback = self.stateQueue.sync { self.confirmation.take(token) }
+                callback?(accepted)
             }
+            guard let root = self.manager.viewController, root.presentedViewController == nil,
+                  root.viewIfLoaded?.window != nil else { finish(false); return }
             let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completion(false) })
-            alert.addAction(UIAlertAction(title: destructive, style: .destructive) { _ in completion(true) })
+            self.confirmationAlert = alert
+            alert.addAction(UIAlertAction(title: PresentationLanguage.current.text("Cancel", "取消"), style: .cancel) { _ in finish(false) })
+            alert.addAction(UIAlertAction(title: destructive, style: .destructive) { _ in finish(true) })
             root.present(alert, animated: true)
         }
     }

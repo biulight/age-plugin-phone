@@ -1,3 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#111827"/>
+<defs>
+<linearGradient id="night" x1="0" y1="0" x2=".6" y2="1">
+<stop stop-color="#0b202a"/>
+<stop offset="1" stop-color="#060d14"/>
+</linearGradient>
+</defs>
+<rect x="0" y="0" width="512" height="512" rx="0" fill="url(#night)"/>
 </svg>

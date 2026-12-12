@@ -27,6 +27,7 @@ internal class NativeUnwrapResponseController(
     private val onComplete: () -> Unit,
     private val onFailure: (String) -> Unit,
 ) {
+    private val language = activity.presentationLanguage()
     private val handler = Handler(Looper.getMainLooper())
     private var dialog: Dialog? = null
     private var image: ImageView? = null
@@ -54,7 +55,7 @@ internal class NativeUnwrapResponseController(
             setBackgroundColor(Color.WHITE)
         }
         root.addView(TextView(activity).apply {
-            text = "Scan this one-time unwrap response on the desktop"
+            text = language.text("Scan this one-time unwrap response on the desktop", "请用电脑扫描这次解密的响应码")
             textSize = 21f
             setTextColor(Color.BLACK)
             gravity = Gravity.CENTER
@@ -66,18 +67,18 @@ internal class NativeUnwrapResponseController(
             )
         }
         root.addView(TextView(activity).apply {
-            text = "Request fingerprint: ${prepared.requestFingerprint}"
+            text = language.text("Request fingerprint: ", "请求指纹：") + prepared.requestFingerprint
             textSize = 14f
             setTextColor(Color.DKGRAY)
             gravity = Gravity.CENTER
             setTextIsSelectable(false)
         })
         root.addView(Button(activity).apply {
-            text = "Desktop received response"
+            text = language.text("Desktop received response", "电脑已收到响应")
             setOnClickListener { complete() }
         })
         root.addView(Button(activity).apply {
-            text = "Cancel"
+            text = language.text("Cancel", "取消")
             setOnClickListener { fail("user_cancelled") }
         })
         dialog = Dialog(activity, android.R.style.Theme_Material_Light_NoActionBar_Fullscreen).apply {

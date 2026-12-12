@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">"age-plugin-phone"</string>
-    <string name="main_activity_title">"age-plugin-phone"</string>
+    <string name="app_name">Lumekey</string>
+    <string name="main_activity_title">@string/app_name</string>
 </resources>

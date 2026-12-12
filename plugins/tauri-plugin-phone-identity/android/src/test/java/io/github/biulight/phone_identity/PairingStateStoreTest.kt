@@ -61,6 +61,38 @@ class PairingStateStoreTest {
     }
 
     @Test
+    fun retryAfterReopenRequiresBothFreshRequestIdAndFreshNonce() {
+        val root = temporary.newFolder("retry")
+        val record = record()
+        val verified = PairingStateStore.createAt(root, record, now(), 2, JvmDurableFileOperations).use {
+            OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), it, now())
+        }
+        // Test the durable store boundary, keeping the signed fixture unchanged.
+        val original = verified.request
+        val newId = original.requestId.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }
+        val newNonce = original.nonce.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }
+        val file = stateFiles(root).single()
+        val before = file.readBytes()
+        fun reopen() = PairingStateStore.openAt(root, record.desktopId, record.identityId, JvmDurableFileOperations)
+        for (collision in listOf(original.copy(requestId = newId), original.copy(nonce = newNonce))) {
+            reopen().use { store ->
+                assertCategory(PairingStateStore.Category.REPLAY) {
+                    store.consumeRequest(verified.copy(request = collision), now())
+                }
+            }
+            assertArrayEquals(before, file.readBytes())
+        }
+        val retry = verified.copy(request = original.copy(requestId = newId, nonce = newNonce))
+        reopen().use { it.consumeRequest(retry, now()) }
+        reopen().use { store ->
+            assertCategory(PairingStateStore.Category.REPLAY) { store.consumeRequest(retry, now()) }
+            assertCategory(PairingStateStore.Category.REPLAY) {
+                OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), store, now())
+            }
+        }
+    }
+
+    @Test
     fun networkCancellationBeforeOrAfterPublicationRetainsExactRequestConsumption() {
         for (published in listOf(false, true)) {
             val root = temporary.newFolder()
@@ -88,10 +120,10 @@ class PairingStateStoreTest {
             PairingStateStore.createAt(root, record, now(), 2, JvmDurableFileOperations).use {
                 OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), it, now())
             }
-            if (published) org.junit.Assert.assertTrue(state.publishWifi(worker, authorization))
+            if (published) org.junit.Assert.assertTrue(state.publishWifi(worker, authorization) {})
             observer!!.lost("wifi")
             queue.removeAt(0)() // actual observation callback invalidates ownership
-            org.junit.Assert.assertFalse(state.publishWifi(worker, authorization))
+            org.junit.Assert.assertFalse(state.publishWifi(worker, authorization) {})
             org.junit.Assert.assertNull(state.beginResponse(authorization))
             observer!!.properties("wifi", "address")
             queue.removeAt(0)()
@@ -101,6 +133,53 @@ class PairingStateStoreTest {
                 }
             }
             monitor.close()
+        }
+    }
+
+    @Test
+    fun watcherFailureKeepsWorkerOwnershipAndConsumedRequestAcrossRestart() {
+        val root = temporary.newFolder()
+        val record = record()
+        val state = UnwrapOperationState<java.util.UUID> { it }
+        val worker = java.util.UUID.randomUUID()
+        val authorization = java.util.UUID.randomUUID()
+        state.wifiToken = worker
+        PairingStateStore.createAt(root, record, now(), 2, JvmDurableFileOperations).use {
+            OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), it, now())
+        }
+        assertThrows(java.io.IOException::class.java) {
+            state.publishWifi(worker, authorization) { throw java.io.IOException() }
+        }
+        assertEquals(worker, state.wifiToken)
+        org.junit.Assert.assertNull(state.pending)
+        org.junit.Assert.assertNull(state.beginResponse(authorization))
+        state.wifiToken = null
+        PairingStateStore.openAt(root, record.desktopId, record.identityId, JvmDurableFileOperations).use {
+            assertCategory(PairingStateStore.Category.REPLAY) {
+                OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), it, now() + 1)
+            }
+        }
+        val retry = java.util.UUID.randomUUID()
+        state.wifiToken = retry
+        org.junit.Assert.assertTrue(state.publishWifi(retry, java.util.UUID.randomUUID()) {})
+        org.junit.Assert.assertNull(state.takePending(authorization))
+    }
+
+    @Test
+    fun malformedOrWrongDeviceRequestDoesNotConsumeTheValidRequest() {
+        val root = temporary.newFolder()
+        val record = record()
+        val other = record.copy(desktopId = ByteArray(16) { 42 })
+        PairingStateStore.createAt(root, other, now(), 2, JvmDurableFileOperations).use {
+            assertThrows(OfflineEnvelopeCrypto.ProtocolException::class.java) {
+                OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), it, now())
+            }
+        }
+        PairingStateStore.createAt(root, record, now(), 2, JvmDurableFileOperations).use {
+            assertThrows(OfflineEnvelopeCrypto.ProtocolException::class.java) {
+                OfflineEnvelopeCrypto.verifyRequestAndConsume(request().copyOf(12), it, now())
+            }
+            OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), it, now())
         }
     }
 
@@ -355,6 +434,8 @@ class PairingStateStoreTest {
         }
         val summary = PairingStateStore.listAt(root, record.identityId, JvmDurableFileOperations).single()
         assertEquals(true, summary.deletionPending)
+        assertEquals(false, hasUsableWifiPairing(listOf(summary)))
+        assertEquals(true, hasUsableWifiPairing(listOf(summary, summary.copy(deletionPending = false))))
         PairingStateStore.revokeAt(
             root,
             record.identityId,
