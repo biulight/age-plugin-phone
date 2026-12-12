@@ -23,31 +23,48 @@ internal class PhoneStreamSession private constructor(
     private var peerDisconnectMonitor: PeerDisconnectMonitor? = null
 
     fun receiveRequest(): ByteArray {
-        check(!closed && sessionId == null)
+        synchronized(this) { check(!closed && sessionId == null) }
         val message = StreamTransportCodec.read(
             socket.getInputStream(),
             purpose,
             StreamTransportCodec.DESKTOP_REQUEST,
             null,
         )
-        sessionId = message.sessionId
+        synchronized(this) {
+            if (closed) {
+                message.sessionId.fill(0)
+                message.body.fill(0)
+                throw StreamTransportException()
+            }
+            sessionId = message.sessionId
+        }
         return message.body
     }
 
-    fun sendResponse(response: ByteArray) {
-        check(!closed)
-        val id = sessionId ?: throw StreamTransportException()
-        peerDisconnectMonitor?.suppress()
-        val write = FutureTask<Unit> {
+    private fun writeResponse(response: ByteArray) {
+        val id = synchronized(this) {
+            check(!closed)
+            // A disconnect already observed by the watcher wins even if its UI callback is queued.
+            if (peerDisconnectMonitor?.suppress() == false) throw StreamTransportException()
+            checkNotNull(sessionId).also { sessionId = null }
+        }
+        try {
+            val output = socket.getOutputStream()
             StreamTransportCodec.write(
-                socket.getOutputStream(),
+                output,
                 purpose,
                 StreamTransportCodec.PHONE_RESPONSE,
                 id,
                 response,
             )
-            socket.getOutputStream().flush()
+            output.flush()
+        } finally {
+            id.fill(0)
         }
+    }
+
+    fun sendResponse(response: ByteArray) {
+        val write = FutureTask<Unit> { writeResponse(response) }
         Thread(write, "phone-stream-response").start()
         try {
             write.get(WRITE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
@@ -59,6 +76,23 @@ internal class PhoneStreamSession private constructor(
         }
     }
 
+    /** Takes ownership on successful start. The operation owner closes us on timeout. */
+    fun sendUnwrapResponse(response: ByteArray, completed: (Boolean) -> Unit) {
+        Thread({
+            val sent = try {
+                writeResponse(response)
+                true
+            } catch (_: Exception) {
+                false
+            } finally {
+                response.fill(0)
+                close()
+            }
+            completed(sent)
+        }, "phone-unwrap-response").start()
+    }
+
+    @Synchronized
     fun watchPeerDisconnect(onDisconnect: () -> Unit) {
         check(!closed && sessionId != null && peerDisconnectMonitor == null)
         PeerDisconnectMonitor(socket.getInputStream(), onDisconnect).also {
@@ -67,6 +101,7 @@ internal class PhoneStreamSession private constructor(
         }
     }
 
+    @Synchronized
     override fun close() {
         if (closed) return
         peerDisconnectMonitor?.suppress()
@@ -84,7 +119,7 @@ internal class PhoneStreamSession private constructor(
         private const val LOOPBACK_PORT = 47_139
         private const val CONNECT_TIMEOUT_MS = 30_000
         private const val MESSAGE_TIMEOUT_MS = 90_000
-        private const val WRITE_TIMEOUT_MS = 30_000L
+        const val WRITE_TIMEOUT_MS = 30_000L
 
         fun connectUsb(purpose: Purpose): PhoneStreamSession {
             val socket = Socket()
@@ -128,6 +163,7 @@ internal class PhoneWifiListener private constructor(
     private val server: ServerSocket,
 ) : AutoCloseable {
     val localPort: Int get() = server.localPort
+    val listening: Boolean get() = !server.isClosed
 
     fun accept(purpose: PhoneStreamSession.Purpose): PhoneStreamSession {
         try {
@@ -221,8 +257,10 @@ internal class PeerDisconnectMonitor(
         ).apply { isDaemon = true }.start()
     }
 
-    fun suppress() {
-        synchronized(lock) { terminal = true }
+    fun suppress(): Boolean = synchronized(lock) {
+        if (terminal) return false
+        terminal = true
+        true
     }
 }
 

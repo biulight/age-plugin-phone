@@ -4,6 +4,12 @@ import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
 
+internal fun hasUsableWifiPairing(pairings: List<StoredPairingSummary>): Boolean =
+    pairings.any { !it.deletionPending }
+
+internal fun wifiEndpointsReady(listener: PhoneWifiListener?, discovery: WifiDiscoveryResponder?): Boolean =
+    listener?.listening == true && discovery?.running == true
+
 internal object WifiAutoListenRetryPolicy {
     private val bindDelays = longArrayOf(1_000, 2_000, 4_000, 8_000, 16_000, 30_000)
 
