@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile the iOS stream session with a callback test double and verify disconnect closure."""
+"""Exercise iOS stream closure, request outcomes and retries with delayed callbacks."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -20,6 +20,8 @@ final class NWConnection {
     var cancels = 0
     var stateOnStart: State = .ready
     var pendingReceive: ((Data?, ContentContext?, Bool, Error?) -> Void)?
+    var pendingSend: ((Error?) -> Void)?
+    var holdSend = false
     var completeWithLastBytes = false
     func start(queue: DispatchQueue) { stateUpdateHandler?(stateOnStart) }
     func receive(minimumIncompleteLength: Int, maximumLength: Int,
@@ -34,7 +36,9 @@ final class NWConnection {
     func send(content: Data, contentContext: ContentContext, isComplete: Bool,
               completion: SendCompletion) {
         sends += 1
-        if case .contentProcessed(let callback) = completion { callback(nil) }
+        if case .contentProcessed(let callback) = completion {
+            if holdSend { pendingSend = callback } else { callback(nil) }
+        }
     }
     func cancel() { cancels += 1; stateUpdateHandler?(.cancelled) }
     func peerCloses() {
@@ -45,7 +49,68 @@ final class NWConnection {
 }
 
 @main struct Harness {
+    // A send can report success after a connection has already been lost.
+    // Exercise both sides of the retry: the old callback cannot finish the
+    // next verification, and the next request can still send its own response.
+    static func retryAfter(_ failure: String, expected: String, sending: Bool) throws {
+        var owner = AutomaticWifiOwner()
+        var feedback = WifiFeedback()
+        let wifi = WifiAutoListenStatusReport(enabled: true, state: "listening", networkReady: true, errorCategory: nil)
+        func finish(_ token: UUID, _ error: String?) {
+            if owner.release(matching: token) { feedback.finish(error: error) }
+        }
+        func start(_ connection: NWConnection, _ id: UInt8) throws -> (UUID, PhoneStreamSession) {
+            let token = owner.reserve()!
+            precondition(!owner.ready(.stream, owner: token))
+            precondition(owner.ready(.discovery, owner: token))
+            precondition(owner.accept(owner: token))
+            connection.bytes = try StreamTransportCodec.encode(
+                purpose: .unwrap, direction: 1, sessionId: Data(repeating: id, count: 16), body: Data([id]))
+            let session = PhoneStreamSession(connection: connection, purpose: .unwrap)
+            session.watchPeerDisconnect { finish(token, "wifi_transport_failure") }
+            session.start { result in
+                precondition((try? result.get()) == Data([id]))
+                feedback.begin(label: "fixture", fingerprint: String(repeating: String(id), count: 64), deadline: 120)
+            }
+            return (token, session)
+        }
+        let first = NWConnection()
+        let (old, session) = try start(first, 1)
+        if sending {
+            first.holdSend = true
+            feedback.sending(deadline: 130)
+            session.sendResponse(Data([3])) { _ in finish(old, nil) }
+            precondition(first.pendingSend != nil)
+        }
+        if failure == "wifi_transport_failure" { first.peerCloses() }
+        else { finish(old, failure); session.close() }
+        let stopped = feedback.snapshot(wifi: wifi)
+        precondition(stopped.currentRequest == nil && stopped.lastRequest?.outcome == expected)
+
+        let second = NWConnection()
+        let (fresh, retry) = try start(second, 2)
+        first.pendingSend?(nil)
+        first.peerCloses()
+        finish(old, "timeout")
+        let active = feedback.snapshot(wifi: wifi)
+        precondition(owner.token == fresh && active.currentRequest?.phase == "verifying")
+        precondition(active.lastRequest?.outcome == expected)
+        precondition(first.sends == (sending ? 1 : 0))
+        feedback.sending(deadline: 140)
+        retry.sendResponse(Data([4])) { result in
+            guard case .success = result else { preconditionFailure("retry failed") }
+            finish(fresh, nil)
+        }
+        precondition(second.sends == 1 && owner.token == nil)
+        precondition(feedback.snapshot(wifi: wifi).lastRequest?.outcome == "response_sent")
+    }
+
     static func main() throws {
+        for (failure, expected) in [("user_cancelled", "cancelled"), ("timeout", "timed_out"),
+                                    ("wifi_transport_failure", "connection_lost"), ("lifecycle_cancelled", "interrupted")] {
+            try retryAfter(failure, expected: expected, sending: false)
+            try retryAfter(failure, expected: expected, sending: true)
+        }
         var owner = AutomaticWifiOwner()
         let old = owner.reserve()!
         precondition(owner.reserve() == nil)

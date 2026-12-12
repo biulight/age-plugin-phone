@@ -82,6 +82,22 @@ decrypting disposable data. Signed discovery checks reachability only. Verify ea
 request on the phone and compare the decrypted data on the desktop. Check that the
 phone reports the delivery outcome separately from its readiness for another request.
 
+Exercise cancellation, disconnect and timeout in separate attempts. On a Face ID
+device, turn the camera away before starting each negative case. Keep the app in
+the foreground with a pending prompt.
+
+| Action | Expected phone behavior |
+| --- | --- |
+| Cancel the system prompt | The last request shows cancellation. |
+| Stop only the test plugin process on the desktop | The prompt closes and the last request shows a lost connection. |
+| Leave the prompt untouched until the app's verification deadline | The prompt closes and the last request shows a timeout. |
+
+In each case, check for a failed desktop command with empty standard output. A test
+harness timeout leaves the case unverified. As soon as listening resumes, retry the
+same ciphertext without restarting the app or pairing again. Check for a fresh prompt,
+complete verification and compare the result. A late callback from the previous
+attempt must leave the new request intact.
+
 ## Why Tauri
 
 Tauri 2 provides one mobile application shell while keeping protocol logic in Rust and allowing the
