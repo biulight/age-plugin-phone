@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>CFBundleDisplayName</key>
+  <string>Lumekey</string>
   <key>NSCameraUsageDescription</key>
   <string>Scan authenticated pairing and one-time age unwrap QR messages.</string>
   <key>NSFaceIDUsageDescription</key>

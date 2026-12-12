@@ -1,10 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <mask id="keyhole-cutout">
-      <rect width="512" height="512" fill="#fff"/>
-      <circle cx="256" cy="232" r="44" fill="#000"/>
-      <path d="M234 264h44l17 68a12 12 0 0 1-12 15h-54a12 12 0 0 1-12-15z" fill="#000"/>
-    </mask>
-  </defs>
-  <rect x="162" y="104" width="188" height="304" rx="50" fill="#000" mask="url(#keyhole-cutout)"/>
+<g transform="translate(256 256) scale(0.54) translate(-191.5 -205)">
+<path fill="#fff" d="M130 285L202 239 V325 H251 V370 H202 V403 H130Z"/>
+<path fill="#fff" d="M70 198C37 168 48 128 97 92C74 151 126 164 186 197L136 235Q89 218 70 198Z"/>
+<path fill="#fff" fill-rule="evenodd" d="M66 194C4 110 104 8 229 5C299 3 340 43 338 105C336 166 282 214 205 257C147 289 133 305 130 340L130 286C130 244 147 225 188 198C242 163 284 142 284 100C284 67 255 57 222 61C148 68 36 124 66 194Z"/>
+</g>
 </svg>

@@ -41,7 +41,7 @@
 		B496A2308FBACD069FFE36E7 /* age-plugin-phone-mobile_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "age-plugin-phone-mobile_iOS.entitlements"; sourceTree = "<group>"; };
 		D613BB27261ECB2DD37AA7D0 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		ED005C6DC2CD01B53526A04B /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
-		F838ABC5C28606CB31D0E911 /* age-plugin-phone.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "age-plugin-phone.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		F838ABC5C28606CB31D0E911 /* Lumekey.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Lumekey.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F8BD191F27FB027AA35E68BD /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -85,7 +85,7 @@
 		3E1168AAAB344C0FA8137D6F /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				F838ABC5C28606CB31D0E911 /* age-plugin-phone.app */,
+				F838ABC5C28606CB31D0E911 /* Lumekey.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -174,7 +174,7 @@
 			packageProductDependencies = (
 			);
 			productName = "age-plugin-phone-mobile_iOS";
-			productReference = F838ABC5C28606CB31D0E911 /* age-plugin-phone.app */;
+			productReference = F838ABC5C28606CB31D0E911 /* Lumekey.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -421,7 +421,7 @@
 					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.biulight.age-plugin-phone;
-				PRODUCT_NAME = "age-plugin-phone";
+				PRODUCT_NAME = "Lumekey";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
@@ -462,7 +462,7 @@
 					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.biulight.age-plugin-phone;
-				PRODUCT_NAME = "age-plugin-phone";
+				PRODUCT_NAME = "Lumekey";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;

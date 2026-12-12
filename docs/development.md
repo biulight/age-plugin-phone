@@ -25,6 +25,20 @@ guides when preparing a release.
 
 ## Mobile development
 
+The mobile app is called **Lumekey**. The CLI remains `age-plugin-phone`. Preserve the
+Android application ID and iOS bundle identifier when changing the launcher or display name.
+For an isolated Android test installation, run `bun run android:build:wifi-poc` in
+`apps/mobile`. This builds **Lumekey Debug** with the `.wifipoc` suffix. A normal debug
+build shares the release application ID. Use the [signed acceptance build](release-signing.md#signed-android-acceptance-build)
+to test an upgrade of an existing release installation.
+
+The launcher and the in-app Aurora Key share the paths in
+[`AuroraKey.tsx`](../apps/mobile/src/AuroraKey.tsx). Run `bun run icons` from
+`apps/mobile` after changing the artwork, then run `bun test tests` to check the
+mobile project resources against the bootstrap icons. The iOS build number lives
+in `src-tauri/tauri.ios.conf.json`. Keep it in sync with the Xcode project template
+and Info.plist when preparing a new iOS build.
+
 The Android build runs on Temurin JDK 17. Install the project JDK with [mise](https://mise.jdx.dev/)
 from the repository root:
 

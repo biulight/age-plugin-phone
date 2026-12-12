@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "age-plugin-phone",
+  "productName": "Lumekey",
   "version": "0.1.0-beta.4",
   "identifier": "io.github.biulight.age-plugin-phone",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "age-plugin-phone",
+        "title": "Lumekey",
         "width": 420,
         "height": 760,
         "resizable": true

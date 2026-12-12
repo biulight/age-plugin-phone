@@ -10,7 +10,7 @@ configs:
 settingGroups:
   app:
     base:
-      PRODUCT_NAME: age-plugin-phone
+      PRODUCT_NAME: Lumekey
       PRODUCT_BUNDLE_IDENTIFIER: io.github.biulight.age-plugin-phone
 targetTemplates:
   app:
@@ -39,6 +39,7 @@ targets:
     info:
       path: age-plugin-phone-mobile_iOS/Info.plist
       properties:
+        CFBundleDisplayName: Lumekey
         LSRequiresIPhoneOS: true
         UILaunchStoryboardName: LaunchScreen
         UIRequiredDeviceCapabilities: [arm64, metal]
@@ -52,7 +53,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: 0.1.0
-        CFBundleVersion: "0.1.0.3"
+        CFBundleVersion: "6"
     entitlements:
       path: age-plugin-phone-mobile_iOS/age-plugin-phone-mobile_iOS.entitlements
     scheme:

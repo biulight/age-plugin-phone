@@ -10,7 +10,15 @@ export function Mark({ size = 34 }: { size?: number }) {
       viewBox="41 0 301 410"
       className="mark"
     >
-      <defs>
+      <KeyRibbon id={id} />
+    </svg>
+  );
+}
+
+export function KeyRibbon({ id, monochrome = false }: { id: string; monochrome?: boolean }) {
+  return (
+    <>
+      {!monochrome && <defs>
         <linearGradient id={id + "s"} x1=".1" x2=".9" y1="1" y2="0">
           <stop stopColor="#06b5ad" />
           <stop offset=".45" stopColor="#19d5cb" />
@@ -27,23 +35,24 @@ export function Mark({ size = 34 }: { size?: number }) {
           <stop offset=".6" stopColor="#009b95" />
           <stop offset="1" stopColor="#007073" />
         </linearGradient>
-      </defs>
+      </defs>}
       <path
-        fill={"url(#" + id + "t)"}
+        fill={monochrome ? "#fff" : "url(#" + id + "t)"}
         d="M130 285L202 239 V325 H251 V370 H202 V403 H130Z"
       />
       <path
-        fill={"url(#" + id + "u)"}
+        fill={monochrome ? "#fff" : "url(#" + id + "u)"}
         d="M70 198C37 168 48 128 97 92C74 151 126 164 186 197L136 235Q89 218 70 198Z"
       />
       <path
-        fill={"url(#" + id + "s)"}
+        fill={monochrome ? "#fff" : "url(#" + id + "s)"}
         fillRule="evenodd"
         d="M66 194C4 110 104 8 229 5C299 3 340 43 338 105C336 166 282 214 205 257C147 289 133 305 130 340L130 286C130 244 147 225 188 198C242 163 284 142 284 100C284 67 255 57 222 61C148 68 36 124 66 194Z"
       />
-    </svg>
+    </>
   );
 }
+
 export function Aurora() {
   const id = useId();
   return (
