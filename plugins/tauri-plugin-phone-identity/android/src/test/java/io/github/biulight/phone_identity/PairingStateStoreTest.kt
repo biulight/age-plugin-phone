@@ -61,6 +61,38 @@ class PairingStateStoreTest {
     }
 
     @Test
+    fun retryAfterReopenRequiresBothFreshRequestIdAndFreshNonce() {
+        val root = temporary.newFolder("retry")
+        val record = record()
+        val verified = PairingStateStore.createAt(root, record, now(), 2, JvmDurableFileOperations).use {
+            OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), it, now())
+        }
+        // Test the durable store boundary, keeping the signed fixture unchanged.
+        val original = verified.request
+        val newId = original.requestId.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }
+        val newNonce = original.nonce.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }
+        val file = stateFiles(root).single()
+        val before = file.readBytes()
+        fun reopen() = PairingStateStore.openAt(root, record.desktopId, record.identityId, JvmDurableFileOperations)
+        for (collision in listOf(original.copy(requestId = newId), original.copy(nonce = newNonce))) {
+            reopen().use { store ->
+                assertCategory(PairingStateStore.Category.REPLAY) {
+                    store.consumeRequest(verified.copy(request = collision), now())
+                }
+            }
+            assertArrayEquals(before, file.readBytes())
+        }
+        val retry = verified.copy(request = original.copy(requestId = newId, nonce = newNonce))
+        reopen().use { it.consumeRequest(retry, now()) }
+        reopen().use { store ->
+            assertCategory(PairingStateStore.Category.REPLAY) { store.consumeRequest(retry, now()) }
+            assertCategory(PairingStateStore.Category.REPLAY) {
+                OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), store, now())
+            }
+        }
+    }
+
+    @Test
     fun networkCancellationBeforeOrAfterPublicationRetainsExactRequestConsumption() {
         for (published in listOf(false, true)) {
             val root = temporary.newFolder()
