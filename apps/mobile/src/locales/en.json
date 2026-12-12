@@ -86,6 +86,7 @@
   "pairDescription": "Pair a computer to receive verification requests.",
   "viewIdentity": "View phone identity",
   "confirmPhone": "Confirm on your phone…",
+  "actionCancelled": "Action cancelled. No changes were made.",
   "revokeFailed": "Revocation incomplete. Check the device status.",
   "revoked": "Pairing revoked.",
   "details": "Device details",

@@ -126,7 +126,7 @@ final class PairingStateStore {
                 let state = try decode(data)
                 guard state.record.identityId == identityId else { return nil }
                 return PairedDesktopSummary(
-                    handle: handle(state.record), displayLabel: state.record.desktopLabel,
+                    handle: handle(state.record), displayLabel: displayHint(state.record.desktopLabel),
                     transcriptFingerprint: state.record.transcriptFingerprint.hex,
                     deletionPending: url.pathExtension == "deleting"
                 )

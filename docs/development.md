@@ -98,6 +98,20 @@ same ciphertext without restarting the app or pairing again. Check for a fresh p
 complete verification and compare the result. A late callback from the previous
 attempt must leave the new request intact.
 
+### Native confirmation dismissal
+
+Use a disposable test identity and pairing. Open the native confirmation for
+revocation or identity deletion. Leave the destructive action unconfirmed.
+On Android, dismiss the dialog with Back or a tap outside it. On both platforms,
+also try switching apps and returning while the dialog is open. Each dismissal
+must settle the pending action, preserve the identity and pairing, and allow
+Wi-Fi listening to resume. Reopen the confirmation and cancel it to check that
+the UI can accept another action.
+
+During pairing, check a test label containing line breaks and text direction
+controls. The label must remain a single display hint, separate from the
+complete fingerprint. Compare all 64 fingerprint characters on both devices.
+
 ## Why Tauri
 
 Tauri 2 provides one mobile application shell while keeping protocol logic in Rust and allowing the

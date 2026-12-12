@@ -19,6 +19,8 @@ final class PhoneIdentityPlugin: Plugin {
     private let cryptoQueue = DispatchQueue(label: "io.github.biulight.phone-identity.crypto", qos: .userInitiated)
     private let wifiSetting = WifiAutoSetting()
     private var operationActive = false
+    private var confirmation = NativeConfirmation()
+    private weak var confirmationAlert: UIAlertController?
     private var wifiEnabled = false
     private var wifiForeground = false
     private weak var hostWebView: WKWebView?
@@ -106,7 +108,15 @@ final class PhoneIdentityPlugin: Plugin {
         if !cancelWifiPairing(attemptId: nil) {
             stopWifiResources(nextState: wifiEnabled ? "waiting_for_prerequisites" : "disabled", error: nil)
         }
-        manager.viewController?.presentedViewController?.dismiss(animated: false)
+        // Programmatic dismissal does not call either UIAlertAction handler.
+        let cancelConfirmation = stateQueue.sync { confirmation.cancel() }
+        confirmationAlert?.dismiss(animated: false)
+        confirmationAlert = nil
+        cancelConfirmation?()
+        if let presented = manager.viewController?.presentedViewController,
+           presented is NativeQRScannerViewController || presented is NativeQRResponseViewController {
+            presented.dismiss(animated: false)
+        }
     }
 
     @objc func presentationLanguage(_ invoke: Invoke) throws {
@@ -616,11 +626,14 @@ final class PhoneIdentityPlugin: Plugin {
                         }
                         guard transferred else { return }
                         let language = PresentationLanguage.current
+                        let label = displayHint(offer.desktopLabel)
                         self.confirm(
                             title: language.text("Compare pairing fingerprint", "核对配对指纹"),
-                            message: language.text("Untrusted label: \(offer.desktopLabel)\n\n\(fingerprint)\n\nSave only if the desktop shows the same full fingerprint.", "电脑名称（未经验证）：\(offer.desktopLabel)\n\n\(fingerprint)\n\n仅在两端完整指纹完全一致时保存配对。"),
-                            destructive: language.text("Fingerprint matches · Save", "完整指纹一致，保存配对")
-                        ) { accepted in
+                            message: language.text("Untrusted label: \(label)\n\nFingerprint: \(fingerprint)\n\nSave only if the desktop shows the same full fingerprint.", "电脑名称（未经验证）：\(label)\n\n配对指纹：\(fingerprint)\n\n仅在两端完整指纹完全一致时保存配对。"),
+                            destructive: language.text("Fingerprint matches · Save", "完整指纹一致，保存配对"),
+                            pairingToken: token
+                        ) { [weak self] accepted in
+                            guard let self else { return }
                             guard accepted else {
                                 self.finishWifiPairing(token, label: offer.desktopLabel, fingerprint: fingerprint, error: "user_cancelled")
                                 return
@@ -973,16 +986,27 @@ final class PhoneIdentityPlugin: Plugin {
         title: String,
         message: String,
         destructive: String,
+        pairingToken: UUID? = nil,
         completion: @escaping (Bool) -> Void
     ) {
+        let token = stateQueue.sync { () -> UUID? in
+            guard wifiForeground, wifiPairingToken == pairingToken else { return nil }
+            return confirmation.begin(completion)
+        }
+        guard let token else { completion(false); return }
         DispatchQueue.main.async { [weak self] in
-            guard let root = self?.manager.viewController else {
-                completion(false)
-                return
+            guard let self, self.stateQueue.sync(execute: { self.confirmation.owns(token) }) else { return }
+            let finish: (Bool) -> Void = { [weak self] accepted in
+                guard let self else { return }
+                let callback = self.stateQueue.sync { self.confirmation.take(token) }
+                callback?(accepted)
             }
+            guard let root = self.manager.viewController, root.presentedViewController == nil,
+                  root.viewIfLoaded?.window != nil else { finish(false); return }
             let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: PresentationLanguage.current.text("Cancel", "取消"), style: .cancel) { _ in completion(false) })
-            alert.addAction(UIAlertAction(title: destructive, style: .destructive) { _ in completion(true) })
+            self.confirmationAlert = alert
+            alert.addAction(UIAlertAction(title: PresentationLanguage.current.text("Cancel", "取消"), style: .cancel) { _ in finish(false) })
+            alert.addAction(UIAlertAction(title: destructive, style: .destructive) { _ in finish(true) })
             root.present(alert, animated: true)
         }
     }

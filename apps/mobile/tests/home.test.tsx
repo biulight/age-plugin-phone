@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Home } from "../src/Home";
 import { AddDevice, pairingFailureKey } from "../src/Pairing";
-import { About, DeviceDetail, Settings } from "../src/Management";
+import { About, DeviceDetail, Settings, lifecycleFailureKey } from "../src/Management";
 import type { Phone } from "../src/phone-identity/usePhone";
 
 import i18n, { t } from "../src/i18n";
@@ -96,8 +96,20 @@ test("request details come only from a live snapshot and cannot approve in the W
 test("pairing failures distinguish cancellation, timeout and route-specific retry order", () => {
   expect(t(pairingFailureKey("user_cancelled"))).toContain("已取消");
   expect(t(pairingFailureKey("pairing_timeout"))).toContain("已超时");
+  expect(t(pairingFailureKey("confirmation_timeout"))).toContain("已超时");
   expect(t(pairingFailureKey("usb_transport_failed"))).toContain("先在电脑");
   expect(t(pairingFailureKey("wifi_transport_failed"))).toContain("检查网络");
   expect(t(pairingFailureKey("lifecycle_cancelled"))).toContain("前台");
   expect(t(pairingFailureKey("unknown"))).not.toContain("已保存");
+});
+
+test("dismissed native confirmations are distinct from an incomplete destructive operation", () => {
+  for (const failure of ["deleteFailed", "revokeFailed"] as const) {
+    for (const category of ["lifecycle_cancelled", "user_cancelled"]) {
+      expect(t(lifecycleFailureKey(category, failure))).toContain("已取消");
+    }
+    for (const category of ["storage_unavailable", "operation_active", null]) {
+      expect(lifecycleFailureKey(category, failure)).toBe(failure);
+    }
+  }
 });

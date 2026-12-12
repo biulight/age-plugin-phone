@@ -34,6 +34,10 @@ function Doctor({ model }: { model: Phone }) {
 export const themes = { system: "system", light: "light", dark: "dark" } as const;
 export type Theme = keyof typeof themes;
 
+export function lifecycleFailureKey(category: string | null, failure: "deleteFailed" | "revokeFailed"): Message {
+  return category === "user_cancelled" || category === "lifecycle_cancelled" ? "actionCancelled" : failure;
+}
+
 export function Devices({ model, nav }: Props) {
   const devices = model.identity?.pairedDesktops ?? [];
   const add = () => nav.open(model.ready ? "add" : model.identity?.state === "not_configured" ? "create" : "identity");
@@ -65,7 +69,7 @@ export function DeviceDetail({ model, nav, handle }: Props & { handle: string })
   function revoke() {
     void model.run(t("confirmPhone"), async () => {
       const result = await phone.revoke(handle);
-      if (!result.completed) return t("revokeFailed");
+      if (!result.completed) return t(lifecycleFailureKey(result.errorCategory, "revokeFailed"));
       nav.reset("devices");
       return t("revoked");
     });
@@ -186,7 +190,7 @@ export function Identity({ model, nav }: Props) {
   function remove() {
     void run(t("confirmPhone"), async () => {
       const result = await phone.deleteIdentity();
-      if (!result.completed) return t("deleteFailed");
+      if (!result.completed) return t(lifecycleFailureKey(result.errorCategory, "deleteFailed"));
       nav.reset("home");
       return t("deleted");
     });

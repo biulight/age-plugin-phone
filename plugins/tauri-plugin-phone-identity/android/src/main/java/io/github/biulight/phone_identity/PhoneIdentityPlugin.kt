@@ -235,7 +235,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         startLifecycleConfirmation(
             invoke = invoke,
             title = language.text("Revoke paired desktop?", "撤销电脑配对？"),
-            message = language.text("Untrusted label: ", "名称（未经验证）：") + "${pairing.desktopLabel.take(64)}\n\n" +
+            message = language.text("Untrusted label: ", "名称（未经验证）：") + "${displayHint(pairing.desktopLabel)}\n\n" +
                 language.text("Fingerprint: ", "配对指纹：") + "${pairing.transcriptFingerprint}\n\n" +
                 language.text("Old ciphertext may require recovery and re-encryption.", "旧文件可能需要通过恢复身份解密后重新加密。"),
             positiveLabel = if (pairing.deletionPending) language.text("Finish cleanup", "完成清理") else language.text("Revoke desktop", "撤销配对"),
@@ -1682,6 +1682,11 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             activeLifecycle = PendingLifecycle(invoke)
         }
         activity.runOnUiThread {
+            // onStop can have cancelled this invocation while it waited for the UI thread.
+            if (!synchronized(stateLock) { activeLifecycle?.invoke === invoke && wifiForeground }) {
+                finishLifecycle(invoke, lifecycleReport(false, "ready", "lifecycle_cancelled"))
+                return@runOnUiThread
+            }
             val language = activity.presentationLanguage()
             val dialog = AlertDialog.Builder(activity)
                 .setTitle(title)
@@ -1691,8 +1696,15 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 .setPositiveButton(positiveLabel, null)
                 .create()
+            // Back and outside taps dismiss an AlertDialog without pressing Cancel.
+            dialog.setOnDismissListener {
+                finishLifecycle(invoke, lifecycleReport(false, "ready", "user_cancelled"))
+            }
             dialog.setOnShowListener {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    if (!synchronized(stateLock) { activeLifecycle?.dialog === dialog && wifiForeground }) {
+                        return@setOnClickListener
+                    }
                     val result = try {
                         operation()
                     } catch (error: PairingStateStore.PairingStateException) {
@@ -1702,8 +1714,8 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                     } catch (_: Exception) {
                         lifecycleReport(false, "unavailable", "storage_failed")
                     }
-                    dialog.dismiss()
                     finishLifecycle(invoke, result)
+                    dialog.dismiss()
                 }
             }
             synchronized(stateLock) {
@@ -1719,6 +1731,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         } ?: return
         pending.dialog?.setOnDismissListener(null)
         invoke.resolve(report)
+        scheduleWifiAutoEvaluation(0)
     }
 
     private fun cancelLifecycle() {
@@ -1749,7 +1762,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                     pairings.forEach { pairing ->
                         put(JSObject().apply {
                             put("handle", pairing.handle)
-                            put("displayLabel", pairing.desktopLabel)
+                            put("displayLabel", displayHint(pairing.desktopLabel))
                             put("transcriptFingerprint", pairing.transcriptFingerprint)
                             put("deletionPending", pairing.deletionPending)
                         })

@@ -70,6 +70,16 @@ struct PhoneRuntimeStatus: Encodable {
     let lastRequest: Last?
 }
 
+// Presentation only. Keep signed labels intact in the transcript and paired state.
+func displayHint(_ label: String) -> String {
+    label.unicodeScalars.map { scalar -> String in
+        switch scalar.properties.generalCategory {
+        case .control, .format, .lineSeparator, .paragraphSeparator: return " "
+        default: return String(scalar)
+        }
+    }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
 // Confined to the plugin state queue. Only durably consumed requests reach
 // begin(). A socket failure before verification must not replace the last result.
 struct WifiFeedback {
@@ -78,13 +88,7 @@ struct WifiFeedback {
     private var last: PhoneRuntimeStatus.Last?
 
     mutating func begin(label: String, fingerprint: String, deadline: TimeInterval) {
-        let hint = label.unicodeScalars.map { scalar -> String in
-            switch scalar.properties.generalCategory {
-            case .control, .format, .lineSeparator, .paragraphSeparator: return " "
-            default: return String(scalar)
-            }
-        }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
-        current = .init(desktopLabel: hint, requestFingerprint: fingerprint,
+        current = .init(desktopLabel: displayHint(label), requestFingerprint: fingerprint,
                         phase: "verifying", deadlineUnixMs: UInt64(deadline * 1000))
     }
 

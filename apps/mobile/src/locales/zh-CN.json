@@ -86,6 +86,7 @@
   "pairDescription": "配对后，电脑就能向你发起验证请求。",
   "viewIdentity": "查看手机身份",
   "confirmPhone": "请在手机上确认…",
+  "actionCancelled": "操作已取消，未做更改。",
   "revokeFailed": "撤销未完成，请核对设备状态。",
   "revoked": "已撤销配对。",
   "details": "设备详情",

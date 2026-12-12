@@ -73,7 +73,7 @@ internal class NativePairingResponseController(
             gravity = Gravity.CENTER
         })
         root.addView(TextView(activity).apply {
-            text = prepared.display.desktopLabel
+            text = displayHint(prepared.display.desktopLabel)
             textSize = 16f
             setTextColor(Color.BLACK)
             gravity = Gravity.CENTER
