@@ -229,6 +229,11 @@ reviewed new coordinated version. Never upload alternate-registry archives.
 
 ## Normal publication
 
+From Beta 4 onward, wait for the [GitHub prerelease](release-signing.md#candidate-dispatch-device-checks-and-publication)
+to finish before selecting `publish`. Both jobs in publish mode check the annotated
+tag's target, the published release's provenance marker and the successful signing
+workflow against the dispatched `main` SHA. Preflight mode can run before tagging.
+
 With all four Trusted Publishers configured, dispatch the same workflow on
 **main** with the exact SHA/version and `mode=publish`. An independently protected
 job waits for the preflight, without an Environment reviewer approval, then rechecks checkout,

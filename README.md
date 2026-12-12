@@ -23,8 +23,10 @@ an existing development-device cohort, without external distribution. BLE is
 not implemented. Published packages do not certify every hardware combination.
 
 See the [Beta 3 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3)
-for artifacts and the [version guide](https://biulight.github.io/age-plugin-phone/reference/releases) for known
-limitations, including which clients can encrypt tagged files for Beta 3.
+for published artifacts and the [version guide](https://biulight.github.io/age-plugin-phone/reference/releases)
+for known limitations. This checkout prepares [Beta 4](docs/releases/v0.1.0-beta.4.md).
+To open P-256 tagged files from age 1.4.0 or rage 0.13.0 through the phone,
+update both endpoints to Beta 4.
 
 Windows ZIPs built from this checkout include the versioned release notes,
 [setup instructions](docs/windows-beta-quickstart.md) and [Wi-Fi diagnostics](docs/windows-wifi.md).

@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 import urllib.error
 
+import check_signing
 import crates_release as release
 import gates
 
@@ -230,6 +231,67 @@ class Gates(unittest.TestCase):
         api = self.api(self.run)
         with patch.object(api, 'pages', return_value=[]), self.assertRaisesRegex(gates.Stop, 'ci-missing'):
             gates.ci_gate(api, SHA)
+
+    def test_signing_uses_protected_main_checkout_and_full_ci(self):
+        env = dict(GITHUB_SHA=SHA, EXPECTED_COMMIT=SHA, GITHUB_REPOSITORY=gates.REPOSITORY,
+                   GITHUB_EVENT_NAME='workflow_dispatch', GITHUB_REF='refs/heads/main')
+        responses = {'/branches/main': {'protected': True, 'commit': {'sha': SHA}},
+                     '/actions/workflows/ci.yml': self.workflow,
+                     '/actions/runs/1': self.run}
+        with patch.dict(os.environ, env, clear=True), \
+                patch('subprocess.check_output', side_effect=lambda cmd, **kw: SHA if cmd[0] == 'git' else VERSION), \
+                patch.object(gates.GitHub, 'get', side_effect=responses.__getitem__), \
+                patch.object(gates.GitHub, 'pages', return_value=[self.run]) as pages:
+            check_signing.main()
+            self.assertIn('head_sha=' + SHA + '&branch=main&event=push', pages.call_args.args[0])
+            for key, value in [('GITHUB_REF', 'refs/heads/codex/beta.4-candidate'),
+                               ('EXPECTED_COMMIT', 'b' * 40), ('RELEASE_VERSION', '1.0.0')]:
+                with patch.dict(os.environ, {key: value}), self.assertRaises(gates.Stop):
+                    check_signing.main()
+            with patch.dict(responses['/branches/main']['commit'], sha='b' * 40), \
+                    self.assertRaisesRegex(gates.Stop, 'main-moved'):
+                check_signing.main()
+            self.run['conclusion'] = 'failure'
+            with self.assertRaisesRegex(gates.Stop, 'ci-not-successful'):
+                check_signing.main()
+
+    def test_registry_publish_requires_matching_tag_release_and_signing_run(self):
+        tag = 'v' + VERSION
+        marker = f'<!-- age-plugin-phone-alpha-provenance: commit={SHA} run=7 attempt=1 -->'
+        ref = dict(type='tag', sha='c' * 40)
+        target = dict(type='commit', sha=SHA)
+        published = dict(tag_name=tag, draft=False, published_at='2026-12-12', body=marker)
+        signed = dict(self.run, id=7, event='workflow_dispatch', path=gates.SIGNING_PATH)
+        responses = {'/git/ref/tags/' + tag: dict(object=ref),
+                     '/git/tags/' + ref['sha']: dict(tag=tag, object=target),
+                     '/releases/tags/' + tag: published, '/actions/runs/7': signed,
+                     '/actions/workflows/alpha-release.yml': dict(self.workflow, path=gates.SIGNING_PATH)}
+        api = gates.GitHub()
+        with patch.object(api, 'get', side_effect=responses.__getitem__):
+            gates.published_release_gate(api, SHA, VERSION)
+            for obj, key, value in [(ref, 'type', 'commit'), (target, 'sha', 'b' * 40),
+                                    (published, 'draft', True), (published, 'tag_name', 'other'),
+                                    (published, 'body', marker.replace(SHA, 'b' * 40)),
+                                    (published, 'body', marker + '\n' + marker),
+                                    (published, 'body', marker.replace('attempt=1', 'attempt=2')),
+                                    (signed, 'head_sha', 'b' * 40), (signed, 'head_branch', 'dev'),
+                                    (signed, 'conclusion', 'failure')]:
+                with self.subTest(key=key, value=value), patch.dict(obj, {key: value}), self.assertRaises(gates.Stop):
+                    gates.published_release_gate(api, SHA, VERSION)
+
+    def test_publish_checks_github_before_registry_recovery_but_preflight_needs_no_tag(self):
+        for mode in ['publish', 'preflight']:
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp) / 'report'
+                argv = ['crates_release.py', 'init', '--mode', mode, '--output', str(out)]
+                with patch('sys.argv', argv), patch('crates_release.command', side_effect=[SHA, '', '', '']), \
+                        patch('crates_release.dispatch_gate', return_value={'run_id': 1}), \
+                        patch('crates_release.published_release_gate', side_effect=gates.Stop('release-tag-mismatch')), \
+                        patch('crates_release.prior_publications') as prior, patch('sys.stderr', new_callable=io.StringIO):
+                    self.assertEqual(release.main(), 1 if mode == 'publish' else 0)
+                    state = json.loads((out / 'result.json').read_text())
+                    self.assertEqual(state['failure'], 'init:release-tag-mismatch' if mode == 'publish' else None)
+                    prior.assert_not_called()
 
     def test_omitting_recovery_still_collects_all_same_version_runs(self):
         api = self.api(self.run)

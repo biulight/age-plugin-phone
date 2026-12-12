@@ -18,7 +18,7 @@ import tomllib
 
 sys.dont_write_bytecode = True
 
-from gates import GitHub, Stop, candidate_gate, ci_gate, prior_publications, request, require
+from gates import GitHub, Stop, dispatch_gate, prior_publications, published_release_gate, request, require
 
 ORDER = ['age-plugin-phone-platform-storage', 'age-plugin-phone-core',
          'age-plugin-phone-platform-keys', 'age-plugin-phone']
@@ -270,16 +270,15 @@ def main():
             state = initial(command(['git', 'rev-parse', 'HEAD']).strip(), version, args.mode, None, [])
             save(state, out)
             api = GitHub()
-            context = {k: os.environ.get(v, '') for k, v in dict(sha='GITHUB_SHA', repository='GITHUB_REPOSITORY',
-                       event='GITHUB_EVENT_NAME', ref='GITHUB_REF').items()}
-            candidate_gate(args.expected_commit or '', state['sha'], version, args.expected_version,
-                           context, api.get('/branches/main')['protected'])
+            state['ci'] = dispatch_gate(api, args.expected_commit or '', state['sha'], version, args.expected_version)
             require(os.environ.get('GITHUB_RUN_ATTEMPT', '1') == '1', 'use-new-dispatch-for-recovery')
             require(not command(['git', 'status', '--porcelain']).strip(), 'dirty-checkout')
             command(['bash', 'scripts/check-release-version.sh', version])
             command([sys.executable, 'scripts/check-package-layout.py'])
-            state['ci'] = ci_gate(api, state['sha'])
-            previous = prior_publications(api, version, args.recovery_run_id) if args.mode == 'publish' else []
+            previous = []
+            if args.mode == 'publish':
+                published_release_gate(api, state['sha'], version)
+                previous = prior_publications(api, version, args.recovery_run_id)
             state = initial(state['sha'], version, args.mode, state['ci'], previous)
         else:
             state = json.loads((out / 'result.json').read_text())

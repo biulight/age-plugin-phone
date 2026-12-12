@@ -2,10 +2,12 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased]
+## [0.1.0-beta.4] - Unreleased
 
 - Accept tagged P-256 files from age 1.4.0 and rage 0.13.0 with updated desktop and phone
   endpoints. Existing addresses, pairings and legacy tagged files remain usable.
+
+See the [Beta 4 upgrade instructions](docs/releases/v0.1.0-beta.4.md).
 
 ## [0.1.0-beta.3] - 2026-12-09
 

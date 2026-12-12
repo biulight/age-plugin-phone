@@ -9,12 +9,13 @@ The workflow uses two protected GitHub environments. `alpha-release` contains th
 configuration and is used only by the Windows and Android signing jobs. `alpha-release-publish`
 has the same required-reviewer protection but **no signing secrets or variables**; it is used only
 to promote a physically verified candidate. Configure both environments before dispatching a
-candidate. Only dispatch the workflow from an immutable commit selected for the release candidate.
+candidate. Both signing modes require a protected `main` dispatch and successful
+push CI for the exact checkout.
 
 ## Signed Android acceptance build
 
-For an in-place phone acceptance update, dispatch `alpha-release.yml` on the reviewed candidate
-ref with its full `expected_commit` and `acceptance_only=true`. This mode validates the checkout
+For an in-place phone acceptance update, dispatch `alpha-release.yml` on `main`
+with its full `expected_commit` and `acceptance_only=true`. This mode validates the checkout
 SHA and manifest versions, builds only Android using the existing `alpha-release` signing
 configuration, and uploads a 30-day `android-acceptance` Actions artifact. Windows and publication
 jobs are skipped; no tag or GitHub release is created. The default remains the existing release
@@ -232,9 +233,15 @@ published releases.
 
 ## Candidate dispatch, device checks and publication
 
-1. Select the candidate commit. Its version in the manifests and `docs/releases/vVERSION.md`
-   must agree on a numbered `alpha.N` or `beta.N` prerelease.
-2. From that exact commit, manually dispatch `Publish test-signed prerelease`, supplying the
+From Beta 4 onward, use one full commit SHA for signing, the annotated tag, the
+GitHub prerelease and all four crates. Keep `main` at that commit until publication
+finishes. Do not carry over artifacts or device results from another build.
+
+1. Prepare the version and user-facing `docs/releases/vVERSION.md` on `dev`.
+   Merge into protected `main` and wait for the full push CI workflow to succeed.
+   Record the resulting `main` SHA. Run the [registry preflight](crates-io-release.md#dispatch-a-preflight)
+   with that SHA and version before publication.
+2. On `main`, manually dispatch `Publish test-signed prerelease`, supplying the
    same full SHA in `expected_commit`. The preflight rejects a branch snapshot that is not that SHA,
    inconsistent manifests, a missing release note, or an existing tag or GitHub release.
 3. Approve the `alpha-release` signing jobs only after reviewing the candidate and workflow.
@@ -245,12 +252,15 @@ published releases.
    certificate identities, label the Windows package test-signed, and complete the applicable
    [device checks](#device-checks-by-release-scope) against those exact packages.
 5. Only after the physical regression passes, approve `alpha-release-publish`. That job has only
-   `contents: write`; it cannot read signing credentials. It rechecks the candidate commit,
+   `contents: write` and `actions: read`. It rechecks the candidate commit, full push CI,
    version, run/attempt agreement, APK/ZIP hashes, certificate fingerprints,
    ZIP integrity, the executable hash and the Windows in-memory private-root-only
    trust record. It then creates the annotated `vVERSION` tag,
    creates a draft prerelease, uploads the six verified assets, rechecks their remote SHA-256
    digests, and only then makes the prerelease public.
+6. After the signing workflow completes successfully, use the same SHA and version
+   for [crates.io publication](crates-io-release.md#normal-publication). If `main`
+   has moved, stop and resolve the mismatch before proceeding.
 
 Do not manually create or move the final tag, create a release, upload release assets, or mix
 packages/evidence from different workflow runs or attempts. A failure before public release remains
