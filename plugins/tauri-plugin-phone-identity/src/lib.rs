@@ -1,5 +1,20 @@
 mod models;
 
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum LanguagePreference {
+    System,
+    #[serde(rename = "zh-CN")]
+    SimplifiedChinese,
+    En,
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+struct PresentationLanguage {
+    preference: LanguagePreference,
+    resolved: LanguagePreference,
+}
+
 pub use models::{
     AgreementReport, CapabilityReport, CleanupReport, IdentityCustodyReport, IdentityStatusReport,
     LifecycleReport, PairedDesktopSummary, PairingOfferScanReport, PairingStorageReport,
@@ -42,6 +57,24 @@ type PhoneIdentity<R> = mobile::PhoneIdentity<R>;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 struct PhoneIdentity<R: Runtime>(PhantomData<fn() -> R>);
+
+// Only a language choice may cross this boundary. Native confirmation text
+// always comes from the installed plugin.
+#[tauri::command]
+async fn presentation_language<R: Runtime>(
+    _app: AppHandle<R>,
+    _identity: State<'_, PhoneIdentity<R>>,
+    preference: Option<LanguagePreference>,
+) -> Result<PresentationLanguage, Error> {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    return _identity.presentation_language(preference).await;
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let _ = preference;
+        Err(Error::Unsupported)
+    }
+}
 
 #[tauri::command]
 #[allow(clippy::unnecessary_wraps)]
@@ -319,9 +352,13 @@ fn wifi_auto_listen_status<R: Runtime>(
 async fn pair_phone_usb<R: Runtime>(
     _app: AppHandle<R>,
     _identity: State<'_, PhoneIdentity<R>>,
+    attempt_id: Option<String>,
 ) -> Result<PhonePairingReport, Error> {
     #[cfg(any(target_os = "android", target_os = "ios"))]
-    return _identity.pair_phone_usb();
+    return _identity.pair_phone_usb(attempt_id).await;
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let _ = attempt_id;
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     Ok(PhonePairingReport {
@@ -337,9 +374,13 @@ async fn pair_phone_usb<R: Runtime>(
 async fn pair_phone_wifi<R: Runtime>(
     _app: AppHandle<R>,
     _identity: State<'_, PhoneIdentity<R>>,
+    attempt_id: Option<String>,
 ) -> Result<PhonePairingReport, Error> {
     #[cfg(any(target_os = "android", target_os = "ios"))]
-    return _identity.pair_phone_wifi();
+    return _identity.pair_phone_wifi(attempt_id).await;
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let _ = attempt_id;
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     Ok(PhonePairingReport {
@@ -348,6 +389,23 @@ async fn pair_phone_wifi<R: Runtime>(
         transcript_fingerprint: None,
         error_category: Some("unsupported_api".into()),
     })
+}
+
+#[tauri::command]
+#[allow(clippy::unnecessary_wraps)]
+async fn cancel_pairing<R: Runtime>(
+    _app: AppHandle<R>,
+    _identity: State<'_, PhoneIdentity<R>>,
+    attempt_id: String,
+) -> Result<bool, Error> {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    return _identity.cancel_pairing(attempt_id).await;
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let _ = attempt_id;
+        Ok(false)
+    }
 }
 
 #[tauri::command]
@@ -422,6 +480,7 @@ async fn delete_identity<R: Runtime>(
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("phone-identity")
         .invoke_handler(tauri::generate_handler![
+            presentation_language,
             doctor_capabilities,
             doctor_identity_custody,
             doctor_create_probe,
@@ -432,6 +491,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             pair_phone,
             pair_phone_usb,
             pair_phone_wifi,
+            cancel_pairing,
             unwrap_phone,
             set_wifi_auto_listen,
             wifi_auto_listen_status,

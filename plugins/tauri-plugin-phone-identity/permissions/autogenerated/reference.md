@@ -4,10 +4,12 @@ Allows product identity, pairing, unwrap, and lifecycle commands.
 
 #### This default permission set includes the following:
 
+- `allow-presentation-language`
 - `allow-scan-pairing-offer`
 - `allow-pair-phone`
 - `allow-pair-phone-usb`
 - `allow-pair-phone-wifi`
+- `allow-cancel-pairing`
 - `allow-unwrap-phone`
 - `allow-set-wifi-auto-listen`
 - `allow-wifi-auto-listen-status`
@@ -27,6 +29,32 @@ Allows product identity, pairing, unwrap, and lifecycle commands.
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`phone-identity:allow-cancel-pairing`
+
+</td>
+<td>
+
+Enables the cancel_pairing command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:deny-cancel-pairing`
+
+</td>
+<td>
+
+Denies the cancel_pairing command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>
@@ -310,6 +338,32 @@ Enables the pair_phone_wifi command without any pre-configured scope.
 <td>
 
 Denies the pair_phone_wifi command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:allow-presentation-language`
+
+</td>
+<td>
+
+Enables the presentation_language command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:deny-presentation-language`
+
+</td>
+<td>
+
+Denies the presentation_language command without any pre-configured scope.
 
 </td>
 </tr>

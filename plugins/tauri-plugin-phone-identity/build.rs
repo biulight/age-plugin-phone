@@ -1,4 +1,5 @@
 const COMMANDS: &[&str] = &[
+    "presentation_language",
     "doctor_capabilities",
     "doctor_identity_custody",
     "doctor_create_probe",
@@ -9,6 +10,7 @@ const COMMANDS: &[&str] = &[
     "pair_phone",
     "pair_phone_usb",
     "pair_phone_wifi",
+    "cancel_pairing",
     "unwrap_phone",
     "set_wifi_auto_listen",
     "wifi_auto_listen_status",

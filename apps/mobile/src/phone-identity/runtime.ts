@@ -58,23 +58,3 @@ export function createRuntimeReader(render: (status: PhoneRuntimeStatus) => void
 
   return { refresh, listen };
 }
-
-const outcomes: Record<Outcome, string> = {
-  response_sent: "Response sent.",
-  cancelled: "Request cancelled.",
-  timed_out: "Request timed out.",
-  connection_lost: "Connection interrupted.",
-  interrupted: "Request stopped when the app left the foreground.",
-  failed: "Request failed.",
-};
-
-export function lastRequestText(status: PhoneRuntimeStatus): string {
-  const last = status.lastRequest;
-  if (!last) return "No completed request in this session.";
-  const time = new Date(last.finishedAtUnix * 1000).toLocaleTimeString();
-  const label = outcomes[last.outcome] ?? "Request failed.";
-  const result = `${label} ${time}`;
-  if (status.currentRequest || last.outcome === "response_sent") return result;
-  if (status.wifi.state === "listening") return `${result} Start a new decryption on your computer.`;
-  return `${result} Once Wi-Fi is listening again, start a new decryption on your computer.`;
-}

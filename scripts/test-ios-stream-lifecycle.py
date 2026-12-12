@@ -46,6 +46,18 @@ final class NWConnection {
 
 @main struct Harness {
     static func main() throws {
+        var owner = AutomaticWifiOwner()
+        let old = owner.reserve()!
+        precondition(owner.reserve() == nil)
+        // A local pairing takes over while the old request's callback is queued.
+        precondition(owner.release(matching: nil))
+        precondition(!owner.release(matching: old))
+        let retry = owner.reserve()!
+        precondition(!owner.release(matching: old))
+        precondition(owner.token == retry)
+        precondition(owner.release(matching: retry))
+        precondition(!owner.release(matching: retry))
+
         let connection = NWConnection()
         connection.bytes = try StreamTransportCodec.encode(
             purpose: .unwrap, direction: 1,

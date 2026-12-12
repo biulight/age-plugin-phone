@@ -5,6 +5,25 @@ import Network
 enum StreamTransportError: Error { case malformed, timeout, disconnected, unavailable }
 enum StreamPurpose: UInt8 { case pairing = 1, unwrap = 2 }
 
+// Access only on the plugin's state queue. The token follows one automatic
+// listener through accept, verification and response delivery. Pairing and
+// lifecycle changes invalidate it before reusing the same socket slots.
+struct AutomaticWifiOwner {
+    private(set) var token: UUID?
+
+    mutating func reserve() -> UUID? {
+        guard token == nil else { return nil }
+        token = UUID()
+        return token
+    }
+
+    mutating func release(matching expected: UUID?) -> Bool {
+        if let expected, expected != token { return false }
+        token = nil
+        return true
+    }
+}
+
 struct StreamMessage { let sessionId: Data; let body: Data }
 
 enum StreamTransportCodec {

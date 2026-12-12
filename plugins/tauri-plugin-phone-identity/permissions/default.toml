@@ -3,10 +3,12 @@
 [default]
 description = "Allows product identity, pairing, unwrap, and lifecycle commands."
 permissions = [
+    "allow-presentation-language",
     "allow-scan-pairing-offer",
     "allow-pair-phone",
     "allow-pair-phone-usb",
     "allow-pair-phone-wifi",
+    "allow-cancel-pairing",
     "allow-unwrap-phone",
     "allow-set-wifi-auto-listen",
     "allow-wifi-auto-listen-status",

@@ -19,6 +19,7 @@
 		D4E4CB948A74C6C4E1B97B23 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F8BD191F27FB027AA35E68BD /* MetalKit.framework */; };
 		D723DEB8A02D13C88EC03199 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 58878C23312B3D4CB5A0EF06 /* Security.framework */; };
 		EC8307EFABC15E447D9451C1 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ED005C6DC2CD01B53526A04B /* libapp.a */; };
+		F51A91D096195FFBD0B6565C /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 30E20F027893759D670803A5 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,7 +27,9 @@
 		04318B42977708C034DE849B /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		09AED81775B07F732806E1FA /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		15776C7AA82F1A1010D10C7D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		18AAD1B737FF67B11700AF7C /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		26F7FB8CE0D0F726E3C1AFB8 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		3E03B9724A0492F279517B06 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		44D6650A69B10E4A2C67782B /* main.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = main.rs; sourceTree = "<group>"; };
 		58878C23312B3D4CB5A0EF06 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		61B676FC50CE254B6EB0D8F5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -139,6 +142,7 @@
 			children = (
 				B496A2308FBACD069FFE36E7 /* age-plugin-phone-mobile_iOS.entitlements */,
 				15776C7AA82F1A1010D10C7D /* Info.plist */,
+				30E20F027893759D670803A5 /* InfoPlist.strings */,
 			);
 			path = "age-plugin-phone-mobile_iOS";
 			sourceTree = "<group>";
@@ -188,6 +192,7 @@
 			knownRegions = (
 				Base,
 				en,
+				"zh-Hans",
 			);
 			mainGroup = 3F2DF030887959C4719C22D9;
 			minimizedProjectReferenceProxies = 1;
@@ -207,6 +212,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				3CB0EEBF20ABB1DD264A9E70 /* Assets.xcassets in Resources */,
+				F51A91D096195FFBD0B6565C /* InfoPlist.strings in Resources */,
 				23ED8DC5F6E60EC78B8A16FF /* LaunchScreen.storyboard in Resources */,
 				46326D7FADE6BC3519CE747E /* assets in Resources */,
 			);
@@ -248,6 +254,18 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		30E20F027893759D670803A5 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				18AAD1B737FF67B11700AF7C /* en */,
+				3E03B9724A0492F279517B06 /* zh-Hans */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		0DF03394E8B5C2C6E641909C /* debug */ = {

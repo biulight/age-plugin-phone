@@ -21,6 +21,12 @@ struct SetWifiAutoListenArgs {
     enabled: bool,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PairingArgs {
+    attempt_id: Option<String>,
+}
+
 #[cfg(target_os = "android")]
 const PLUGIN_IDENTIFIER: &str = "io.github.biulight.phone_identity";
 
@@ -47,6 +53,20 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
 }
 
 impl<R: Runtime> PhoneIdentity<R> {
+    pub(super) async fn presentation_language(
+        &self,
+        preference: Option<crate::LanguagePreference>,
+    ) -> Result<crate::PresentationLanguage, Error> {
+        #[derive(serde::Serialize)]
+        struct Args {
+            preference: Option<crate::LanguagePreference>,
+        }
+        self.0
+            .run_mobile_plugin_async("presentationLanguage", Args { preference })
+            .await
+            .map_err(Into::into)
+    }
+
     pub fn doctor_capabilities(&self) -> Result<CapabilityReport, Error> {
         self.0
             .run_mobile_plugin("doctorCapabilities", ())
@@ -95,16 +115,41 @@ impl<R: Runtime> PhoneIdentity<R> {
             .map_err(Into::into)
     }
 
-    pub fn pair_phone_usb(&self) -> Result<PhonePairingReport, Error> {
+    pub async fn pair_phone_usb(
+        &self,
+        attempt_id: Option<String>,
+    ) -> Result<PhonePairingReport, Error> {
         self.0
-            .run_mobile_plugin("pairPhoneUsb", ())
+            .run_mobile_plugin_async("pairPhoneUsb", PairingArgs { attempt_id })
+            .await
             .map_err(Into::into)
     }
 
-    pub fn pair_phone_wifi(&self) -> Result<PhonePairingReport, Error> {
+    pub async fn pair_phone_wifi(
+        &self,
+        attempt_id: Option<String>,
+    ) -> Result<PhonePairingReport, Error> {
         self.0
-            .run_mobile_plugin("pairPhoneWifi", ())
+            .run_mobile_plugin_async("pairPhoneWifi", PairingArgs { attempt_id })
+            .await
             .map_err(Into::into)
+    }
+
+    pub async fn cancel_pairing(&self, attempt_id: String) -> Result<bool, Error> {
+        #[derive(serde::Deserialize)]
+        struct Report {
+            cancelled: bool,
+        }
+        let report: Report = self
+            .0
+            .run_mobile_plugin_async(
+                "cancelPairing",
+                PairingArgs {
+                    attempt_id: Some(attempt_id),
+                },
+            )
+            .await?;
+        Ok(report.cancelled)
     }
 
     pub fn unwrap_phone(&self) -> Result<PhoneUnwrapReport, Error> {

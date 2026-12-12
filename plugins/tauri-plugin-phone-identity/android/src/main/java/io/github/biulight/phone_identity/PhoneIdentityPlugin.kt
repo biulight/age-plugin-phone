@@ -40,8 +40,10 @@ class SetWifiAutoListenArgs {
     var enabled: Boolean = false
 }
 
-internal fun pairingResponseMayReachUi(activeToken: UUID?, expectedToken: UUID): Boolean =
-    activeToken == expectedToken
+@InvokeArg
+class PairingArgs {
+    var attemptId: String? = null
+}
 
 @TauriPlugin(
     permissions = [Permission(strings = [Manifest.permission.CAMERA], alias = "camera")],
@@ -62,6 +64,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
     private val pairingDoctorLock = Any()
     private var active: PendingAgreement? = null
     private var activeQrScanner: NativeQrScannerController<*>? = null
+    private var streamPairing: StreamPairing? = null
     private var activePairingResponse: NativePairingResponseController? = null
     private val unwrapOperations = UnwrapOperationState<PendingPhoneUnwrap> { it.token }
     private var activePhoneUnwrap: PendingPhoneUnwrap?
@@ -169,6 +172,16 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     @Command
+    fun presentationLanguage(invoke: Invoke) {
+        val args = invoke.parseArgs(PresentationLanguageArgs::class.java)
+        val preference = activity.languagePreference(args.preference)
+        invoke.resolve(JSObject().apply {
+            put("preference", preference)
+            put("resolved", activity.presentationLanguage(preference).tag)
+        })
+    }
+
+    @Command
     fun identityStatus(invoke: Invoke) {
         invoke.resolve(identityStatusReport())
     }
@@ -218,13 +231,14 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(lifecycleReport(false, "ready", pairingCategory(error.category)))
             return
         }
+        val language = activity.presentationLanguage()
         startLifecycleConfirmation(
             invoke = invoke,
-            title = "Revoke paired desktop?",
-            message = "Untrusted label: ${pairing.desktopLabel.take(64)}\n\n" +
-                "Fingerprint: ${pairing.transcriptFingerprint}\n\n" +
-                "Old ciphertext may require recovery and re-encryption.",
-            positiveLabel = if (pairing.deletionPending) "Finish cleanup" else "Revoke desktop",
+            title = language.text("Revoke paired desktop?", "撤销电脑配对？"),
+            message = language.text("Untrusted label: ", "名称（未经验证）：") + "${pairing.desktopLabel.take(64)}\n\n" +
+                language.text("Fingerprint: ", "配对指纹：") + "${pairing.transcriptFingerprint}\n\n" +
+                language.text("Old ciphertext may require recovery and re-encryption.", "旧文件可能需要通过恢复身份解密后重新加密。"),
+            positiveLabel = if (pairing.deletionPending) language.text("Finish cleanup", "完成清理") else language.text("Revoke desktop", "撤销配对"),
         ) {
             PairingStateStore.revoke(activity, provision.public.identityId, handle)
             lifecycleReport(true, "ready", null)
@@ -238,13 +252,17 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(lifecycleReport(false, status.optString("state"), "identity_unavailable"))
             return
         }
+        val language = activity.presentationLanguage()
         startLifecycleConfirmation(
             invoke = invoke,
-            title = "Delete phone identity?",
-            message = "This permanently destroys the StrongBox identity and revokes every paired " +
-                "desktop. Ciphertexts are not deleted. Continue only after verifying an independent " +
-                "recovery recipient.",
-            positiveLabel = "Delete identity",
+            title = language.text("Delete phone identity?", "删除手机身份？"),
+            message = language.text(
+                "This permanently destroys the StrongBox identity and revokes every paired " +
+                    "desktop. Ciphertexts are not deleted. Continue only after verifying an independent " +
+                    "recovery recipient.",
+                "此操作将永久删除 StrongBox 身份并撤销所有电脑配对，密文仍会保留。请先验证独立恢复方式可用，再继续。",
+            ),
+            positiveLabel = language.text("Delete identity", "删除身份"),
         ) {
             productionIdentity.deleteIdentity()
             synchronized(stateLock) { feedback.clear() }
@@ -316,38 +334,38 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     @Command
-    fun pairPhoneUsb(invoke: Invoke) {
-        if (!preemptPassiveWifiForLocalOperation()) {
-            invoke.resolve(phonePairingReport(false, null, null, "pairing_active"))
-            return
-        }
-        val token = UUID.randomUUID()
-        synchronized(stateLock) {
-            if (nativeOperationActive()) {
-                invoke.resolve(phonePairingReport(false, null, null, "pairing_active"))
-                return
-            }
-            activeUsbToken = token
-        }
-        Thread({ runUsbPairing(token, invoke) }, "phone-adb-pairing").start()
-    }
+    fun pairPhoneUsb(invoke: Invoke) = startStreamPairing(invoke, wifi = false)
 
     @Command
-    fun pairPhoneWifi(invoke: Invoke) {
+    fun pairPhoneWifi(invoke: Invoke) = startStreamPairing(invoke, wifi = true)
+
+    @Command
+    fun cancelPairing(invoke: Invoke) {
+        val id = runCatching { invoke.parseArgs(PairingArgs::class.java).attemptId }.getOrNull()
+        val cancelled = synchronized(stateLock) { streamPairing?.cancelFromUi(id) == true }
+        invoke.resolve(JSObject().apply { put("cancelled", cancelled) })
+    }
+
+    private fun startStreamPairing(invoke: Invoke, wifi: Boolean) {
+        val args = try {
+            invoke.parseArgs(PairingArgs::class.java)
+        } catch (_: Exception) {
+            invoke.resolve(phonePairingReport(false, null, null, "malformed_request"))
+            return
+        }
+        val attempt = StreamPairing(wifi, args.attemptId)
         if (!preemptPassiveWifiForLocalOperation()) {
             invoke.resolve(phonePairingReport(false, null, null, "pairing_active"))
             return
         }
-        val token = UUID.randomUUID()
         synchronized(stateLock) {
-            if (nativeOperationActive()) {
+            if (nativeOperationActive() || !wifiForeground) {
                 invoke.resolve(phonePairingReport(false, null, null, "pairing_active"))
                 return
             }
-            activeWifiToken = token
-            wifiAutoState = WIFI_STATE_SUSPENDED
+            streamPairing = attempt
         }
-        Thread({ runWifiPairing(token, invoke) }, "phone-wifi-pairing").start()
+        Thread({ runStreamPairing(attempt, invoke) }, "phone-stream-pairing").start()
     }
 
     @Command
@@ -473,6 +491,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         wifiNetworkMonitor.close()
         UsbUnwrapWakeCoordinator.clearPending()
         cancelActive("authentication_failed")
+        synchronized(stateLock) { streamPairing?.cancel("lifecycle_cancelled") }
         cancelPendingPairing()
         cancelQrScanner()
         cancelPairingResponse()
@@ -489,6 +508,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         UsbUnwrapWakeCoordinator.unregister(usbWakeOwner)
         WifiAutoListenForegroundCoordinator.unregister(usbWakeOwner)
         cancelActive("authentication_failed")
+        synchronized(stateLock) { streamPairing?.cancel("lifecycle_cancelled") }
         cancelPendingPairing()
         cancelQrScanner()
         cancelPairingResponse()
@@ -561,101 +581,44 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    private fun runUsbPairing(token: UUID, invoke: Invoke) {
-        var session: PhoneStreamSession? = null
+    private fun runStreamPairing(attempt: StreamPairing, invoke: Invoke) {
+        val failure = if (attempt.wifi) WIFI_TRANSPORT_FAILURE else "usb_transport_failed"
         var request: ByteArray? = null
-        try {
-            session = PhoneStreamSession.connectUsb(PhoneStreamSession.Purpose.PAIRING)
-            synchronized(stateLock) {
-                if (activeUsbToken != token) throw StreamTransportException()
-                activeUsbSession = session
+        var category = failure
+        val prepared = try {
+            val session = if (attempt.wifi) {
+                val (listener, discovery) = startWifiPairingEndpoints()
+                discovery.use {
+                    attempt.own(listener)
+                    attempt.own(discovery)
+                    attempt.own(listener.accept(PhoneStreamSession.Purpose.PAIRING))
+                }
+            } else {
+                PhoneStreamSession.connectUsb(PhoneStreamSession.Purpose.PAIRING) { attempt.own(it) }
             }
             request = session.receiveRequest()
-            val prepared = preparePhonePairingStream(request, session, "Developer USB")
-            synchronized(stateLock) { activeUsbSession = null }
-            session = null
-            activity.runOnUiThread {
-                val stillActive = synchronized(stateLock) {
-                    pairingResponseMayReachUi(activeUsbToken, token).also { activeUsbToken = null }
-                }
-                if (stillActive) {
-                    showPairingResponse(prepared, invoke)
-                } else {
-                    cancelPendingPairing()
-                    invoke.resolve(phonePairingReport(false, null, null, "usb_transport_failed"))
-                }
-            }
+            preparePhonePairingStream(request, session, if (attempt.wifi) "Wi-Fi" else "Developer USB")
+        } catch (_: WifiListenerTimeoutException) {
+            category = "pairing_timeout"
+            null
         } catch (_: Exception) {
-            cancelPendingPairing()
-            synchronized(stateLock) {
-                if (activeUsbToken == token) activeUsbToken = null
-                if (activeUsbSession === session) activeUsbSession = null
-            }
-            session?.close()
-            invoke.resolve(phonePairingReport(false, null, null, "usb_transport_failed"))
+            null
         } finally {
             request?.fill(0)
         }
-    }
-
-    private fun runWifiPairing(token: UUID, invoke: Invoke) {
-        var listener: PhoneWifiListener? = null
-        var discovery: WifiDiscoveryResponder? = null
-        var session: PhoneStreamSession? = null
-        var request: ByteArray? = null
-        try {
-            val endpoints = startWifiPairingEndpoints()
-            listener = endpoints.first
-            discovery = endpoints.second
+        activity.runOnUiThread {
             synchronized(stateLock) {
-                if (activeWifiToken != token) throw StreamTransportException()
-                activeWifiListener = listener
-                activeWifiDiscovery = discovery
-                activeWifiSession = null
-            }
-            session = listener.accept(PhoneStreamSession.Purpose.PAIRING)
-            discovery.close()
-            discovery = null
-            synchronized(stateLock) {
-                if (activeWifiToken != token) throw StreamTransportException()
-                activeWifiListener = null
-                activeWifiDiscovery = null
-                activeWifiSession = session
-            }
-            listener = null
-            request = session.receiveRequest()
-            val prepared = preparePhonePairingStream(request, session, "Wi-Fi")
-            synchronized(stateLock) {
-                if (activeWifiToken != token) throw StreamTransportException()
-                activeWifiSession = null
-            }
-            session = null
-            activity.runOnUiThread {
-                val stillActive = synchronized(stateLock) {
-                    pairingResponseMayReachUi(activeWifiToken, token).also { activeWifiToken = null }
-                }
-                if (stillActive) {
+                if (streamPairing !== attempt) return@runOnUiThread
+                val completed = attempt.finish()
+                streamPairing = null
+                if (completed && prepared != null && wifiForeground) {
                     showPairingResponse(prepared, invoke)
-                } else {
-                    cancelPendingPairing()
-                    invoke.resolve(phonePairingReport(false, null, null, WIFI_TRANSPORT_FAILURE))
+                    return@runOnUiThread
                 }
+                cancelPendingPairing()
             }
-        } catch (_: Exception) {
-            cancelPendingPairing()
-            synchronized(stateLock) {
-                if (activeWifiToken == token) activeWifiToken = null
-                if (activeWifiListener === listener) activeWifiListener = null
-                if (activeWifiDiscovery === discovery) activeWifiDiscovery = null
-                if (activeWifiSession === session) activeWifiSession = null
-            }
-            listener?.close()
-            discovery?.close()
-            session?.close()
-            invoke.resolve(phonePairingReport(false, null, null, WIFI_TRANSPORT_FAILURE))
-            scheduleWifiAutoEvaluation(WIFI_SESSION_RETRY_DELAY_MILLIS)
-        } finally {
-            request?.fill(0)
+            scheduleWifiAutoEvaluation(0)
+            invoke.resolve(phonePairingReport(false, null, null, attempt.cancellation ?: category))
         }
     }
 
@@ -979,14 +942,18 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             val cryptoObject = BiometricPrompt.CryptoObject::class.java
                 .getConstructor(KeyAgreement::class.java)
                 .newInstance(pending.agreement)
-            val hint = pending.callerHint.orEmpty().ifBlank { "No caller hint" }
-            val desktop = pending.desktopLabel.ifBlank { "Unnamed desktop" }
+            val language = activity.presentationLanguage()
+            val hint = pending.callerHint.orEmpty().ifBlank { language.text("No caller hint", "未提供应用名称") }
+            val desktop = pending.desktopLabel.ifBlank { language.text("Unnamed desktop", "未命名电脑") }
             val prompt = BiometricPrompt.Builder(activity)
-                .setTitle("Approve one file-key unwrap")
-                .setSubtitle("Untrusted caller hint: $hint")
-                .setDescription("Request ${pending.requestFingerprint}\nUntrusted desktop label: $desktop")
+                .setTitle(language.text("Approve one file-key unwrap", "验证本次文件密钥解封"))
+                .setSubtitle(language.text("Untrusted caller hint: $hint", "应用名称（未经验证）：$hint"))
+                .setDescription(
+                    language.text("Request ", "请求指纹：") + pending.requestFingerprint + "\n" +
+                        language.text("Untrusted desktop label: ", "电脑名称（未经验证）：") + desktop,
+                )
                 .setAllowedAuthenticators(BiometricManagerCompat.STRONG)
-                .setNegativeButton("Cancel", activity.mainExecutor) { _, _ ->
+                .setNegativeButton(language.text("Cancel", "取消"), activity.mainExecutor) { _, _ ->
                     finishPhoneUnwrap(pending.token, invoke, "user_cancelled", true)
                 }
                 .build()
@@ -1234,6 +1201,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         var cancelled = false
         synchronized(stateLock) {
             wifiEvaluationGeneration += 1
+            streamPairing?.takeIf { it.wifi }?.cancel(error)
             val currentPending = if (includePendingAuthorization) {
                 unwrapOperations.cancelMatching { it.streamFailureCategory == WIFI_TRANSPORT_FAILURE }
             } else null
@@ -1297,7 +1265,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         val active = synchronized(stateLock) {
             if (wifiNetworkReady != ready) notifyRuntimeChanged()
             wifiNetworkReady = ready
-            wifiAutoEnabled && wifiForeground
+            (wifiAutoEnabled || streamPairing?.wifi == true) && wifiForeground
         }
         if (!active) return
         // Never carry a listener, multicast reception lock or pending authorization
@@ -1372,7 +1340,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         var listener: PhoneWifiListener? = null
         var discovery: WifiDiscoveryResponder? = null
         synchronized(stateLock) {
-            if (activeWifiSession != null ||
+            if (streamPairing != null || activeWifiSession != null ||
                 activePhoneUnwrap?.streamFailureCategory == WIFI_TRANSPORT_FAILURE ||
                 activeStreamResponse?.streamFailureCategory == WIFI_TRANSPORT_FAILURE
             ) {
@@ -1547,11 +1515,12 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             val cryptoObject = BiometricPrompt.CryptoObject::class.java
                 .getConstructor(KeyAgreement::class.java)
                 .newInstance(pending.agreement)
+            val language = activity.presentationLanguage()
             val prompt = BiometricPrompt.Builder(activity)
-                .setTitle("Approve tagged-recipient probe")
-                .setSubtitle("Authorizes this disposable StrongBox unwrap only")
+                .setTitle(language.text("Approve tagged-recipient probe", "验证标签收件人测试"))
+                .setSubtitle(language.text("Authorizes this disposable StrongBox unwrap only", "仅授权本次 StrongBox 测试解封"))
                 .setAllowedAuthenticators(BiometricManagerCompat.STRONG)
-                .setNegativeButton("Cancel", activity.mainExecutor) { _, _ ->
+                .setNegativeButton(language.text("Cancel", "取消"), activity.mainExecutor) { _, _ ->
                     complete(pending.token, false, false, "user_cancelled", true)
                 }
                 .build()
@@ -1674,7 +1643,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
     private fun isActive(token: UUID): Boolean = synchronized(stateLock) { active?.token == token }
 
     private fun nativeOperationActive(): Boolean =
-        active != null || activeQrScanner != null || activePairingResponse != null ||
+        active != null || activeQrScanner != null || activePairingResponse != null || streamPairing != null ||
             activePhoneUnwrap != null || activeStreamResponse != null ||
             activeUnwrapResponse != null ||
             activeUsbSession != null || activeUsbToken != null ||
@@ -1685,7 +1654,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             activeProvisioning
 
     private fun nonWifiOperationActive(): Boolean =
-        active != null || activeQrScanner != null || activePairingResponse != null ||
+        active != null || activeQrScanner != null || activePairingResponse != null || streamPairing != null ||
             (activePhoneUnwrap != null &&
                 activePhoneUnwrap?.streamFailureCategory != WIFI_TRANSPORT_FAILURE) ||
             (activeStreamResponse != null &&
@@ -1713,10 +1682,11 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             activeLifecycle = PendingLifecycle(invoke)
         }
         activity.runOnUiThread {
+            val language = activity.presentationLanguage()
             val dialog = AlertDialog.Builder(activity)
                 .setTitle(title)
                 .setMessage(message)
-                .setNegativeButton("Cancel") { _, _ ->
+                .setNegativeButton(language.text("Cancel", "取消")) { _, _ ->
                     finishLifecycle(invoke, lifecycleReport(false, "ready", "user_cancelled"))
                 }
                 .setPositiveButton(positiveLabel, null)

@@ -12,6 +12,7 @@ struct ProjectStatus {
     wifi_transport: &'static str,
     ble_transport: &'static str,
     key_backend: &'static str,
+    debug_build: bool,
     doctor_enabled: bool,
 }
 
@@ -42,6 +43,7 @@ fn project_status() -> ProjectStatus {
         } else {
             "StrongBox dual-key custody validated"
         },
+        debug_build: cfg!(debug_assertions),
         doctor_enabled: cfg!(debug_assertions),
     }
 }

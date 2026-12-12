@@ -121,16 +121,18 @@ internal class PhoneStreamSession private constructor(
         private const val MESSAGE_TIMEOUT_MS = 90_000
         const val WRITE_TIMEOUT_MS = 30_000L
 
-        fun connectUsb(purpose: Purpose): PhoneStreamSession {
+        fun connectUsb(purpose: Purpose, own: (PhoneStreamSession) -> Unit = {}): PhoneStreamSession {
             val socket = Socket()
             try {
                 socket.soTimeout = MESSAGE_TIMEOUT_MS
                 socket.tcpNoDelay = true
+                val session = PhoneStreamSession(socket, purpose)
+                own(session)
                 socket.connect(
                     InetSocketAddress("127.0.0.1", LOOPBACK_PORT),
                     CONNECT_TIMEOUT_MS,
                 )
-                return PhoneStreamSession(socket, purpose)
+                return session
             } catch (error: Exception) {
                 try {
                     socket.close()
