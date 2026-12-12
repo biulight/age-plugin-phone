@@ -19,7 +19,7 @@ Run `age-plugin-phone status`. Recheck [platform prerequisites](support.md) and 
 
 Run `adb devices -l` locally. Resolve `unauthorized` on the intended phone, then select the device explicitly if several are present. Start desktop setup before tapping **Pair · USB**. For standard age, also set `AGE_PLUGIN_PHONE_ADB_SERIAL` when needed. iOS cannot use this route. Do not include device serials in reports.
 
-## Wi-Fi discovery fails {#wi-fi}
+## Wi-Fi
 
 1. Keep the correct phone app visible. For new pairing, tap **Pair · Wi-Fi**; auto-listen is only for existing pairings. For decryption, enable **Wi-Fi auto-listen** for the phone owning the stub.
 2. Check that the devices share a reachable private IPv4 network. Guest isolation, VLANs, VPN routing, and firewall policy can block discovery even on the same SSID.
@@ -32,7 +32,7 @@ age-plugin-phone wifi-doctor --identity-stub '<identity-stub-path>'
 
 Use the first command while the phone is waiting for new pairing, or the second for an existing pairing. It creates no pairing or unwrap request. Exit 0 means exactly one matching source; nonzero means failure. Multiple replies are an error, not a reason to choose an arbitrary phone.
 
-On Windows, use the reviewed `windows-wifi-firewall.ps1` helper from the Beta 3 ZIP (beside the executable) or its matching source checkout. In PowerShell, select the exact installed executable and physical interface:
+On Windows, use the reviewed `windows-wifi-firewall.ps1` helper from your Windows ZIP (beside the executable) or its matching source checkout. In PowerShell, select the exact installed executable and physical interface:
 
 ```powershell
 Get-Command age-plugin-phone.exe -All | Select-Object Source
@@ -60,6 +60,8 @@ To undo the allowance, preview then remove the same exact rule:
 ```
 
 Removal should report `Present=False`. A stored rule does not prove effective policy permits traffic. Ask the network administrator about restricted outbound UDP 47141/TCP 47140. A discovery timeout alone does not identify a firewall fault.
+
+Discovery replies come **from** UDP port 47141 to an ephemeral desktop port. If you move the EXE or change interfaces, remove the old rule using its original path and interface before reviewing the new rule. If discovery succeeds but the TCP connection fails, check the foreground app, the one-shot listener lifetime and outbound TCP 47140. A port probe can consume a waiting one-shot connection. Use `wifi-doctor` to check discovery.
 
 ## Setup stops or private state is unavailable
 

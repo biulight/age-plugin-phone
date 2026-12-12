@@ -102,14 +102,3 @@ duplicate creation, deletion, injected replacement failure, malformed transcript
 fingerprint mismatch, duplicate confirmation, and terminal write failure. The Android Doctor uses
 only fresh synthetic keys and file-key material and removes its exact, separately named no-backup
 directory.
-
-On 2026-08-24, the Doctor passed on the Samsung `SM-F9660`: all storage, atomic creation,
-verify-before-consume, replay-after-reopen, wrong-scope, missing-after-delete, and cleanup checks
-were true with no error category. An independent app-sandbox check found no Doctor directory after
-the run, and a PID-scoped device log filter found no prohibited key, payload, stanza, QR, or alias
-markers and no crash markers.
-
-The extended native-confirmation run on the same device additionally passed transcript verification,
-fingerprint-mismatch rejection, cancellation rejection, confirmation commit, and duplicate-action
-rejection. All twelve report booleans were true with no error category. The independent residual,
-sensitive-log, and crash checks remained clean.

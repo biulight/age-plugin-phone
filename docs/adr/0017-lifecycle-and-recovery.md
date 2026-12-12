@@ -1,6 +1,6 @@
 # ADR 0017: identity lifecycle, revocation, and recovery
 
-- Status: implemented; packaged physical lifecycle validation partial
+- Status: implemented
 - Date: 2026-08-27
 - Scope: phone replacement, recovery recipients, paired-desktop revocation, identity deletion,
   application removal, and hardware-key invalidation
@@ -103,8 +103,7 @@ hardware metadata without requiring an enclave private operation for deletion;
 managed unavailable state can be removed after explicit fingerprint confirmation.
 Local CryptoKit reference removal is not irreversible hardware destruction, and
 phone revocation remains authoritative. Shared-state targets are rejected rather
-than deleting another pairing's dependency. See the [macOS recovery guide](../macos-recovery.md)
-and [M3 evidence](../macos-m3-evidence.md); real-device acceptance remains separate.
+than deleting another pairing's dependency. See the [recovery guide](../manual/guides/recovery.md).
 
 The stub-based command remains the normal and preferred path. If the public stub is already missing
 but its private locator remains, `age-plugin-phone remove-orphaned-desktop-state --locator PATH`

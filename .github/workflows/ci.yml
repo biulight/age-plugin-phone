@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   acceptance-tooling:
-    # Synthetic fixtures and archived evidence only; never run phone acceptance drivers here.
+    # Synthetic fixtures only; never run phone acceptance drivers here.
     strategy:
       fail-fast: false
       matrix:
@@ -35,13 +35,6 @@ jobs:
         run: |
           ./scripts/test-p1-acceptance.ps1
           ./scripts/test-p1-recipient-mode.ps1
-      - name: Validate archived acceptance evidence
-        shell: bash
-        run: |
-          python -B scripts/check-p1-evidence.py docs/evidence/beta2-2026-10-23
-          python -B scripts/check-p1-evidence.py docs/evidence/android-wifi-network-fix-2026-10-23
-          python -B scripts/check-p1-evidence.py docs/evidence/android-wifi-network-r2-2026-10-24
-          python -B scripts/check-p1-evidence.py docs/evidence/maintenance-candidate-2026-10-29
       - name: Upload acceptance-tool regression records
         if: always()
         uses: actions/upload-artifact@v4
@@ -100,6 +93,22 @@ jobs:
           cargo build --release --locked -p age-plugin-phone
           target/release/age-plugin-phone.exe --help
           target/release/age-plugin-phone.exe setup --help
+      - name: Check Windows ZIP layout
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = (target/release/age-plugin-phone.exe --version) -replace '^age-plugin-phone ', ''
+          $zip = Join-Path $env:RUNNER_TEMP 'phone-test.zip'
+          $directory = Join-Path $env:RUNNER_TEMP 'phone-test'
+          ./scripts/package-windows.ps1 -Version $version -DestinationPath $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $directory
+          foreach ($file in @('age-plugin-phone.exe', 'LICENSE', "v$version.md",
+              'windows-beta-quickstart.md', 'windows-wifi.md',
+              'windows-wifi-firewall.ps1', 'windows-minimal-acceptance.ps1')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $directory $file) -PathType Leaf)) {
+              throw "Missing Windows ZIP file: $file"
+            }
+          }
       - name: Minimum acceptance harness fixtures
         if: runner.os == 'Windows'
         shell: pwsh

@@ -29,10 +29,3 @@ external response-file and Base64-paste interfaces are removed.
 - Camera-driver behavior is isolated from protocol parsing and cannot bypass authentication.
 - Camera index selection, live preview, signed-binary permission strings, and physical-device
   interoperability remain packaging and usability work.
-
-## Validation
-
-Pure Rust tests cover reordered frames, duplicates, unrelated QR symbols, malformed frames,
-wrong-transfer frames, stale-transfer restart, cancellation, timeout, and monotonic-clock rollback.
-Workspace compilation validates the native macOS backend. Opening a real camera is deliberately
-left to an explicit permission-bearing device test.

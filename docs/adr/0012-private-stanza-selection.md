@@ -1,8 +1,7 @@
 # ADR 0012: private selection for paired phone stanzas
 
-Current v2 byte layouts and freeze preparation are consolidated in the
-[specification candidate](../protocol-v2-spec.md) and [decision record](../protocol-v2-freeze-preparation.md).
-This ADR retains its historical scope and evidence; it does not declare the candidate frozen.
+For the frozen v2 baseline, see the [specification](../protocol-v2-spec.md) and
+[freeze decision](../protocol-v2-freeze-preparation.md).
 ADR 0014 supersedes the original desktop authentication/selection key-role wording below: current
 v2 uses a dedicated ECDH selection key distinct from desktop ECDSA signing.
 
@@ -87,12 +86,3 @@ unchanged.
   recipient.
 - Reusing an ephemeral scalar compromises the zero-nonce AEAD construction and remains prohibited.
 - The construction requires independent cryptographic review before wire-format stabilization.
-
-## Validation
-
-`crates/core/test-vectors/p256-recipient-v2.json` contains fixed public test scalars, identity ID, recipient,
-selector, and file-key ciphertext. Rust and Kotlin independently reproduce the vector and unwrap the
-file-key body. Negative tests cover wrong desktop key, wrong identity ID, modified selector,
-modified file-key body, missing or padded selector arguments, v1 ambiguity, no matching pairing,
-ordinary no-match continuation, and ordered selection across multiple identities and stanzas. The
-vector contains no production secret and must never be imported into a platform keystore.

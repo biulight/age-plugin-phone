@@ -49,20 +49,6 @@ binding; cleanup resolves and deletes whichever validated form exists.
 - Windows does not use a directory-handle `fsync`; write-through move plus file flush is the
   platform durability boundary and must be validated on supported filesystems.
 
-## Validation
-
-Portable tests cover canonical replay behavior and the unchanged protocol bindings. Windows-only
-tests cover private create/read/replace, bounded reads, lock exclusion and reopen, restart replay
-rejection, wrong scope, corruption, missing state, and hard-link rejection. The storage, replay,
-and CNG test targets cross-compile for `x86_64-pc-windows-msvc` with warnings denied.
-
-Native Windows tests passed for exact private ACL enforcement, widened-ACL and hard-link rejection,
-bounded reads, atomic create and replacement, lock exclusion and reopen, restart replay rejection,
-wrong scope, corruption, missing state, and persistence-failure poisoning. The complete desktop
-crate compiled and passed Clippy with warnings denied and passed its native test suite. The CNG
-tests provisioned, exercised, reopened, and removed distinct TPM signing and selection keys; a
-post-test Microsoft Platform Crypto Provider enumeration contained no `age-plugin-phone-` key.
-
 ## Restore boundary clarification (2026-09-10)
 
 The current-user full-control DACL does not prevent all same-user processes from
@@ -71,5 +57,4 @@ independent authority before accepting a canonical file. An older valid file is
 therefore expected to pass the same validation, subject to scope/time checks; this
 is code analysis, not a native Windows rollback result. TPM key custody does not
 make the replay file fresh. Windows and macOS share the explicit
-[desktop restore limitation](../threat-model.md#desktop-replay-persistence-and-restore-boundary);
-stronger protection is tracked in the [future POC](../desktop-replay-rollback-poc.md).
+[desktop restore limitation](../threat-model.md#desktop-replay-persistence-and-restore-boundary).

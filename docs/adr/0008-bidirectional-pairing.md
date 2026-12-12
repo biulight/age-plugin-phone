@@ -48,12 +48,3 @@ zeroizing memory, and passes only complete bytes to the response verifier.
   private identity on the desktop.
 - Desktop camera output enters the same strict response verifier and cannot weaken transcript
   authentication. Signed-binary permission UX remains packaging work.
-
-## Validation
-
-Rust tests cover successful confirmation and public-stub round trip plus cancellation, timeout,
-wrong-offer response, malformed response, fingerprint mismatch, duplicate confirmation, unknown
-stub fields, and absence of the desktop private scalar from the stub. Kotlin tests cover response
-generation from bound persistent public metadata, signature verification, and wrong-offer rejection.
-The existing Android confirmation tests continue to cover cancellation, mismatch, duplicate action,
-and atomic persistence. Device validation of the new response-rendering controller remains required.

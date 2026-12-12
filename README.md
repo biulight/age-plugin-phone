@@ -26,12 +26,15 @@ See the [Beta 3 release](https://github.com/biulight/age-plugin-phone/releases/t
 for artifacts and the [version guide](https://biulight.github.io/age-plugin-phone/reference/releases) for known
 limitations, including which clients can encrypt tagged files for Beta 3.
 
+Windows ZIPs built from this checkout include the versioned release notes,
+[setup instructions](docs/windows-beta-quickstart.md) and [Wi-Fi diagnostics](docs/windows-wifi.md).
+
 ## Development and security
 
 - [Development entry points](docs/development.md)
 - [Architecture](docs/architecture.md), [protocol](docs/protocol.md), and [threat model](docs/threat-model.md)
 - [Security policy](SECURITY.md)
-- [Release and acceptance tracking](docs/beta-readiness.md)
+- [Development roadmap](docs/roadmap.md)
 - [Documentation maintenance](docs/documentation-maintenance.md)
 
 User manuals are maintained in this repository in English and Simplified Chinese.

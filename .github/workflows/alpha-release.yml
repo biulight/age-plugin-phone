@@ -273,8 +273,7 @@ jobs:
           $releaseChannel = ($releaseVersion -split '-')[1].Split('.')[0]
           $packageName = "age-plugin-phone-$releaseVersion-windows-x64-$releaseChannel-test-signed.zip"
           $package = "target/release/$packageName"
-          $releaseNotes = "docs/releases/v$releaseVersion.md"
-          Compress-Archive -Path target/release/age-plugin-phone.exe,README.md,CHANGELOG.md,SECURITY.md,LICENSE,$releaseNotes,docs/windows-beta-quickstart.md,docs/windows-wifi.md,scripts/windows-wifi-firewall.ps1,scripts/windows-minimal-acceptance.ps1,docs/beta-readiness.md -DestinationPath $package
+          ./scripts/package-windows.ps1 -Version $releaseVersion -DestinationPath $package
           $exeHash = (Get-FileHash target/release/age-plugin-phone.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           $packageHash = (Get-FileHash $package -Algorithm SHA256).Hash.ToLowerInvariant()
           "$exeHash  age-plugin-phone.exe" | Set-Content -Encoding utf8NoBOM target/release/SHA256SUMS.txt
@@ -482,7 +481,7 @@ jobs:
             test "$(jq --raw-output .isDraft "$RUNNER_TEMP/existing-release.json")" = true
             expected_provenance="$(grep --fixed-strings '<!-- age-plugin-phone-alpha-provenance:' "$RUNNER_TEMP/alpha-release-body.md")"
             test -n "$expected_provenance"
-            jq --raw-output .body "$RUNNER_TEMP/existing-release.json" | grep --fixed-strings --quiet "$expected_provenance"
+            jq --raw-output .body "$RUNNER_TEMP/existing-release.json" | grep --fixed-strings "$expected_provenance" >/dev/null
           else
             gh release create "$tag" \
               --verify-tag \

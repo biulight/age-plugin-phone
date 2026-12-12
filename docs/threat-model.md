@@ -116,8 +116,6 @@ requires fresh native verification. Phone request consumption before prompting a
 retention on cancellation/failure remain required. No state reset, replay-based
 recovery, software-key fallback or authorization cache is permitted.
 
-The user approved this common boundary on 2026-09-10. Stronger restore resistance is
-a deferred [cross-platform POC](desktop-replay-rollback-poc.md), not a Mac-only current
-acceptance gate. The Mac store counterexample remains real; the analogous Windows
-limitation is based on implementation inspection pending native reproduction. This
-is not evidence of an end-to-end biometric bypass or completion of other security gates.
+The older-snapshot behavior was observed on macOS. The Windows limitation follows
+from inspection of its storage implementation. Stronger freshness protection remains
+[deferred](roadmap.md#deferred-work).

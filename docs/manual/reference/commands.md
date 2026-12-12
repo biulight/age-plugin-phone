@@ -42,7 +42,15 @@ These commands are not the normal encryption/decryption interface; use age for f
 | `unwrap` | `--identity-stub`, `--desktop-state`, `--replay-state`, `--stanza-arg`, `--stanza-body` | `--caller-hint`, `--transport` (default `auto`), `--adb-serial`, `--wifi-address` |
 | `qr-capture-probe` | None | `--label` (default `Desktop QR capture probe`), `--cycles` (default `12`), `--html-output PATH` |
 
-`pair` uses create-only paths. On Windows/macOS, private desktop and replay state must be direct children of the protected configuration root; existing or uncertain state cannot be reused. `unwrap` operates on one stanza, not an encrypted file. Do not collect raw stanza or request values in reports. `qr-capture-probe` exercises capture, not a complete pairing or decryption; do not publish its QR output. Hidden age protocol and cleanup-helper commands are not user interfaces.
+`pair` uses create-only paths. On Windows/macOS, private desktop and replay state must be direct children of the protected configuration root; existing or uncertain state cannot be reused.
+
+On macOS, give `pair` three distinct absolute paths for `--desktop-state`,
+`--replay-state` and `--identity-output`. Use distinct filenames even across directories.
+Use only lowercase ASCII letters, digits, dots, underscores and hyphens. Avoid the
+reserved extensions `.cbor`, `.lock` and `.pending` and the prefixes `.replace-`
+and `.state-`. The public stub may live outside the configuration root.
+
+`unwrap` operates on one stanza, not an encrypted file. Do not collect raw stanza or request values in reports. `qr-capture-probe` exercises capture, not a complete pairing or decryption; do not publish its QR output. Hidden age protocol and cleanup-helper commands are not user interfaces.
 
 ## Environment variables
 

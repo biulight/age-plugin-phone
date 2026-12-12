@@ -4,7 +4,7 @@
 
 An independent source review was performed against immutable Git commit
 `130538fa4a6f0fb24f32ab3ff698add05d9b18f2`. The review covered the experimental version 2
-protocol and the implementation map in [`security-review-package.md`](security-review-package.md).
+protocol and the implementation map in [`security-review-package.md`](https://github.com/biulight/age-plugin-phone/blob/6d88143bff0a5913057a55f279dd467377e44472/docs/security-review-package.md).
 The review found one low-severity strict-decoding defect. The defect is resolved in the accompanying
 change and has dedicated regression tests. No finding remains open that affects key custody,
 authorization freshness, message binding, replay consumption, strict parsing, or transport

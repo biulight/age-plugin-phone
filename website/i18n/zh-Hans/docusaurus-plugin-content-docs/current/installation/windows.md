@@ -20,11 +20,11 @@ age-plugin-phone status
 
 `rustup default` 会更改默认 Rust 工具链。插件可执行文件必须位于 age 继承的 `PATH` 中；修改 `PATH` 后重新打开终端。`status` 是只读检查：开始配对前，它必须报告受支持的 Windows 客户端、TPM 2.0 和 Microsoft Platform Crypto Provider。
 
-源码安装不需要 Windows 私有测试签名根证书。如果使用 [Beta 3](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3) 的可选 ZIP，请将其 SHA-256 与发布校验文件比较，并查看签名验证记录。普通 Windows 系统不信任其测试根证书；不要将该根证书安装到系统信任库。
+如果使用 Windows ZIP，请先对照同一版本的校验文件核对 SHA-256，查看签名验证记录，然后解压。保留 `age-plugin-phone.exe` 文件名，把所在目录加入 age 使用的 `PATH`，在该环境中运行 `age-plugin-phone --version` 和 `age-plugin-phone status`。不要将私有测试根证书安装到系统信任库。
 
 ## 安装手机应用和 age
 
-从同一发布版本下载 `age-plugin-phone-0.1.0-beta.3-android-arm64.apk` 及校验文件。安装前比较：
+下载与桌面 CLI 同一发布版本的 Android ARM64 APK 及校验文件。以 [Beta 3](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3) 为例，安装前执行：
 
 ```powershell
 Get-FileHash .\age-plugin-phone-0.1.0-beta.3-android-arm64.apk -Algorithm SHA256

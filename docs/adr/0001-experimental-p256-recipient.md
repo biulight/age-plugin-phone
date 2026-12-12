@@ -1,8 +1,7 @@
 # ADR 0001: Experimental StrongBox P-256 tagged recipient
 
-Current v2 byte layouts and freeze preparation are consolidated in the
-[specification candidate](../protocol-v2-spec.md) and [decision record](../protocol-v2-freeze-preparation.md).
-This ADR retains its historical scope and evidence; it does not declare the candidate frozen.
+For the frozen v2 baseline, see the [specification](../protocol-v2-spec.md) and
+[freeze decision](../protocol-v2-freeze-preparation.md).
 
 - Status: experimental, accepted for interoperability testing
 - Date: 2026-08-24
@@ -101,21 +100,3 @@ test data and must never be imported into Android Keystore or used for real encr
   different payload version and stanza tag; neither version parses ambiguous optional fields.
 - Production implementation remains blocked on protocol binding and independent cryptographic
   review.
-
-## Interoperability evidence
-
-2026-08-24 validation completed:
-
-- the Rust reference and Kotlin native implementation consumed the same committed JSON vector and
-  produced the same compressed public keys, stanza argument, ciphertext, and successful unwrap;
-- malformed structure, non-canonical Base64, invalid points, wrong identity, and modified
-  ciphertext failed closed in automated tests;
-- a Samsung `SM-F9660` running Android 16 generated a disposable auth-per-use StrongBox identity,
-  approved one `CryptoObject(KeyAgreement)` operation, and successfully unwrapped a randomly
-  generated synthetic file key through this exact HKDF/AEAD construction;
-- only `authenticated: true` and `agreementMatch: true` crossed into the WebView; the disposable
-  key was then deleted and absence confirmed;
-- a PID-scoped log scan found none of the prohibited key, alias, payload, or operation material.
-
-Production use remains blocked on request-bound response encryption, canonical protocol encoding
-and signatures, broader negative end-to-end tests, and independent cryptographic review.

@@ -32,8 +32,7 @@ keys, private locators, and response-replay state; Windows keys remain non-expor
 The experimental macOS implementation uses separate Secure Enclave roles and stores hardware-wrapped
 references rather than software private keys. Local reference deletion is not irreversible key
 destruction. Windows and macOS do not guarantee freshness after an older valid desktop
-replay snapshot is restored; see the [common boundary](threat-model.md#desktop-replay-persistence-and-restore-boundary)
-and [deferred POC](desktop-replay-rollback-poc.md). Session binding, durable consumption
+replay snapshot is restored; see the [common boundary](threat-model.md#desktop-replay-persistence-and-restore-boundary). Session binding, durable consumption
 and fresh phone verification remain required. These decisions do not change protocol v2.
 Phone identity and signing keys remain in secure hardware, while paired desktop public keys,
 request-replay state, and revocation state use protected native storage.
@@ -276,6 +275,6 @@ required independent recovery and re-encryption of retained phone-format ciphert
 Protocol freeze commits to format and semantics, not production readiness. New release artifacts
 still require source/signature/hash binding and scoped exact-package acceptance. Second-device-family,
 AP-roaming, broad multi-device lifecycle, QR transport, public signing and external-user readiness
-remain platform or distribution gates in the [roadmap](roadmap.md). Missing coverage alone does not
+remain platform or distribution gates in the [roadmap](roadmap.md#before-expanding-support). Missing coverage alone does not
 block wire freeze; a discovered defect in binding, authorization, parsing or durable consumption
 must still be resolved before freezing the affected semantics or releasing the affected path.

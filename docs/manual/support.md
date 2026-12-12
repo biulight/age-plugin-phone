@@ -15,7 +15,17 @@ Check your complete desktop/phone combination before installing. A successful bu
 | iOS | Existing iOS 17+ development-device cohort, Secure Enclave and Face ID/Touch ID | No external iOS package or TestFlight distribution; Developer USB unavailable |
 | Linux desktop | No supported phone-decryption setup path in this beta | Portable builds/tests do not establish desktop hardware-key support |
 
-The recorded macOS baseline is MacBookPro18,3 on macOS 26.6.2. Windows/Android and macOS/Android Developer USB and foreground Wi-Fi have scoped records; the iPhone cohort uses foreground Wi-Fi. These observations do not certify every combination. The signed Beta 3 device checks cover one Windows desktop and one Samsung phone. See [versions and known limitations](reference/releases.md) for the tested cases and upgrade boundary.
+## Devices used for testing
+
+| Platform | Project test device |
+| --- | --- |
+| Android | Samsung SM-F9660 (Android 16) |
+| iOS | iPhone 15 Pro |
+| Windows | Windows 11 x64 PC with TPM 2.0 |
+| macOS | Apple Silicon MacBook Pro (MacBookPro18,3, tested on macOS 26.6.2) |
+
+For an existing pairing, see
+[versions and known limitations](reference/releases.md) before upgrading.
 
 ## Tools and access
 

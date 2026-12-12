@@ -1,6 +1,6 @@
 # ADR 0021: pairing-scoped Wi-Fi discovery and explicit Wi-Fi pairing
 
-- Status: source implemented; initial Android/Windows debug validation passed; full matrix pending
+- Status: implemented
 - Date: 2026-09-03
 - Scope: foreground Wi-Fi endpoint discovery, Wi-Fi-first `auto`, local route preference, and one-shot pairing
 
@@ -149,60 +149,12 @@ preflight. No fallback occurs after an offer is created.
 - Broadcast delivery, Android foreground lifecycle, network transitions, and packaged Windows
   behavior require physical validation before this becomes a production transport claim.
 
-## Validation
+## Android listener lifecycle
 
-Portable Rust tests cover canonical query/response bytes, paired-key signature enforcement,
-wrong-key and modified-query rejection, endpoint validation, route policy, legacy locator defaults,
-and standard protocol/state-machine behavior. Kotlin tests cover strict query parsing, purpose and
-length rejection, compact low-S response signatures, and signature verification. Existing stream,
-pairing, cancellation, replay, wrong-device, malformed-request, and biometric tests remain in
-force.
-
-An isolated physical debug run on 2026-09-03 used Windows 11 build 22631 and a StrongBox-qualified
-Samsung Android phone. It passed explicit `wifi` pairing, `auto` pairing while Developer USB was
-also connected, authenticated 136-byte paired discovery, and standard-age unwraps for both saved
-preferences without either transport environment variable. Both recovered synthetic files matched
-their inputs byte for byte. The run also exposed a local fixed-port handoff race when **Pair ·
-Wi-Fi** preempted an enabled auto-listener; a bounded pre-discovery bind handoff fixed it, and the
-repeated `auto` pairing passed. A confirmation-page label that incorrectly named every stream
-response Developer USB was also corrected to identify Wi-Fi.
-
-A follow-up on the same NUC found an intermittent `DiscoveryUnavailable` after USB removal despite
-an enabled foreground auto-listener. The NUC had both a ZeroTier default route and a physical
-`192.168.50.0/24` LAN. A directed `192.168.50.255` probe reached the phone at `192.168.50.111`;
-repeated probes then exposed both a 30-second Android accept timeout followed by a one-second listener
-re-arm gap and repeated StrongBox signing for copies of one UDP query. Windows discovery now covers
-every eligible local subnet, the passive foreground Android accept remains armed until lifecycle
-cancellation, and exact retransmits reuse one public signed response. After reinstalling the isolated
-`.wifipoc` build, 12 consecutive three-second signed discovery windows passed across the old timeout
-boundary. A real `shine env secret decrypt TEST_SECRET` returned `test123` with `adb` deliberately
-absent from `PATH`, proving that the saved `auto` pairing completed through Wi-Fi.
-
-The first owner retry after that validation found roughly one success in ten through the ordinary
-command path. Audit showed that the diagnostic probe used a three-second window while the production
-constant still allowed only 900 milliseconds. Production discovery now uses the same three-second
-window; this timeout change still occurs entirely before pairing-offer or unwrap-request creation and
-does not add an in-flight retry or transport switch.
-
-The same retry pattern also exposed a transport-lifecycle defect that discovery-only probes could
-not exercise. The Android one-shot listener closes after accepting a TCP session, and the phone
-actively closes the accepted socket after sending the response. With `SO_REUSEADDR` disabled, the
-fixed local port `47140` could remain unavailable during TCP `TIME_WAIT`; the auto-listener then
-failed to rebind and therefore never restarted its UDP responder. The listener now enables
-`SO_REUSEADDR` before binding. Android still permits only one active listener on the fixed address,
-while a new foreground owner can rebind immediately after the previous one-shot session closes.
-The common signed request/response protocol continues to treat the TCP peer and route as untrusted.
-After a completed Wi-Fi response, the next listener is scheduled immediately rather than imposing
-the failure-retry delay; failed, cancelled, or malformed sessions retain bounded retry behavior.
-Pairing confirmation success and failure also trigger that evaluation directly. The main screen
-therefore does not remain suspended until the next periodic foreground-operation check after the
-native fingerprint dialog closes.
-Desktop errors also distinguish failure to connect after authenticated discovery from a connected
-session that returned no valid response, without exposing request or response bytes.
-
-The remaining physical matrix includes discovery on Windows and Android, no listener, wrong and
-multiple phones, hostile first connection, backgrounding, network change, pairing cancellation,
-unwrap cancellation, timeout, replay, and a fresh user-initiated recovery attempt through ADB.
+Bind the one-shot TCP listener with `SO_REUSEADDR` so a completed connection in
+`TIME_WAIT` cannot prevent the next foreground listener from starting. Re-evaluate
+listener and discovery ownership when the Wi-Fi network changes. An interrupted
+session ends without a transport switch. A later attempt requires a new request.
 
 ### Android foreground discovery reception ownership
 
@@ -215,6 +167,3 @@ Every unwrap still requires fresh native verification and the existing replay ch
 
 Android documents the reception mechanism in
 [WifiManager.MulticastLock](https://developer.android.com/reference/android/net/wifi/WifiManager.MulticastLock).
-This addresses missing reception ownership, but does not establish the cause of every observed
-Wi-Fi discovery failure. The current candidate requires same-signed device update and physical
-acceptance; the observed APF counters did not increase during the later successful probes.

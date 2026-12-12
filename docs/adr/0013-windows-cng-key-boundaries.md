@@ -60,24 +60,3 @@ diagnosable without exposing key names or other private state.
   deterministic vectors, and tests; Windows production paths cannot select it.
 - Partial provisioning requires explicit cleanup or repair work; it is never silently completed on
   a later open.
-
-## Validation
-
-Portable workspace tests cover the unchanged deterministic signatures, pairing, requests,
-responses, and v2 stanza selection through the new boundaries. The Windows crate cross-compiles,
-including its native test target, for `x86_64-pc-windows-msvc` with warnings denied.
-
-Pure policy tests reject non-x64 builds, pre-Windows-11 builds, Windows Server, missing TPM 2.0,
-and an unavailable Platform Crypto Provider independently, and accept later Windows versions.
-
-The native test passed on Windows 11 x64 build 22631 with an enabled and ready TPM. It provisioned
-two uniquely named keys through Microsoft Platform Crypto Provider, verified distinct public
-points, verified a TPM signature with RustCrypto, compared TPM ECDH with the reciprocal software
-calculation, reopened both persisted keys, and deleted only those test keys. A provider enumeration
-afterward found no remaining `age-plugin-phone-` test key.
-
-On the same Windows 11 x64 build 22631 host, the read-only status probe reported client edition,
-x64, TPM 2.0, and Microsoft Platform Crypto Provider as available. The restricted build sandbox
-could not access TPM or the provider and therefore reported the platform as unsupported, while the
-same binary run in the native user context reported it as supported; both outcomes failed closed
-without creating a persisted key.

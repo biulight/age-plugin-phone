@@ -1,12 +1,11 @@
 # ADR 0026: Explicit native tag and paired phone recipients
 
-Current v2 byte layouts and freeze preparation are consolidated in the
-[specification candidate](../protocol-v2-spec.md) and [decision record](../protocol-v2-freeze-preparation.md).
-This ADR retains its historical scope and evidence; it does not declare the candidate frozen.
+For the frozen v2 baseline, see the [specification](../protocol-v2-spec.md) and
+[freeze decision](../protocol-v2-freeze-preparation.md).
 
-Date: 2026-09-10. Status: implementation candidate; phone hardware acceptance pending.
+Date: 2026-09-10. Decision adopted for explicit native tagged recipients.
 
-The [PRD](../tagged-recipient-prd.md) adds standard `age1tag` without changing the default
+The plugin supports standard `age1tag` without changing the default
 `age1phone` or the meaning of any existing identity. This extends ADRs 0001, 0010 and 0012;
 their historical vectors and acceptance records still describe phone v1/v2 only.
 
@@ -59,6 +58,5 @@ phone v2 ciphertext remains bound to its original paired desktop. Neither recipi
 nor pairing revocation erase historical access. Independent recovery and credential rotation
 remain necessary. No state migration, recovery fallback or production claim is introduced.
 
-See [candidate evidence and remaining gates](../tagged-recipient-evidence.md). Publishing,
-signing, installing a new phone build for physical acceptance, and Shine support claims remain
-separate actions; source tests do not satisfy those gates.
+See the [protocol extension](../protocol.md#standard-p256tag-extension) and
+[recipient guide](../manual/guides/recipients.md) for current formats and client compatibility.

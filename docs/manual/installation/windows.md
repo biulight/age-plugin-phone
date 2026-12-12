@@ -20,11 +20,15 @@ age-plugin-phone status
 
 `rustup default` changes your default Rust toolchain. The plugin executable must be on the `PATH` inherited by age. Reopen the terminal after changing `PATH`. `status` is read-only: it must report a supported Windows client, TPM 2.0, and Microsoft Platform Crypto Provider before setup.
 
-Source installation does not require the private Windows test-signing root. If using the optional ZIP from [Beta 3](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3), compare its SHA-256 with the release checksum file and review the signature-verification record. Ordinary Windows installations do not trust its test root; do not install that root into a system trust store.
+If using the Windows ZIP, compare its SHA-256 with the checksum from the same release
+and review the signature-verification record before extracting it. Keep the executable
+named `age-plugin-phone.exe` and add its directory to the `PATH` used by age. Run
+`age-plugin-phone --version` and `age-plugin-phone status` from that environment.
+Keep the private test root out of the system trust store.
 
 ## Install the phone app and age
 
-Download `age-plugin-phone-0.1.0-beta.3-android-arm64.apk` and its checksum file from the same release. Before installation, compare:
+Download the Android ARM64 APK and checksum file from the same release as your desktop CLI. For [Beta 3](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3), check the APK with:
 
 ```powershell
 Get-FileHash .\age-plugin-phone-0.1.0-beta.3-android-arm64.apk -Algorithm SHA256

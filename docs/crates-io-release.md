@@ -1,11 +1,5 @@
 # crates.io release pipeline
 
-These packages remain experimental prerelease software, unsuitable for real secrets.
-Windows and macOS source installation are both planned Beta 1 delivery routes;
-see the [current closeout](beta-readiness.md).
-This procedure does not claim that any version has been uploaded. Consult
-[candidate evidence](desktop-refactor-evidence.md) for actual validation status.
-
 ## Installation after publication
 
 Install an explicitly published prerelease:
@@ -25,11 +19,7 @@ Linux builds need a C toolchain, Clang/libclang and the Video4Linux headers for
 camera support. macOS builds need Xcode Command Line Tools, the macOS SDK and
 `xcrun swiftc` for the archived CryptoKit bridge. The current source implementation
 uses distinct Secure Enclave desktop roles with no software fallback; other
-non-Windows desktop targets retain software prototypes. macOS retains a known replay
-snapshot limitation and unverified physical rows; the latter are deferred for the interim
-experimental release by the [scope decision](macos-release-scope-decision.md).
-A successful build is not full support.
-See the [source quick start](macos-quickstart.md) and [installation evidence](macos-m5-evidence.md).
+non-Windows desktop targets retain software prototypes. See the [platform support page](manual/support.md) for current hardware requirements.
 The PC archive builds independently of Tauri, Android and iOS tooling. Published
 versions predating the macOS implementation must not be assumed to contain it.
 
@@ -51,7 +41,7 @@ python3 scripts/registry-preflight.py --output /tmp/phone-packages
 
 Windows portable CI retains the seven native TPM skips listed in
 `scripts/windows-portable-test-skips.txt`. Skipped hardware tests are not passes.
-Run native tests and the PRD upgrade/phone/cancellation checks separately on the
+Run native tests and the [device checks for the release scope](release-signing.md#device-checks-by-release-scope) separately on the
 designated hardware. Linux retains the fixed old Unix state tests. macOS runs its
 native storage/journal tests; explicitly ignored Secure Enclave tests must be run
 separately on the declared hardware baseline. Ignored tests do not count as passes.
@@ -74,10 +64,7 @@ be uploaded to crates.io.
 
 ## Workflow and trust boundary
 
-The new `.github/workflows/crates-release.yml` adds an explicitly dispatched
-publication capability after the four-crate refactor. The PRD's original “no
-automatic upload workflow” scope and the historical refactor/hardware evidence
-remain historical facts; this document defines the later release capability.
+The manually dispatched `.github/workflows/crates-release.yml` publishes the four crates.
 `alpha-release.yml` retains its historical filename and publishes the supported
 numbered Alpha or Beta binary prerelease artifacts.
 This pipeline never increments a version, creates a tag or GitHub Release, or
@@ -322,8 +309,7 @@ python3 scripts/release/crates_release.py smoke --output /tmp/phone-bootstrap-ev
 ```
 
 These checks exercise installed artifacts and synthetic independent recovery;
-they are **not new real-phone/native-security acceptance**. The previous
-[hardware acceptance record](desktop-refactor-evidence.md) remains unchanged.
+they are **not new real-phone/native-security acceptance**.
 A post-install failure leaves already published packages intact, records a failed
 phase, and requires investigation; a verified resume can rerun install checks
 without uploading any existing package again.
@@ -347,16 +333,3 @@ accepted uploads followed by client timeouts, partial completion, matching and
 mismatching existing versions, no duplicate upload, downstream stopping, and
 credential-free diagnostics/artifacts. Local fixtures cannot establish remote
 Environment rules, OIDC exchange or real crates.io upload success.
-
-## Native tag candidate gate
-
-The optional tag implementation is tracked in [candidate evidence](tagged-recipient-evidence.md)
-and [ADR 0026](adr/0026-native-tagged-recipients.md). Desktop, Android and iOS must support
-p256tag in the same compatible release batch. Preserve protocol v2 pairing and replay state;
-phone remains the default. Age v1.3.2/rage 0.12.1 software interoperability does not satisfy
-StrongBox/Secure Enclave physical authorization, cancellation, timeout, lifecycle, wrong-device,
-upgrade, independent recovery or mixed phone/SE prompt tests. Run those on exact candidate
-artifacts and record hashes before advertising tag support. Unrun hardware rows are unverified.
-Shine acceptance is separate and does not authorize a plugin-specific application interface.
-Signing, uploading and publication require their own authorization; this implementation does not
-perform them or expand production support.

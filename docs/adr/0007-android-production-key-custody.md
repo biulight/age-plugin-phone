@@ -22,7 +22,7 @@ Android owns two independent, non-exportable P-256 keys in `AndroidKeyStore`:
   not cache or require user authentication. It signs already-authorized protocol statements and is
   never accepted as an age identity key.
 
-There is no TEE or software fallback. Key inspection rejects the wrong security level, origin,
+Qualify the device by creating and inspecting a StrongBox-backed P-256 key and completing a fresh biometric-authorized ECDH operation. The OS version or a declared hardware feature alone cannot establish this capability. There is no TEE or software fallback. Key inspection rejects the wrong security level, origin,
 purpose, authentication policy, curve, or exportability.
 
 The app stores only a random 128-bit identity identifier, the tagged public recipient, and the two

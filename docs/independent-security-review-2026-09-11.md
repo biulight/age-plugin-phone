@@ -239,7 +239,7 @@ Completed checks:
 - Swift Core tests: 11 passed, using temporary build/module caches and
   `--disable-sandbox` to avoid nesting Apple's sandbox inside the task sandbox.
 - Independent Swift probes: reproduced F1 state-machine behavior and F2 array
-  round-trip mismatch. See [reproduction runner](review-evidence/beta-a41ba2e/reproduce.py).
+  round-trip mismatch. See [reproduction runner](https://github.com/biulight/age-plugin-phone/blob/6d88143bff0a5913057a55f279dd467377e44472/docs/review-evidence/beta-a41ba2e/reproduce.py).
 
 Excluded from new passes: Windows execution and TPM enforcement, Android Gradle and
 StrongBox execution, iPhone Secure Enclave/LocalAuthentication/UIKit execution,

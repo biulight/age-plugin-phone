@@ -42,7 +42,7 @@ only:
 - the number of accepted scan observations; and
 - a coarse error category.
 
-It does not yet generate the phone response or enter the full transcript confirmation session.
+[ADR 0008](0008-bidirectional-pairing.md) extends capture with the phone response and full transcript confirmation.
 
 ### Desktop rendering
 
@@ -67,17 +67,3 @@ is a camera/interoperability probe and cannot establish a pairing.
   camera placement.
 - Phone response rendering, full transcript comparison, and durable desktop public pairing state
   are implemented by ADR 0008.
-
-## Validation
-
-Unit tests cover desktop rendering/scheduling and Android unrelated-code handling, repeated and
-out-of-order frames, mixed transfers, timeout, cancellation, malformed candidates, verifier failure,
-and completed-buffer clearing.
-
-On 2026-08-25, the prototype was device-validated on a Samsung `SM-F9660` running Android 16. The
-system permission prompt granted camera access, explicit cancellation returned `user_cancelled`, and
-the overall deadline returned `scan_timeout`. A three-frame offline SVG animation was then captured
-in eight observations. The phone returned `messageVerified: true`, the expected untrusted label, the
-exact desktop offer digest, and `errorCategory: null`. CameraService reported no active camera client
-after completion. App-PID-scoped scans found no raw frame prefix, protocol material, sensitive data,
-or post-fix crash marker; the Doctor directory remained absent.

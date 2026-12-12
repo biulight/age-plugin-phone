@@ -1,6 +1,6 @@
 # ADR 0020: simplified transactional Windows identity setup
 
-- Status: implemented; packaged Windows/Android validation pending
+- Status: implemented
 - Date: 2026-09-03
 - Scope: managed Windows setup paths, create-only TPM state, interruption recovery, and CLI output
 
@@ -103,12 +103,3 @@ identity, pairing transcript, replay scope, or cryptographic trust boundary.
   unchanged.
 - Callers can consume setup output without parsing human text or discovering plugin-owned paths;
   they still cannot reproduce or take ownership of the plugin lifecycle.
-
-## Validation
-
-Portable coverage validates strict journal encoding and stages, managed CLI modes, response
-candidate equality, ADB preflight, and non-Windows rejection. Windows-native coverage must validate
-ACLs, strict CNG creation, restart resume and cleanup, storage conflicts, partial commits, and
-multi-pairing isolation. The exact packaged Windows/Android candidate must still complete the setup,
-interruption, standard-age, Shine, and independent-recovery matrix before this ADR gains physical
-validation status.
