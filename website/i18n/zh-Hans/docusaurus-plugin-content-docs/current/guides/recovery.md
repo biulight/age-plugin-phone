@@ -51,7 +51,7 @@ age-plugin-phone remove-desktop-state --identity-stub '<identity-stub-path>'
 
 检查并输入完整指纹。命令删除该配对的确切本地状态和指定公开存根，不会远程撤销手机。若中断，使用相同存根路径重复相同命令；它只恢复日志中记录的目标。
 
-如果存根已经不可用，先识别受保护配置根目录直接子级中的确切规范定位文件，再使用仅用于恢复的孤立状态清理：
+如果公开身份存根已经丢失，可在配置根目录的直接子级中找到确切的定位文件（未设置 `AGE_PLUGIN_PHONE_CONFIG_DIR` 时，Windows 默认为 `%LOCALAPPDATA%\age-plugin-phone`，macOS 默认为 `~/Library/Application Support/age-plugin-phone`），再使用仅用于恢复的孤立状态清理：
 
 ```sh
 age-plugin-phone remove-orphaned-desktop-state --locator '<absolute-locator-path>'

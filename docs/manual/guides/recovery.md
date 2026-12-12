@@ -59,7 +59,7 @@ age-plugin-phone remove-desktop-state --identity-stub '<identity-stub-path>'
 
 Inspect and type the complete fingerprint. This removes the exact pairing's local state and supplied public stub. It does not revoke the phone remotely. If interrupted, repeat the same command with the same stub path; it resumes only its journaled target.
 
-If the stub is already unavailable, use recovery-only orphan cleanup after identifying the exact canonical locator directly under the protected configuration root:
+If the stub is already unavailable, use recovery-only orphan cleanup after identifying the exact canonical locator file directly inside your configuration root (by default `%LOCALAPPDATA%\age-plugin-phone` on Windows or `~/Library/Application Support/age-plugin-phone` on macOS, unless `AGE_PLUGIN_PHONE_CONFIG_DIR` was set):
 
 ```sh
 age-plugin-phone remove-orphaned-desktop-state --locator '<absolute-locator-path>'

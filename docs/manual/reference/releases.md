@@ -5,7 +5,15 @@ sidebar_position: 2
 
 # Versions and known limitations
 
-This manual covers **0.1.0-beta.4**, published on December 12, 2026 for owner testing with disposable or synthetic data.
+This manual covers **0.1.0-beta.4**, published on December 12, 2026 as a limited technical beta for testing with disposable or synthetic data.
+
+## Quick upgrade summary
+
+| Upgrading from | Keep existing pairing? | Action needed |
+| --- | --- | --- |
+| Beta 3 → Beta 4 | Yes | Verify recovery, update desktop plugin first, then install Android APK in place; no re-encryption needed |
+| Beta 1 or Beta 2 → Beta 4 | Check release notes | Verify independent recovery first; upgrade from the exact published Beta 2 APK to Beta 3+ remains unverified |
+| Alpha 5 → Beta 4 | Preserved in baseline transition | Update desktop first, then phone in place; if replacing the pairing, decrypt retained `phone` files via recovery and re-encrypt |
 
 ## Beta 4
 
@@ -43,7 +51,7 @@ On Beta 2, automatic discovery can fail after the phone reconnects to the networ
 
 ## Retained limitations
 
-- Every unwrap requires fresh native phone verification. No cached authorization or unattended mode exists.
+- Every decryption requires fresh native phone verification. No cached authorization or unattended mode exists.
 - The Windows ZIP uses a private test root, not publicly trusted signing. Do not add that root to a system trust store.
 - macOS acceptance is restricted to recorded hardware. Other OS versions, Intel/T2, GUI callers, and broader lifecycle/device combinations remain unverified.
 - Wi-Fi is foreground-only and experimental. BLE is unavailable. QR/tag physical coverage and broader multi-phone coverage remain incomplete.

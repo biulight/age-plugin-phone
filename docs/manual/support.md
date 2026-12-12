@@ -9,11 +9,17 @@ Check your complete desktop/phone combination before installing. A successful bu
 
 | Component | Available path | Boundary |
 | --- | --- | --- |
-| Windows | Windows 11 or later x64 client, TPM 2.0, Microsoft Platform Crypto Provider; source install or test-signed ZIP | Limited technical beta; not Windows Server or software-key fallback |
+| Windows | Windows 11 or later x64 client, TPM 2.0, Microsoft Platform Crypto Provider; test-signed ZIP or source install | Limited technical beta; not Windows Server or software-key fallback |
 | macOS | Source install with Secure Enclave on the recorded Apple Silicon host | Experimental; macOS 14 is the compilation floor, not a tested minimum; Intel/T2 and other OS/hardware combinations remain unverified |
 | Android | Signed ARM64 APK; live StrongBox P-256 capability and strong biometric authentication required | Android version alone does not prove hardware compatibility |
 | iOS | Existing iOS 17+ development-device cohort, Secure Enclave and Face ID/Touch ID | No external iOS package or TestFlight distribution; Developer USB unavailable |
 | Linux desktop | No supported phone-decryption setup path in this beta | Portable builds/tests do not establish desktop hardware-key support |
+
+## How to check your hardware
+
+- **Windows**: Install the CLI and run `age-plugin-phone status`. It performs a read-only check for Windows 11 x64, TPM 2.0, and Microsoft Platform Crypto Provider.
+- **macOS**: Install the CLI and run `age-plugin-phone status` to inspect the host details; `status` does not create keys, so Secure Enclave availability is verified during pairing.
+- **Android**: Install the verified APK and open it. On first use, tap **Create StrongBox identity** to test live hardware key creation. If the status badge at the top right shows **Ready**, StrongBox hardware support is confirmed. If it shows **Unavailable** or **Unsupported**, that phone cannot be used with this beta.
 
 ## Devices used for testing
 

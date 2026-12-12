@@ -11,17 +11,21 @@ Start with read-only checks and preserve pairing state. Do not delete keys, repl
 
 Check `age-plugin-phone --version` in the caller's environment. The executable must retain the name `age-plugin-phone` (`age-plugin-phone.exe` on Windows). Reopen the terminal after changing `PATH`; check GUI callers separately. Confirm that the public stub is supplied with `-i`, not `-R`.
 
+## Decryption hangs with no output
+
+USB and Wi-Fi status messages are off by default so standard `age` output stays clean. Set `AGE_PLUGIN_PHONE_MESSAGES=1` in the shell running `age` (see [environment variables](reference/commands.md)) to print payload-free progress hints showing which transport or phone step is waiting. Also check that the phone is unlocked and, for Wi-Fi, that the app is visible in the foreground with **Wi-Fi auto-listen** enabled.
+
 ## Hardware or phone verification is unavailable
 
 Run `age-plugin-phone status`. Recheck [platform prerequisites](support.md) and the phone app's hardware identity status. A supported OS alone does not establish TPM/StrongBox/Secure Enclave availability. Do not replace hardware keys with software keys. Unlock the intended phone and complete its native verification. A cancellation requires a new request; it never grants approval for the next one.
 
 ## USB connection fails
 
-Run `adb devices -l` locally. Resolve `unauthorized` on the intended phone, then select the device explicitly if several are present. Start desktop setup before tapping **Pair · USB**. For standard age, also set `AGE_PLUGIN_PHONE_ADB_SERIAL` when needed. iOS cannot use this route. Do not include device serials in reports.
+Run `adb devices -l` locally. Resolve `unauthorized` on the intended phone, then select the device explicitly if several are present. Start desktop `setup` **before** tapping **Pair · USB** (tapping the phone button first can produce `usb_transport_failed`). For standard age, also set `AGE_PLUGIN_PHONE_ADB_SERIAL` when needed. iOS cannot use this route. Do not include device serials in reports.
 
 ## Wi-Fi
 
-1. Keep the correct phone app visible. For new pairing, tap **Pair · Wi-Fi**; auto-listen is only for existing pairings. For decryption, enable **Wi-Fi auto-listen** for the phone owning the stub.
+1. Keep the correct phone app visible. For new pairing, tap **Pair · Wi-Fi** first; auto-listen is only for existing pairings. For decryption, enable **Wi-Fi auto-listen** for the phone owning the stub.
 2. Check that the devices share a reachable private IPv4 network. Guest isolation, VLANs, VPN routing, and firewall policy can block discovery even on the same SSID.
 3. Remove stale address/ADB overrides and run one discovery-only check:
 
@@ -30,9 +34,14 @@ age-plugin-phone wifi-doctor
 age-plugin-phone wifi-doctor --identity-stub '<identity-stub-path>'
 ```
 
-Use the first command while the phone is waiting for new pairing, or the second for an existing pairing. It creates no pairing or unwrap request. Exit 0 means exactly one matching source; nonzero means failure. Multiple replies are an error, not a reason to choose an arbitrary phone.
+Use the first command while the phone is waiting for new pairing, or the second for an existing pairing. It creates no pairing or decryption request. Exit 0 means exactly one matching source; nonzero means failure. Multiple replies are an error, not a reason to choose an arbitrary phone.
 
-On Windows, use the reviewed `windows-wifi-firewall.ps1` helper from your Windows ZIP (beside the executable) or its matching source checkout. In PowerShell, select the exact installed executable and physical interface:
+Discovery replies come **from** UDP port 47141 to an ephemeral desktop port. If discovery succeeds but the TCP connection fails, check the foreground app, the one-shot listener lifetime, and outbound TCP 47140. A port probe can consume a waiting one-shot connection; use `wifi-doctor` to check discovery.
+
+<details>
+<summary>Windows firewall helper (<code>windows-wifi-firewall.ps1</code>)</summary>
+
+On Windows, use the reviewed `windows-wifi-firewall.ps1` helper from your Windows ZIP (beside the executable) or its matching source checkout. In PowerShell, select the exact installed executable and physical network interface (`InterfaceAlias`, such as `Wi-Fi` or `Ethernet`):
 
 ```powershell
 Get-Command age-plugin-phone.exe -All | Select-Object Source
@@ -59,9 +68,9 @@ To undo the allowance, preview then remove the same exact rule:
 & $helper -Action Inspect -Program $pluginExe -InterfaceAlias $lan
 ```
 
-Removal should report `Present=False`. A stored rule does not prove effective policy permits traffic. Ask the network administrator about restricted outbound UDP 47141/TCP 47140. A discovery timeout alone does not identify a firewall fault.
+Removal should report `Present=False`. A stored rule does not guarantee that active firewall or network policy permits traffic. Ask the network administrator about restricted outbound UDP 47141/TCP 47140. A discovery timeout alone does not identify a firewall fault. If you move the EXE or change interfaces, remove the old rule using its original path and interface before reviewing the new rule.
 
-Discovery replies come **from** UDP port 47141 to an ephemeral desktop port. If you move the EXE or change interfaces, remove the old rule using its original path and interface before reviewing the new rule. If discovery succeeds but the TCP connection fails, check the foreground app, the one-shot listener lifetime and outbound TCP 47140. A port probe can consume a waiting one-shot connection. Use `wifi-doctor` to check discovery.
+</details>
 
 ## Setup stops or private state is unavailable
 
@@ -71,7 +80,7 @@ Do not overwrite an existing stub. Use [resume or cleanup](guides/recovery.md) f
 
 Check which client encrypted the file. For a P-256 tag address, age 1.4.0 and rage 0.13.0 write `p256tagv2`. Run `age-plugin-phone --version` in the shell where you use age and check the phone app version separately. Both need Beta 4. If either still runs Beta 3, [upgrade in place](guides/recovery.md) or use a recovery identity included at encryption.
 
-For legacy `p256tag` files, check that you are using the original public stub, paired desktop and phone identity. Switching the default recipient cannot change an existing file. See [recipient choices](guides/recipients.md).
+For legacy `p256tag` files, check that you are using the original public stub, paired desktop, and phone identity. Switching the default recipient cannot change an existing file. See [recipient choices](guides/recipients.md).
 
 ## Report an unresolved problem
 
