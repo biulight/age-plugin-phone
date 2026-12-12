@@ -4,11 +4,23 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { KeyRibbon } from "../src/AuroraKey";
 import config from "../src-tauri/tauri.conf.json";
 import ios from "../src-tauri/tauri.ios.conf.json";
+import manifest from "../package.json";
 import catalog from "../src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/Contents.json";
 
 const native = (path: string) => readFileSync(new URL("../src-tauri/" + path, import.meta.url));
 const android = "gen/android/app";
 const apple = "gen/apple";
+
+test("the candidate advances native builds and keeps the displayed version in sync", () => {
+  expect(config.version).toBe(manifest.version);
+  // Tauri's default Android version code ignores the beta suffix.
+  expect(Number.isInteger(config.bundle.android.versionCode)).toBe(true);
+  expect(config.bundle.android.versionCode).toBeGreaterThan(1000);
+  const build = ios.bundle.iOS.bundleVersion;
+  expect(build).toMatch(/^[1-9]\d*$/);
+  expect(Number(build)).toBeGreaterThan(6);
+  expect(native(apple + "/project.yml").toString()).toContain(`CFBundleVersion: "${build}"`);
+});
 
 test("Lumekey keeps the existing application identifiers and separates the Android debug label", () => {
   expect(config.productName).toBe("Lumekey");

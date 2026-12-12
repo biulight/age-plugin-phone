@@ -35,9 +35,13 @@ to test an upgrade of an existing release installation.
 The launcher and the in-app Aurora Key share the paths in
 [`AuroraKey.tsx`](../apps/mobile/src/AuroraKey.tsx). Run `bun run icons` from
 `apps/mobile` after changing the artwork, then run `bun test tests` to check the
-mobile project resources against the bootstrap icons. The iOS build number lives
-in `src-tauri/tauri.ios.conf.json`. Keep it in sync with the Xcode project template
-and Info.plist when preparing a new iOS build.
+mobile project resources against the bootstrap icons.
+
+For each mobile release, increase `bundle.android.versionCode` in
+`src-tauri/tauri.conf.json`. The default calculation ignores the prerelease suffix,
+so two betas of the same version would otherwise receive the same code. Increase
+the iOS build number in `src-tauri/tauri.ios.conf.json` and keep it in sync with
+the Xcode project template and Info.plist.
 
 The Android build runs on Temurin JDK 17. Install the project JDK with [mise](https://mise.jdx.dev/)
 from the repository root:
