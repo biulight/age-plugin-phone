@@ -252,6 +252,7 @@ header {
 .rowtext {
   flex: 1;
   min-width: 0;
+  line-height: 22px;
   overflow-wrap: anywhere;
 }
 .card {
@@ -294,8 +295,8 @@ button.row:hover {
   background: var(--dim);
 }
 .rowicon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
 }
 .row small {
   margin: 3px 0 0;
@@ -309,8 +310,8 @@ button.row:hover {
   font-size: 15px;
 }
 .chev {
-  height: 18px;
-  width: 18px;
+  height: 20px;
+  width: 20px;
   margin-left: -7px;
 }
 .accent,
@@ -551,13 +552,24 @@ footer {
   }
 }
 .subhead {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 18px;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: 4px;
+  margin-left: -9px;
 }
 .subhead .icon {
-  margin-left: -12px;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+}
+.subhead h1 {
+  /* Keep the title in place when pairing hides the back button. */
+  grid-column: 2;
+  font-size: 22px;
+  line-height: 28px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .articon {
   width: 98px;
