@@ -5,15 +5,29 @@ sidebar_position: 2
 
 # Versions and known limitations
 
-This manual covers **0.1.0-beta.3**, published on December 9, 2026 for owner testing with disposable or synthetic data.
+This manual covers **0.1.0-beta.4**, published on December 12, 2026 as a limited technical beta for testing with disposable or synthetic data.
+
+## Quick upgrade summary
+
+| Upgrading from | Keep existing pairing? | Action needed |
+| --- | --- | --- |
+| Beta 3 → Beta 4 | Yes | Verify recovery, update desktop plugin first, then install Android APK in place; no re-encryption needed |
+| Beta 1 or Beta 2 → Beta 4 | Check release notes | Verify independent recovery first; upgrade from the exact published Beta 2 APK to Beta 3+ remains unverified |
+| Alpha 5 → Beta 4 | Preserved in baseline transition | Update desktop first, then phone in place; if replacing the pairing, decrypt retained `phone` files via recovery and re-encrypt |
+
+## Beta 4
+
+The [Beta 4 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.4) includes a signed Android ARM64 APK, a Windows x64 ZIP containing a test-signed executable, checksums and signature verification records. The matching desktop CLI is available on [crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.4).
+
+To open `p256tagv2` files from age 1.4.0 or rage 0.13.0, [verify independent recovery and upgrade both devices](../guides/recovery.md). Keep your existing pairing, public identity stub, P-256 key and tag address. Legacy `p256tag` files remain readable without re-encryption. The default recipient remains `phone`. Hybrid post-quantum tag addresses (`age1tagpq1…`) are unsupported.
 
 ## Beta 3
 
-The [release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3) provides the signed Android ARM64 APK, private-root test-signed Windows x64 ZIP and verification records. The desktop CLI is also on crates.io. This is the first release targeting frozen protocol v2, suite 1.
+[Beta 3](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3), published on December 9, 2026, was the first release targeting frozen protocol v2, suite 1. It included the signed Android ARM64 APK, private-root test-signed Windows x64 package and verification records. The desktop CLI was also published on crates.io.
 
-Before upgrading from the published Beta 2 APK, verify your independent recovery identity. The in-place upgrade was checked with a locally built Beta 2 APK.
+The in-place upgrade to Beta 3 was checked with a locally built Beta 2 APK. An upgrade from the exact published Beta 2 APK remains unverified.
 
-For new files with age 1.4.0 or rage 0.13.0, select the default `phone` recipient. Their `age1tag1…` files use `p256tagv2`, which the published Beta 3 cannot open. For an existing file, use an independent recovery identity included during encryption. Support for the new format requires a later desktop and phone build. Keep the existing tag address and P-256 keys. See [recipient choices](../guides/recipients.md).
+Beta 3 supports only legacy `p256tag` for tag addresses. When using age 1.4.0 or rage 0.13.0 with Beta 3, select the default `phone` recipient for new files. See [recipient choices](../guides/recipients.md).
 
 ## Compatibility before protocol freeze
 
@@ -37,7 +51,7 @@ On Beta 2, automatic discovery can fail after the phone reconnects to the networ
 
 ## Retained limitations
 
-- Every unwrap requires fresh native phone verification. No cached authorization or unattended mode exists.
+- Every decryption requires fresh native phone verification. No cached authorization or unattended mode exists.
 - The Windows ZIP uses a private test root, not publicly trusted signing. Do not add that root to a system trust store.
 - macOS acceptance is restricted to recorded hardware. Other OS versions, Intel/T2, GUI callers, and broader lifecycle/device combinations remain unverified.
 - Wi-Fi is foreground-only and experimental. BLE is unavailable. QR/tag physical coverage and broader multi-phone coverage remain incomplete.

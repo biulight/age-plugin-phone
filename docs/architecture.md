@@ -140,7 +140,9 @@ file key ([ADR 0012](adr/0012-private-stanza-selection.md), with key roles split
 
 [ADR 0026](adr/0026-native-tagged-recipients.md) adds explicit `age1tag` export from the same
 compressed phone public key. `phone` remains the default and retains private paired-desktop
-selection. Native tag encryption is plugin-free with age 1.3+. The [stanza revision](protocol.md#additive-p-256-tag-revision-unreleased) determines the required desktop and phone versions. The public selector trades
+selection. Native tag encryption is plugin-free with age 1.3+. The
+[stanza revision](protocol.md#additive-p-256-tag-revision-beta-4) determines the
+required desktop and phone versions. The public selector trades
 recipient privacy for portable encryption. All supported stanzas are validated before private state
 is opened, and unmatched tags require no private state or transport. Distinct matching phone keys
 are rejected as ambiguous; duplicate pairings for one key select the first input pairing.

@@ -5,13 +5,15 @@ sidebar_position: 1
 
 # 选择连接方式
 
-开始前选择一条连接路径。任何路径都需要在配对时比较完整指纹，每次解包时重新完成手机原生身份验证。
+开始前选择一条连接路径。无论使用哪种连接方式，配对时都需要核对完整指纹，每次解密都需要重新完成手机原生身份验证。
 
-| 路径 | 配对前 | 解密前 |
+请注意 **USB 与 Wi-Fi 配对时的启动顺序正好相反**：USB 需**先启动电脑端**，而 Wi-Fi 需**先操作手机端**。
+
+| 路径 | 配对顺序 | 解密前准备 |
 | --- | --- | --- |
-| Developer USB（`adb`） | 仅 Android：先启动电脑配对，再点击 **Pair · USB** | 连接并授权 ADB；电脑会启动手机原生批准流程 |
-| 前台 Wi-Fi（`wifi`） | 先点击 **Pair · Wi-Fi**，再启动电脑配对 | 启用 **Wi-Fi auto-listen**，让应用保持可见 |
-| QR（`qr`） | 显式选择 QR；手机扫描电脑提议，再用电脑摄像头扫描手机响应 | 手机扫描 age 请求，电脑扫描手机响应；实验性 |
+| Developer USB（`adb`） | 仅 Android：**1. 先运行电脑端 `setup`** → **2. 再点击 Pair · USB** | 连接并授权 ADB；电脑会自动唤起手机原生批准流程 |
+| 前台 Wi-Fi（`wifi`） | **1. 先在手机上点击 Pair · Wi-Fi** → **2. 再运行电脑端 `setup`** | 开启 **Wi-Fi auto-listen**，并让应用保持在前台可见 |
+| QR（`qr`） | 显式选择 QR；手机扫描电脑端二维码，再用电脑摄像头扫描手机响应 | 手机扫描 age 请求，电脑扫描手机响应；实验性 |
 
 ## Developer USB
 
@@ -20,13 +22,13 @@ adb devices -l
 age-plugin-phone setup --label "Test laptop" --transport adb
 ```
 
-手机配对按钮只立即尝试连接一次。电脑配对尚未就绪时点击，可能出现 `usb_transport_failed`。有多台设备时，为 setup 添加 `--adb-serial SERIAL`，并为后续 age 调用设置 `AGE_PLUGIN_PHONE_ADB_SERIAL`。不要同时指定 ADB 设备和 Wi-Fi 地址覆盖。
+手机配对按钮只立即尝试连接一次。如果电脑端 `setup` 尚未就绪就点击 **Pair · USB**，可能会出现 `usb_transport_failed`。有多台设备时，为 setup 添加 `--adb-serial SERIAL`，并为后续 age 调用设置 `AGE_PLUGIN_PHONE_ADB_SERIAL`。不要同时指定 ADB 设备和 Wi-Fi 地址覆盖。
 
 ADB 的权限范围大于本应用所需，仅在确实要授权的电脑上使用。连接线和 ADB 授权都不代表批准解密。
 
 ## 前台 Wi-Fi
 
-让两端连接到可互通的本地 IPv4 网络。在手机上点击 **Pair · Wi-Fi**，然后运行：
+让两端连接到可互通的本地 IPv4 网络。先在手机上点击 **Pair · Wi-Fi**，再在电脑上运行：
 
 ```sh
 age-plugin-phone setup --label "Test laptop" --transport wifi

@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Commands and environment variables
 
-Use this reference with **0.1.0-beta.3**. Public command options come from the CLI definitions; prefer managed `setup` for normal use. Run `age-plugin-phone --help` or `age-plugin-phone <command> --help` for usage. Running without a subcommand is equivalent to `status`.
+Use this reference with **0.1.0-beta.4**. Public command options come from the CLI definitions; prefer managed `setup` for normal use. Run `age-plugin-phone --help` or `age-plugin-phone <command> --help` for usage. Running without a subcommand is equivalent to `status`.
 
 ## Everyday commands
 
@@ -18,9 +18,11 @@ Use this reference with **0.1.0-beta.3**. Public command options come from the C
 | `recipients` | Required `-i` / `--identity PATH`; `--recipient-type phone\|tag` (default `phone`) | Prints one public address without phone access or private state |
 | `wifi-doctor` | Optional `--identity-stub PATH` | One bounded discovery check; omitted path checks new-pairing mode; provided path checks that existing pairing |
 | `remove-desktop-state` | Required `--identity-stub PATH` | Destructive exact-pairing cleanup with full-fingerprint confirmation |
-| `remove-orphaned-desktop-state` | Required `--locator PATH` | Destructive orphan cleanup; canonical locator directly under protected root required |
+| `remove-orphaned-desktop-state` | Required `--locator PATH` | Destructive orphan cleanup; requires an exact canonical locator directly under the configuration root |
 
-See [recovery](../guides/recovery.md) before cleanup. `ble` is reserved and unavailable. A `status` availability hint does not establish physical-device acceptance.
+In Beta 4, the `tagged_recipient` line in `status` lists `p256tag` and `p256tagv2`. This reports desktop support only. Check the phone app version separately. `status` does not establish physical-device acceptance.
+
+See [recovery](../guides/recovery.md) before cleanup. `ble` is reserved and unavailable.
 
 ## Setup JSON
 
@@ -62,8 +64,10 @@ Set these in the process that launches age. `setup` and explicit diagnostic comm
 | `AGE_PLUGIN_PHONE_ADB_SERIAL` | No explicit device | Chooses the intended Android device for standard-age calls; required with multiple ADB devices |
 | `AGE_PLUGIN_PHONE_WIFI_ADDRESS` | Discovery when eligible | Diagnostic private IPv4 endpoint including port; no address is normally needed |
 | `AGE_PLUGIN_PHONE_MESSAGES` | Off | Enables payload-free desktop guidance for `1`, `true`, `yes`, or `on` (case-insensitive, surrounding whitespace ignored); QR is still visible when off |
-| `AGE_PLUGIN_PHONE_CONFIG_DIR` | Platform configuration root | Absolute alternate root; use the same value for pairing and subsequent age calls |
+| `AGE_PLUGIN_PHONE_CONFIG_DIR` | `%LOCALAPPDATA%\age-plugin-phone` (Windows) or `~/Library/Application Support/age-plugin-phone` (macOS) | Absolute alternate configuration root; use the same value for pairing and subsequent age calls |
+
+Managed `setup` writes public identity stubs (`identity-<hex>.txt`) and private pairing files under the configuration root above.
 
 ADB and Wi-Fi hints cannot be combined. Explicit route hints can suppress automatic discovery and must match the selected transport. Empty/malformed selection values are not a way to clear an override: remove the environment variable instead. Do not move or restore plugin state to change configuration roots; see [recovery](../guides/recovery.md).
 
-For multiple Android devices, PowerShell uses `$env:AGE_PLUGIN_PHONE_ADB_SERIAL = "SERIAL"`; remove it afterward with `Remove-Item Env:AGE_PLUGIN_PHONE_ADB_SERIAL`. On macOS, use a one-command assignment such as `AGE_PLUGIN_PHONE_ADB_SERIAL=SERIAL age -d -i phone-identity.txt -o recovered.txt example.age`. Replace `SERIAL` locally and never include it in a public report.
+For multiple Android devices, use `$env:AGE_PLUGIN_PHONE_ADB_SERIAL = "SERIAL"` in PowerShell and remove it afterward with `Remove-Item Env:AGE_PLUGIN_PHONE_ADB_SERIAL`. On macOS, use a one-command assignment such as `AGE_PLUGIN_PHONE_ADB_SERIAL=SERIAL age -d -i '<identity-stub-path>' -o recovered.txt example.age`. Replace `<identity-stub-path>` with the public stub path printed by `setup` and `SERIAL` with the intended device's serial number. Keep the serial number private.

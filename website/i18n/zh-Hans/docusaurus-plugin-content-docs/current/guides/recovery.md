@@ -15,7 +15,13 @@ Beta 仍定位为有限技术测试阶段。协议冻结前的预发布版本允
 
 ## 升级时保留配对
 
-安装兼容的桌面版本与对应手机版本，保留应用数据和电脑状态。升级至 Beta 3 时，先更新电脑，再原地更新 Android 应用。已验证的升级起点是本地构建的 Beta 2 APK；从正式发布的 Beta 2 APK 升级仍待验证。更新后验证手机和恢复两种解密。不要为了排查签名冲突而卸载手机应用、清除其数据或创建替代身份。
+从 Beta 3 升级到 Beta 4 时，请保留协议 v2 配对、电脑上的状态、公开身份存根、手机密钥和 tag 地址。已有文件无需重新加密。
+
+1. 断开手机连接，用独立恢复身份打开保留的测试文件。若无法打开，请先暂停升级。
+2. 对照 [Beta 4 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.4)的校验文件和签名记录核对安装包。不要将 Windows 私有测试根证书加入系统信任库。
+3. 先更新桌面插件。在平时运行 age 的终端里执行 `age-plugin-phone --version`，确认版本为 `0.1.0-beta.4`。
+4. 在 Android 上覆盖安装 APK。若提示签名冲突，请停止安装。不要卸载应用、清除数据或创建替代身份。
+5. 重新连接手机，使用原配对打开测试文件，在手机上完成本次验证。再断开手机连接，用独立恢复身份打开同一文件。
 
 `cargo uninstall age-plugin-phone` 只删除可执行文件，不删除配对状态。重新安装不能恢复丢失的硬件密钥。不要从旧快照恢复重放状态文件、通过设备迁移工具复制配对状态，或删除待处理标记来让请求继续。Windows 和 macOS 不保证检测到旧的有效电脑重放快照被恢复。
 
@@ -45,7 +51,7 @@ age-plugin-phone remove-desktop-state --identity-stub '<identity-stub-path>'
 
 检查并输入完整指纹。命令删除该配对的确切本地状态和指定公开存根，不会远程撤销手机。若中断，使用相同存根路径重复相同命令；它只恢复日志中记录的目标。
 
-如果存根已经不可用，先识别受保护配置根目录直接子级中的确切规范定位文件，再使用仅用于恢复的孤立状态清理：
+如果公开身份存根已经丢失，可在配置根目录的直接子级中找到确切的定位文件（未设置 `AGE_PLUGIN_PHONE_CONFIG_DIR` 时，Windows 默认为 `%LOCALAPPDATA%\age-plugin-phone`，macOS 默认为 `~/Library/Application Support/age-plugin-phone`），再使用仅用于恢复的孤立状态清理：
 
 ```sh
 age-plugin-phone remove-orphaned-desktop-state --locator '<absolute-locator-path>'

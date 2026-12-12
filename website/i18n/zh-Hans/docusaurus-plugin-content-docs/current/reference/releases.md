@@ -5,15 +5,29 @@ sidebar_position: 2
 
 # 版本与已知限制
 
-本手册适用于 2026 年 12 月 9 日发布的 **0.1.0-beta.3**，仅供项目所有者使用合成或可丢弃的数据测试。
+本手册适用于 2026 年 12 月 12 日发布的 **0.1.0-beta.4**（有限技术测试版，仅限使用合成或可丢弃的数据测试）。
+
+## 升级速查表
+
+| 当前升级路径 | 能否保留已有配对 | 建议操作 |
+| --- | --- | --- |
+| Beta 3 → Beta 4 | 可以 | 先验证独立恢复，再先更新桌面插件、后原地覆盖安装 Android APK；无需重新加密 |
+| Beta 1 或 Beta 2 → Beta 4 | 需核对发布说明 | 先验证独立恢复；从正式发布的 Beta 2 APK 原地升级到 Beta 3+ 尚未验证 |
+| Alpha 5 → Beta 4 | 基线过渡时可保留 | 先更新桌面端，再原地更新手机端；如另建配对，请用恢复密钥打开旧 `phone` 文件并重新加密 |
+
+## Beta 4
+
+[Beta 4 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.4)提供已签名的 Android ARM64 APK、内含测试签名程序的 Windows x64 ZIP、校验文件和签名验证记录。也可从 [crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.4) 安装同版本桌面插件。
+
+要通过手机打开 age 1.4.0 或 rage 0.13.0 生成的 `p256tagv2` 文件，请先[验证独立恢复，再升级电脑和手机](../guides/recovery.md)。保留原配对、公开身份存根、P-256 密钥和 tag 地址。旧的 `p256tag` 文件无需重新加密。默认收件人仍为 `phone`。暂不支持混合后量子 tag 地址（`age1tagpq1…`）。
 
 ## Beta 3
 
-[发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3)提供已签名的 Android ARM64 APK、使用私有测试根证书签名的 Windows x64 ZIP 和校验记录。桌面 CLI 也已发布到 crates.io。这是首个采用冻结版协议 v2、套件 1 的发行版。
+[Beta 3](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3) 于 2026 年 12 月 9 日发布，是首个采用冻结版协议 v2、套件 1 的版本。该版本提供已签名的 Android ARM64 APK、使用私有测试根证书签名的 Windows x64 安装包和校验记录，桌面 CLI 也已发布到 crates.io。
 
-从正式发布的 Beta 2 APK 升级到 Beta 3 前，先验证独立恢复身份。原地升级验证使用的是本地构建的 Beta 2 APK。
+原地升级至 Beta 3 的验证使用了本地构建的 Beta 2 APK。从正式发布的 Beta 2 APK 原地升级至 Beta 3 仍未验证。
 
-使用 age 1.4.0 或 rage 0.13.0 加密新文件时，选择默认的 `phone` 收件人。这两个客户端为 `age1tag1…` 地址生成 `p256tagv2` 密文段，已发布的 Beta 3 无法通过手机打开。已有文件可使用加密时加入的独立恢复身份解密。新格式需要后续桌面和手机构建共同支持，原 tag 地址和 P-256 密钥可以保留。参见[收件人选择](../guides/recipients.md)。
+对于 tag 地址，Beta 3 仅支持旧的 `p256tag` 格式。若仍在使用 Beta 3，用 age 1.4.0 或 rage 0.13.0 加密新文件时请选择默认的 `phone` 收件人。参见[收件人选择](../guides/recipients.md)。
 
 ## 协议冻结前的兼容性
 
@@ -31,7 +45,7 @@ Beta 2 在手机恢复网络连接后可能无法自动发现。
 
 ## 保留的限制
 
-- 每次解包都需要新的手机原生验证，没有缓存授权或无人值守模式。
+- 每次解密都需要新的手机原生验证，没有缓存授权或无人值守模式。
 - Windows ZIP 使用私有测试根证书，不是公开可信签名。不要将该根证书加入系统信任库。
 - macOS 验收限于已记录的硬件。其他系统版本、Intel/T2、图形调用程序和更广的生命周期、设备组合尚未验证。
 - Wi-Fi 仅支持前台，仍属实验性。BLE 不可用。QR/tag 真机覆盖和更广的多手机覆盖仍不完整。

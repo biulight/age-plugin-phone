@@ -2,10 +2,13 @@
 
 All notable changes to this project are documented here.
 
-## [0.1.0-beta.4] - Unreleased
+## [0.1.0-beta.4] - 2026-12-12
 
-- Accept tagged P-256 files from age 1.4.0 and rage 0.13.0 with updated desktop and phone
-  endpoints. Existing addresses, pairings and legacy tagged files remain usable.
+- Added support for `p256tagv2` files from age 1.4.0 and rage 0.13.0 on both desktop and phone.
+  Existing P-256 keys, addresses, pairings and legacy `p256tag` files remain usable.
+- Published the [signed packages](https://github.com/biulight/age-plugin-phone/actions/runs/48968191758)
+  and [crates.io packages](https://github.com/biulight/age-plugin-phone/actions/runs/48969883981)
+  from the same commit [`7d9e24a`](https://github.com/biulight/age-plugin-phone/commit/7d9e24a15831846c6bd01e6c5dc93f7fb877e3bf).
 
 See the [Beta 4 upgrade instructions](docs/releases/v0.1.0-beta.4.md).
 
@@ -178,7 +181,11 @@ First test-signed developer prerelease.
 - This prerelease is for synthetic or disposable data with a separately verified independent
   recovery recipient. It is not a public-Alpha or production-secret claim.
 
-[Unreleased]: https://github.com/biulight/age-plugin-phone/compare/v0.1.0-alpha.5...HEAD
+[Unreleased]: https://github.com/biulight/age-plugin-phone/compare/v0.1.0-beta.4...HEAD
+[0.1.0-beta.4]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.4
+[0.1.0-beta.3]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3
+[0.1.0-beta.2]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.2
+[0.1.0-beta.1]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.1
 [0.1.0-alpha.5]: https://github.com/biulight/age-plugin-phone/compare/v0.1.0-alpha.4...v0.1.0-alpha.5
 [0.1.0-alpha.4]: https://github.com/biulight/age-plugin-phone/compare/v0.1.0-alpha.3...v0.1.0-alpha.4
 [0.1.0-alpha.3]: https://github.com/biulight/age-plugin-phone/compare/v0.1.0-alpha.2...v0.1.0-alpha.3

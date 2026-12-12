@@ -7,28 +7,39 @@ sidebar_position: 2
 
 为新加密选择公开地址格式。两种格式解密时使用同一个公开身份存根，都需要完整的已配对电脑状态、手机及新的身份验证。
 
-| 选择 | 加密端要求 | 隐私与兼容性 |
-| --- | --- | --- |
-| `phone`（默认） | 兼容的 age 客户端及手机插件 | phone v2 使用已配对电脑的私有选择；无歧义文件仍可读取旧 v1 格式 |
-| `tag`（显式选择） | 客户端支持原生 tag 加密，加密端无需手机插件 | 知道收件人地址的人可以测试密文段是否可能属于它 |
+## 什么时候选 `phone`，什么时候选 `tag`
 
-对同一个 tag 地址，能否解密取决于加密客户端写入的密文段格式。
+- **选 `phone`（`age1phone1…`，默认）**：加密端电脑也安装了 `age-plugin-phone`，且希望收件人更私密（外人无法从密文判断它是否加密给你的地址）。
+- **选 `tag`（`age1tag1…`，显式选择）**：需要他人、服务器或 CI 环境用原生 `age` 1.3+ 或 `rage` 0.12+ 给你加密文件，而**无需**在加密端安装 `age-plugin-phone`。
 
-- Beta 3 可以打开 **`p256tag`**。已验证会写入这种格式的客户端包括 age 1.3.1、age 1.3.2 和 rage 0.12.1。观察者还可以枚举这种格式较短的收件人哈希前缀，关联不同文件。
-- age 1.4.0 和 rage 0.13.0 会写入 **`p256tagv2`**。通过手机解密需要桌面端和手机端都支持它，这项支持尚未发布。配合 Beta 3 使用这两个客户端加密新文件时，请选默认的 `phone` 地址。已有文件可用加密时加入的独立恢复身份打开，也可以保留密文，等两端都支持后再解密。
+| 选择 | 地址前缀 | 加密端要求 | 隐私与兼容性 |
+| --- | --- | --- | --- |
+| `phone`（默认） | `age1phone1…` | 兼容的 age 客户端及 `age-plugin-phone` | phone v2 使用已配对电脑的私有选择；无歧义的旧 v1 格式文件仍可读取 |
+| `tag`（显式选择） | `age1tag1…` | 支持原生 tag 加密的客户端；加密端无需手机插件 | 知道该 tag 地址的人可以检测密文头部是否可能指向它 |
+
+:::note 区分手机应用首页地址与 `setup` / `recipients` 输出
+手机应用顶部显示的 **Public recipient** 是仅含手机密钥的旧版 v1 `age1phone1…` 地址。要获取已配对的 v2 `phone` 地址或 `tag` 地址，请在电脑端使用 `age-plugin-phone setup` 或 `age-plugin-phone recipients`。
+:::
+
+对同一个 P-256 tag 地址（`age1tag1…`），文件格式取决于加密时使用的客户端。暂不支持混合后量子地址（`age1tagpq1…`）。
+
+- **`p256tag`** — Beta 3 和 Beta 4 可以打开。已验证会写入这种格式的客户端包括 age 1.3.1、age 1.3.2 和 rage 0.12.1。观察者还可以枚举这种格式较短的收件人哈希前缀，关联不同文件。
+- **`p256tagv2`** — age 1.4.0 和 rage 0.13.0 会写入这种格式。请将[桌面插件和手机应用](recovery.md)都升级到 Beta 4。保留原 tag 地址和 P-256 密钥，无需重新加密。
+
+若任一端仍是 Beta 3，用 age 1.4.0 或 rage 0.13.0 加密新文件时请选择默认的 `phone` 收件人。对于已有的 `p256tagv2` 文件，可使用加密时加入的恢复身份解密，也可以保留文件，等两端都升级后再解密。
 
 ## 从已有配对导出
 
-使用[配对](../quick-start.md)得到的公开存根：
+将下文的 `<identity-stub-path>` 替换为[第一次加密与解密](../quick-start.md)中 `setup` 输出的公开身份存根路径，保留引号。
 
 ```sh
-age-plugin-phone recipients -i phone-identity.txt --recipient-type tag
-age-plugin-phone recipients -i phone-identity.txt --recipient-type phone
+age-plugin-phone recipients -i '<identity-stub-path>' --recipient-type tag
+age-plugin-phone recipients -i '<identity-stub-path>' --recipient-type phone
 ```
 
-每次执行输出一个公开收件人地址。导出不联系手机，也不打开私有状态。为支持 tag 格式升级桌面和手机时，可以保留已有的协议 v2 配对。
+每条命令输出一个公开收件人地址。导出时无需连接手机或读取私有状态。已有配对可以直接导出两种地址。
 
-让新配对显示 tag 收件人：
+仅在新建配对并希望直接显示 tag 地址时，才使用以下命令。
 
 ```sh
 age-plugin-phone setup --label "Test laptop" --recipient-type tag --json
@@ -38,11 +49,11 @@ age-plugin-phone setup --label "Test laptop" --recipient-type tag --json
 
 ## 加密并验证
 
-将两个收件人占位符替换为已导出的公开地址。第二个必须是独立验证过的恢复收件人：
+准备一份可丢弃的 `synthetic.txt` 测试文件。将 `<tag-recipient>` 换成上面导出的 tag 地址，将 `<recovery-recipient>` 换成已独立验证的恢复收件人地址。
 
 ```sh
 age -e -r '<tag-recipient>' -r '<recovery-recipient>' -o synthetic.age synthetic.txt
-age -d -i phone-identity.txt -o recovered.txt synthetic.age
+age -d -i '<identity-stub-path>' -o recovered.txt synthetic.age
 ```
 
-按照[快速入门](../quick-start.md)验证手机和恢复两条路径。tag 操作失败不会切换到 phone 模式或其他配对。导出新地址不会转换现有密文；迁移需要先解密再重新加密。更新收件人列表不会撤销对旧副本的访问；必要时轮换实际的上游凭据。
+按照[第一次加密与解密](../quick-start.md)验证手机和恢复两条路径。tag 操作失败不会切换到 phone 模式或其他配对。导出新地址不会转换现有密文；迁移需要先解密再重新加密。更新收件人列表不会撤销对旧副本的访问；必要时轮换实际的上游凭据。

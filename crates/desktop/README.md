@@ -1,16 +1,38 @@
 # age-plugin-phone
 
-Experimental offline phone-backed age CLI, unsuitable for real secrets.
+Desktop CLI plugin for phone-authorized [age](https://age-encryption.org/)
+decryption. Encrypt files offline on your computer and approve each decryption
+with fresh biometric verification on your phone, keeping the long-term
+decryption key off the desktop.
 
-Windows hardware use requires Windows 11 x64 and TPM 2.0. The macOS source implementation
-uses distinct Secure Enclave signing and selection keys, native private storage and journaled
-setup/cleanup. It has no software-key fallback. macOS remains experimental: the complete physical acceptance matrix is unresolved.
-Windows and macOS do not guarantee detection of older valid replay snapshots;
-stronger restore protection is deferred for future cross-platform validation. Other desktop targets retain
-software prototypes.
+> **Limited technical beta:** Use disposable or synthetic data only, together
+> with an independently verified recovery recipient. Do not use this beta to
+> protect real secrets.
 
-Source builds require Rust 1.88+, a C/C++ compiler and platform SDK. macOS additionally requires
-Xcode Command Line Tools with `xcrun swiftc`; the Swift bridge is included in the crate archive.
-Only the CLI and its three libraries are needed, not mobile build tools or a signing certificate.
+## User manual and companion phone app
 
-See https://github.com/biulight/age-plugin-phone for architecture, platform evidence and installation.
+This crate installs only the **desktop plugin** (`age-plugin-phone`). You also
+need the matching **Android ARM64 APK** from the
+[GitHub Releases page](https://github.com/biulight/age-plugin-phone/releases).
+
+- User manual: [English](https://biulight.github.io/age-plugin-phone/) ·
+  [简体中文](https://biulight.github.io/age-plugin-phone/zh-Hans/)
+- Repository, architecture, and security documentation:
+  <https://github.com/biulight/age-plugin-phone>
+
+## Platform and build prerequisites
+
+- **Windows:** Windows 11 or later x64 client with TPM 2.0 and Microsoft
+  Platform Crypto Provider. Building from source requires Rust 1.88+ (MSVC
+  toolchain) and Visual Studio C++ Build Tools with the Windows SDK. A prebuilt
+  test-signed Windows x64 ZIP is also available on GitHub Releases.
+- **macOS (experimental):** Apple Silicon Mac with Secure Enclave. Building from
+  source requires Rust 1.88+ and Xcode Command Line Tools (`xcrun swiftc`); the
+  Swift bridge is bundled in this crate. No mobile build tools or Developer ID
+  certificate are needed. Broader macOS hardware/OS combinations remain
+  unverified.
+- **Other platforms:** No supported hardware-key desktop setup path in this
+  beta; no software-key fallback is provided on Windows or macOS.
+
+Windows and macOS do not guarantee detection of older valid desktop replay
+snapshots; never restore replay files from an older backup.

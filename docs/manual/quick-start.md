@@ -9,15 +9,21 @@ Follow the [Windows](installation/windows.md) or [macOS](installation/macos.md) 
 
 ## 1. Pair the phone
 
-Connect the authorized Android device. Start this command on the desktop **before** choosing **Pair · USB** on the phone:
+Connect the authorized Android device. Start this command on the desktop **before** tapping **Pair · USB** on the phone:
 
 ```sh
 age-plugin-phone setup --label "Test laptop" --transport adb
 ```
 
-When several ADB devices are connected, add `--adb-serial SERIAL`, replacing `SERIAL` with the intended device's serial. Compare the **entire fingerprint** on both devices and enter it at the desktop prompt only if it matches. Labels are untrusted hints. Complete the phone's native confirmation yourself.
+When several ADB devices are connected, add `--adb-serial SERIAL`, replacing `SERIAL` with the intended device's serial.
 
-Save the printed public identity-stub path and recipient. Setup succeeds only after confirmation; for an interrupted attempt, use the [recovery guide](guides/recovery.md).
+Compare the **entire 64-character fingerprint** shown on both devices (the phone groups it into four blocks of 16 across two lines; labels are untrusted hints). Only if every character matches, enter or paste the 64 lowercase hex characters without spaces at the desktop prompt within 5 minutes, then complete the phone's native confirmation yourself.
+
+Save the printed `Public identity stub` path and `Recipient` address. By default, `setup` saves the public identity stub (`identity-<hex>.txt`) inside `%LOCALAPPDATA%\age-plugin-phone` on Windows or `~/Library/Application Support/age-plugin-phone` on macOS. You can reprint the recipient later at any time with `age-plugin-phone recipients -i '<identity-stub-path>'`. Setup succeeds only after confirmation; for an interrupted attempt, use the [recovery guide](guides/recovery.md).
+
+:::caution Use the recipient printed by `setup`, not the phone app screen
+The **Public recipient** box at the top of the phone app shows a phone-only legacy v1 address. For standard paired v2 encryption, always use the `Recipient:` value printed by `age-plugin-phone setup` (or `age-plugin-phone recipients`).
+:::
 
 If several ADB devices are connected, set `AGE_PLUGIN_PHONE_ADB_SERIAL` in the shell used for decryption as described in the [environment reference](reference/commands.md) before continuing.
 
@@ -27,7 +33,7 @@ Use the instructions for your computer. Replace the first two placeholders with 
 
 ### Windows PowerShell
 
-Generate a separate test recovery key and encrypt the file to both the phone and the recovery recipient. Encryption needs no phone approval.
+Generate a separate classic X25519 test recovery key (`-pq=false`), then encrypt the file to both the phone and the recovery recipient. Encryption needs no phone approval.
 
 ```powershell
 $identityStub = "<printed-public-identity-stub-path>"
@@ -38,7 +44,7 @@ Set-Content -NoNewline -Encoding utf8 .\probe.txt "synthetic beta probe"
 age -e -r $phoneRecipient -r $recoveryRecipient -o .\probe.txt.age .\probe.txt
 ```
 
-Keep the USB cable connected. Run the next command, then review the request on your phone and complete verification. The computer writes the decrypted file to `probe.phone.txt`.
+Keep the USB cable connected. Run the next command, then review the request on your phone and complete verification. The terminal stays quiet by default while waiting for your phone (set `AGE_PLUGIN_PHONE_MESSAGES=1` if you want status messages). The computer writes the decrypted file to `probe.phone.txt`.
 
 ```powershell
 age -d -i $identityStub -o .\probe.phone.txt .\probe.txt.age
@@ -59,7 +65,7 @@ if ((Get-FileHash .\probe.txt -Algorithm SHA256).Hash -ne (Get-FileHash .\probe.
 
 ### macOS
 
-Generate a separate test recovery key and encrypt the file to both the phone and the recovery recipient. Encryption needs no phone approval.
+Generate a separate classic X25519 test recovery key (`-pq=false`), then encrypt the file to both the phone and the recovery recipient. Encryption needs no phone approval.
 
 ```sh
 identityStub='<printed-public-identity-stub-path>'
@@ -70,7 +76,7 @@ printf '%s' 'synthetic beta probe' > probe.txt
 age -e -r "$phoneRecipient" -r "$recoveryRecipient" -o probe.txt.age probe.txt
 ```
 
-Keep the USB cable connected. Run the next command, then review the request on your phone and complete verification. The computer writes the decrypted file to `probe.phone.txt`.
+Keep the USB cable connected. Run the next command, then review the request on your phone and complete verification. The terminal stays quiet by default while waiting for your phone (set `AGE_PLUGIN_PHONE_MESSAGES=1` if you want status messages). The computer writes the decrypted file to `probe.phone.txt`.
 
 ```sh
 age -d -i "$identityStub" -o probe.phone.txt probe.txt.age

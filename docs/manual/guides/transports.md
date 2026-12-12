@@ -5,13 +5,15 @@ sidebar_position: 1
 
 # Choose a connection
 
-Choose one route before starting. Every route still requires full fingerprint comparison for pairing and fresh native phone verification for each unwrap.
+Choose one route before starting. Every route still requires full fingerprint comparison for pairing and fresh native phone verification for each decryption.
 
-| Route | Before pairing | Before decrypting |
+Pay attention to the **start order**, which differs between USB and Wi-Fi: USB starts on the **desktop first**, while Wi-Fi starts on the **phone first**.
+
+| Route | Pairing order | Before decrypting |
 | --- | --- | --- |
-| Developer USB (`adb`) | Android only: start desktop setup, then tap **Pair · USB** | Connect and authorize ADB; the desktop launches the native phone approval flow |
-| Foreground Wi-Fi (`wifi`) | Tap **Pair · Wi-Fi** first, then start desktop setup | Enable **Wi-Fi auto-listen** and keep the app visible |
-| QR (`qr`) | Select QR explicitly; scan the desktop offer on the phone, then the phone response with the desktop camera | Scan the age request on the phone and its response on the desktop; experimental |
+| Developer USB (`adb`) | Android only: **1. Start desktop `setup`** → **2. Tap Pair · USB** | Connect and authorize ADB; the desktop launches the native phone approval flow |
+| Foreground Wi-Fi (`wifi`) | **1. Tap Pair · Wi-Fi on phone** → **2. Start desktop `setup`** | Enable **Wi-Fi auto-listen** and keep the app visible in the foreground |
+| QR (`qr`) | Select QR explicitly; scan the desktop offer on the phone, then scan the phone response with the desktop camera | Scan the age request on the phone and its response on the desktop; experimental |
 
 ## Developer USB
 
@@ -20,13 +22,13 @@ adb devices -l
 age-plugin-phone setup --label "Test laptop" --transport adb
 ```
 
-The phone's pairing action makes one immediate connection attempt. Choosing it before desktop setup is ready can produce `usb_transport_failed`. With multiple devices, add `--adb-serial SERIAL` to setup and set `AGE_PLUGIN_PHONE_ADB_SERIAL` for subsequent age calls. Do not combine ADB selection with a Wi-Fi address override.
+The phone's pairing action makes one immediate connection attempt. Tapping **Pair · USB** before desktop `setup` is ready can produce `usb_transport_failed`. With multiple devices, add `--adb-serial SERIAL` to setup and set `AGE_PLUGIN_PHONE_ADB_SERIAL` for subsequent age calls. Do not combine ADB selection with a Wi-Fi address override.
 
 ADB access is broader than this app needs. Use it only on a computer you intend to authorize. Neither the cable nor ADB authorization approves decryption.
 
 ## Foreground Wi-Fi
 
-Connect both devices to a reachable local IPv4 network. On the phone, tap **Pair · Wi-Fi**, then run:
+Connect both devices to a reachable local IPv4 network. On the phone, tap **Pair · Wi-Fi** first, then run on your computer:
 
 ```sh
 age-plugin-phone setup --label "Test laptop" --transport wifi

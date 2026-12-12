@@ -79,8 +79,13 @@ make the operation unavailable instead of creating a fallback key or replay scop
 ## Explicit tag privacy and selection
 
 The optional native `age1tag` mode exposes a publicly testable four-byte stanza selector. Anyone
-who knows the recipient can check whether a ciphertext may target it. The original `p256tag` construction also permits ciphertexts to be correlated by enumerating a 32-bit recipient-hash prefix. The unreleased `p256tagv2` extension uses the full recipient hash and a separate domain. Previously encrypted files retain their original privacy properties. The default phone v2 mode
-retains private selection. Tag collision is possible and provides no authorization: multiple distinct
+who knows the recipient can check whether a ciphertext may target it. The original `p256tag`
+construction also permits ciphertexts to be correlated by enumerating a 32-bit recipient-hash
+prefix. Beta 4 adds `p256tagv2`, which uses the full recipient hash and a separate domain.
+Its four-byte selector remains publicly testable. Upgrading does not change the privacy of
+existing ciphertext. The default phone v2 mode retains private selection.
+
+Tag collisions are possible. A match grants no authorization. Multiple distinct
 matching configured keys fail before private state is opened, and even a single match must pass
 HPKE authentication, fresh phone verification, complete signed-response checks and durable replay.
 
