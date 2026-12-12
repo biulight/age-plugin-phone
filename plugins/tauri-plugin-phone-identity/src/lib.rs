@@ -3,7 +3,8 @@ mod models;
 pub use models::{
     AgreementReport, CapabilityReport, CleanupReport, IdentityCustodyReport, IdentityStatusReport,
     LifecycleReport, PairedDesktopSummary, PairingOfferScanReport, PairingStorageReport,
-    PhonePairingReport, PhoneUnwrapReport, ProbeKeyReport, WifiAutoListenStatusReport,
+    PhonePairingReport, PhoneRuntimeStatus, PhoneUnwrapReport, ProbeKeyReport,
+    WifiAutoListenStatusReport,
 };
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -278,8 +279,21 @@ fn set_wifi_auto_listen<R: Runtime>(
     Ok(WifiAutoListenStatusReport {
         enabled: false,
         state: "disabled".into(),
+        network_ready: None,
         error_category: Some("unsupported_api".into()),
     })
+}
+
+#[tauri::command]
+fn runtime_status<R: Runtime>(
+    _app: AppHandle<R>,
+    _identity: State<'_, PhoneIdentity<R>>,
+) -> Result<PhoneRuntimeStatus, Error> {
+    #[cfg(target_os = "android")]
+    return _identity.runtime_status();
+
+    #[cfg(not(target_os = "android"))]
+    Err(Error::Unsupported)
 }
 
 #[tauri::command]
@@ -295,6 +309,7 @@ fn wifi_auto_listen_status<R: Runtime>(
     Ok(WifiAutoListenStatusReport {
         enabled: false,
         state: "disabled".into(),
+        network_ready: None,
         error_category: Some("unsupported_api".into()),
     })
 }
@@ -420,6 +435,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             unwrap_phone,
             set_wifi_auto_listen,
             wifi_auto_listen_status,
+            runtime_status,
             identity_status,
             provision_identity,
             revoke_pairing,

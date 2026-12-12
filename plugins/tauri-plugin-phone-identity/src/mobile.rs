@@ -125,6 +125,13 @@ impl<R: Runtime> PhoneIdentity<R> {
             .map_err(Into::into)
     }
 
+    #[cfg(target_os = "android")]
+    pub fn runtime_status(&self) -> Result<crate::PhoneRuntimeStatus, Error> {
+        self.0
+            .run_mobile_plugin("runtimeStatus", ())
+            .map_err(Into::into)
+    }
+
     pub fn identity_status(&self) -> Result<IdentityStatusReport, Error> {
         self.0
             .run_mobile_plugin("identityStatus", ())

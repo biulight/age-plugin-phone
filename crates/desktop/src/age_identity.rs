@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, io, net::SocketAddr, path::PathBuf};
 
-use crate::transport::{DesktopTransport, SessionPurpose, TransportLimits};
+use crate::transport::{DesktopTransport, SessionPurpose, TransportError, TransportLimits};
 use age_core::format::{FileKey, Stanza};
 use age_plugin::{
     Callbacks,
@@ -152,7 +152,7 @@ fn identity_route_options(
         ) {
             Ok(discovered) => wifi_address = Some(discovered),
             Err(WifiError::DiscoveryUnavailable) if transport == TransportChoice::Auto => {}
-            Err(error) => return Err(internal(&format!("phone Wi-Fi discovery failed: {error}"))),
+            Err(error) => return Err(wifi_discovery_error(&error)),
         }
     }
     resolve_transport(
@@ -164,6 +164,19 @@ fn identity_route_options(
         },
     )
     .map_err(|_| internal("phone transport selection is unavailable or inconsistent"))
+}
+
+fn wifi_discovery_error(error: &WifiError) -> identity::Error {
+    let next = match error {
+        WifiError::DiscoveryUnavailable => {
+            "Keep the paired phone app in the foreground with Wi-Fi auto-listen ready, then retry"
+        }
+        WifiError::DiscoveryAmbiguous => {
+            "Pause other matching listeners or specify the intended phone's Wi-Fi address"
+        }
+        _ => "Check the local network and retry discovery",
+    };
+    internal(&format!("phone Wi-Fi discovery failed: {error}. {next}."))
 }
 
 fn optional_env(name: &str) -> Result<Option<String>, identity::Error> {
@@ -254,7 +267,7 @@ fn exchange_identity_wifi(
     };
     Ok(session
         .exchange(SessionPurpose::Unwrap, request)
-        .map_err(|_| ExchangeError::Failed))
+        .map_err(|error| ExchangeError::from_wifi(&error)))
 }
 
 fn exchange_identity_qr(
@@ -283,8 +296,37 @@ fn exchange_identity_qr(
 enum ExchangeError {
     Cancelled,
     ConnectionFailed,
+    WifiNoResponse,
+    WifiInvalidFrame,
     InvalidResponse,
     Failed,
+}
+
+impl ExchangeError {
+    fn from_wifi(error: &TransportError) -> Self {
+        match error {
+            TransportError::Io | TransportError::SessionClosed => Self::WifiNoResponse,
+            TransportError::InvalidFrame | TransportError::MessageTooLarge => {
+                Self::WifiInvalidFrame
+            }
+        }
+    }
+
+    fn message(self) -> &'static str {
+        match self {
+            Self::Cancelled => "phone unwrap cancelled",
+            Self::ConnectionFailed => {
+                "phone Wi-Fi connection unavailable. Check the address and wait for the phone to resume listening before retrying."
+            }
+            Self::WifiNoResponse => {
+                "no complete phone response received over Wi-Fi. Check the last request on the phone and start a new decryption when listening resumes."
+            }
+            Self::WifiInvalidFrame => {
+                "invalid phone Wi-Fi response frame. Check the intended phone and start a new decryption."
+            }
+            Self::InvalidResponse | Self::Failed => "phone response unavailable or malformed",
+        }
+    }
 }
 
 fn render_request_prompt(request: &[u8], display: &UnwrapDisplay) -> Result<String, ExchangeError> {
@@ -479,29 +521,14 @@ where
         };
         let response = match exchange(&prepared, &session.signed_request(), &session.display())? {
             Ok(response) => response,
-            Err(ExchangeError::Cancelled) => {
+            Err(error) => {
                 session.cancel();
-                errors.push(identity_error(identity_index, "phone unwrap cancelled"));
-                results.insert(file_index, Err(errors));
-                return Ok(results);
-            }
-            Err(ExchangeError::ConnectionFailed) => {
-                session.cancel();
-                errors.push(stanza_error(
-                    file_index,
-                    stanza_index,
-                    "phone Wi-Fi connection unavailable after discovery",
-                ));
-                results.insert(file_index, Err(errors));
-                continue;
-            }
-            Err(ExchangeError::InvalidResponse | ExchangeError::Failed) => {
-                session.cancel();
-                errors.push(stanza_error(
-                    file_index,
-                    stanza_index,
-                    "phone response unavailable or malformed",
-                ));
+                if error == ExchangeError::Cancelled {
+                    errors.push(identity_error(identity_index, error.message()));
+                    results.insert(file_index, Err(errors));
+                    return Ok(results);
+                }
+                errors.push(stanza_error(file_index, stanza_index, error.message()));
                 results.insert(file_index, Err(errors));
                 continue;
             }
@@ -519,7 +546,7 @@ where
             errors.push(stanza_error(
                 file_index,
                 stanza_index,
-                "phone response rejected",
+                "phone response rejected. Check both clocks and the selected pairing, then start a new decryption.",
             ));
             results.insert(file_index, Err(errors));
         }
@@ -924,6 +951,8 @@ mod tests {
                 ExchangeError::Cancelled,
                 ExchangeError::Failed,
                 ExchangeError::ConnectionFailed,
+                ExchangeError::WifiNoResponse,
+                ExchangeError::WifiInvalidFrame,
                 ExchangeError::InvalidResponse,
             ] {
                 let mut calls = 0;
@@ -1108,6 +1137,45 @@ mod tests {
     }
 
     #[test]
+    fn wifi_failures_describe_the_observed_stage_without_inferring_cancellation() {
+        let fixture = Fixture::new();
+        let identities = [(0, fixture.stub.clone())];
+        let identity::Error::Internal { message } =
+            wifi_discovery_error(&WifiError::DiscoveryUnavailable)
+        else {
+            panic!("expected a discovery diagnostic")
+        };
+        assert!(message.contains("no matching foreground Wi-Fi listener"));
+        assert!(message.contains("auto-listen"));
+        for (error, stage) in [
+            (ExchangeError::ConnectionFailed, "connection unavailable"),
+            (
+                ExchangeError::from_wifi(&TransportError::Io),
+                "no complete phone response",
+            ),
+            (
+                ExchangeError::from_wifi(&TransportError::InvalidFrame),
+                "invalid phone Wi-Fi response frame",
+            ),
+        ] {
+            let results = unwrap_with_exchange(
+                &identities,
+                vec![vec![fixture.stanza([6; 16])]],
+                &fixture.config,
+                |_, _| Ok(Err(error)),
+            )
+            .unwrap();
+            let Err(errors) = &results[&0] else {
+                panic!("unexpected success")
+            };
+            assert!(
+                matches!(&errors[..], [identity::Error::Stanza { message, .. }]
+                if message.contains(stage) && !message.contains("cancel"))
+            );
+        }
+    }
+
+    #[test]
     fn wrong_response_is_rejected_and_consumes_the_session() {
         let fixture = Fixture::new();
         let identities = vec![(0, fixture.stub.clone())];
@@ -1123,7 +1191,13 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(matches!(results.get(&0), Some(Err(_))));
+        let Err(errors) = &results[&0] else {
+            panic!("unexpected success")
+        };
+        assert!(
+            matches!(&errors[..], [identity::Error::Stanza { message, .. }]
+            if message.contains("phone response rejected"))
+        );
     }
 
     #[test]

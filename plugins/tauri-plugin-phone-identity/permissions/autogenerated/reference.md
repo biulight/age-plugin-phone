@@ -11,6 +11,9 @@ Allows product identity, pairing, unwrap, and lifecycle commands.
 - `allow-unwrap-phone`
 - `allow-set-wifi-auto-listen`
 - `allow-wifi-auto-listen-status`
+- `allow-runtime-status`
+- `allow-register-listener`
+- `allow-remove-listener`
 - `allow-identity-status`
 - `allow-provision-identity`
 - `allow-revoke-pairing`
@@ -340,6 +343,58 @@ Denies the provision_identity command without any pre-configured scope.
 <tr>
 <td>
 
+`phone-identity:allow-register-listener`
+
+</td>
+<td>
+
+Enables the register_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:deny-register-listener`
+
+</td>
+<td>
+
+Denies the register_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:allow-remove-listener`
+
+</td>
+<td>
+
+Enables the remove_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:deny-remove-listener`
+
+</td>
+<td>
+
+Denies the remove_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `phone-identity:allow-revoke-pairing`
 
 </td>
@@ -359,6 +414,32 @@ Enables the revoke_pairing command without any pre-configured scope.
 <td>
 
 Denies the revoke_pairing command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:allow-runtime-status`
+
+</td>
+<td>
+
+Enables the runtime_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`phone-identity:deny-runtime-status`
+
+</td>
+<td>
+
+Denies the runtime_status command without any pre-configured scope.
 
 </td>
 </tr>

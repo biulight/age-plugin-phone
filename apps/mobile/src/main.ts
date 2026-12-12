@@ -1,4 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
+import {
+  createRuntimeReader, lastRequestText, readWifiStatus, setWifiAutoListen,
+  type PhoneRuntimeStatus, type WifiAutoListenStatus,
+} from "./phone-identity/runtime";
 import "./styles.css";
 
 interface ProjectStatus { platform: "android" | "ios"; stage: string; protocolVersion: number; wifiTransport: string; bleTransport: string; keyBackend: string; doctorEnabled: boolean; }
@@ -9,13 +13,8 @@ interface IdentityStatusReport {
   recoveryRequired: boolean; errorCategory: string | null;
 }
 interface PhonePairingReport { paired: boolean; transcriptFingerprint: string | null; errorCategory: string | null; }
-interface PhoneUnwrapReport { authenticated: boolean; requestFingerprint: string | null; errorCategory: string | null; }
+interface PhoneUnwrapReport { authenticated: boolean; responseDisplayed: boolean; requestFingerprint: string | null; errorCategory: string | null; }
 interface LifecycleReport { completed: boolean; state: string; errorCategory: string | null; }
-interface WifiAutoListenStatusReport {
-  enabled: boolean;
-  state: "disabled" | "waiting_for_prerequisites" | "listening" | "handling_request" | "suspended";
-  errorCategory: string | null;
-}
 
 const root = document.querySelector<HTMLElement>("#app");
 if (!root) throw new Error("missing application root");
@@ -24,7 +23,19 @@ root.innerHTML = `
   <header class="hero"><div><p class="eyebrow">AGE IDENTITY · ALPHA</p><h1>Phone identity</h1></div><span class="state state-loading" id="identity-state">Loading</span></header>
   <p class="summary" id="security-summary">Your long-term identity stays in phone secure hardware. Every file-key unwrap needs fresh biometric verification.</p>
   <section class="card"><div class="card-heading"><div><p class="kicker">IDENTITY</p><h2>Public recipient</h2></div><button class="quiet compact" id="copy-recipient" hidden>Copy</button></div><p class="recipient empty" id="recipient">Checking this phone…</p><button class="primary full" id="create-identity" hidden>Create StrongBox identity</button></section>
-  <section class="card"><div class="card-heading"><div><p class="kicker">TRANSPORT & ACTIONS</p><h2>Pair or approve</h2></div></div><p class="card-copy" id="transport-copy">Wi-Fi discovery and listeners are available only while this app is in the foreground; every unwrap still needs a fresh phone biometric.</p><div class="action-grid"><button class="primary" id="pair-usb" data-product-action="pair_phone_usb">Pair · USB</button><button data-product-action="pair_phone_wifi">Pair · Wi-Fi</button><button data-product-action="pair_phone">Pair · QR</button><button id="wifi-auto-listen">Enable · Wi-Fi auto-listen</button><button data-product-action="unwrap_phone">Approve · QR</button></div><p class="result" id="wifi-status" aria-live="polite">Wi-Fi auto-listen is disabled.</p><p class="result" id="operation-result" aria-live="polite">No operation is active.</p></section>
+  <section class="card"><div class="card-heading"><div><p class="kicker">TRANSPORT & ACTIONS</p><h2>Pair or approve</h2></div></div><p class="card-copy" id="transport-copy">Wi-Fi discovery and listeners are available only while this app is in the foreground; every unwrap still needs a fresh phone biometric.</p><p class="card-copy">For Wi-Fi, tap Pair here first, then start setup on your computer. Compare the full fingerprint on both devices.</p>
+    <p class="card-copy" id="usb-order">For Developer USB, start setup on your computer before tapping Pair here.</p>
+    <div class="action-grid"><button class="primary" id="pair-usb" data-product-action="pair_phone_usb">Pair · USB</button><button data-product-action="pair_phone_wifi">Pair · Wi-Fi</button><button data-product-action="pair_phone">Pair · QR</button><button id="wifi-auto-listen">Enable · Wi-Fi auto-listen</button><button data-product-action="unwrap_phone">Approve · QR</button></div><p class="result" id="wifi-status" aria-live="polite">Checking Wi-Fi…</p>
+    <div id="wifi-requests" hidden>
+      <div id="current-request" hidden>
+        <p class="result" id="request-phase" aria-live="polite"></p>
+        <p class="result">Desktop label (untrusted) · <bdi id="request-label"></bdi></p>
+        <details><summary>Request fingerprint</summary><code id="request-fingerprint"></code></details>
+      </div>
+      <h3>Last Wi-Fi request</h3>
+      <p class="result" id="last-request" aria-live="polite"></p>
+    </div>
+    <p class="result" id="operation-result" aria-live="polite"></p></section>
   <section class="card"><div class="card-heading"><div><p class="kicker">ACCESS</p><h2>Paired desktops</h2></div><span class="count" id="desktop-count">0</span></div><div class="desktop-list" id="desktop-list"><p class="empty">No paired desktops.</p></div></section>
   <section class="card recovery"><p class="kicker">RECOVERY</p><h2>Keep an independent recipient</h2><p class="card-copy">Important data must also be encrypted to a recovery recipient that does not depend on this phone or the paired desktop TPM. Replacing either device does not migrate old ciphertext.</p></section>
   <details class="card danger-zone"><summary>Identity deletion and recovery guidance</summary><p>Deleting the app or identity permanently removes access through this phone. Ciphertexts are not deleted. Verify recovery first.</p><button class="danger full" id="delete-identity">Delete phone identity…</button></details>
@@ -41,7 +52,6 @@ const desktopList = byId<HTMLElement>("desktop-list");
 const desktopCount = byId<HTMLElement>("desktop-count");
 const operationResult = byId<HTMLElement>("operation-result");
 const wifiAutoListenButton = byId<HTMLButtonElement>("wifi-auto-listen");
-const wifiStatus = byId<HTMLElement>("wifi-status");
 const deleteIdentity = byId<HTMLButtonElement>("delete-identity");
 const doctor = byId<HTMLElement>("doctor");
 const doctorReport = byId<HTMLElement>("doctor-report");
@@ -53,18 +63,21 @@ const productButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("
 const doctorButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-doctor]"));
 let currentStatus: IdentityStatusReport | null = null;
 let operationBusy = false;
-let wifiAutoListenStatus: WifiAutoListenStatusReport | null = null;
-let wifiStatusRefreshPending = false;
+let wifiAutoListenStatus: WifiAutoListenStatus | null = null;
+let platform: ProjectStatus["platform"] | undefined;
+const reader = createRuntimeReader(renderRuntime);
+let legacyRead = 0;
 
 function isBusy(): boolean { return operationBusy || wifiAutoListenStatus?.state === "handling_request"; }
 
 function renderControlAvailability(): void {
   const busy = isBusy();
   productButtons.forEach((button) => {
-    button.disabled = busy || currentStatus?.state !== "ready";
+    button.disabled = !platform || busy || currentStatus?.state !== "ready";
   });
   doctorButtons.forEach((button) => { button.disabled = busy; });
-  if (wifiAutoListenButton) wifiAutoListenButton.disabled = operationBusy;
+  if (wifiAutoListenButton) wifiAutoListenButton.disabled = operationBusy || !wifiAutoListenStatus;
+  desktopList?.querySelectorAll("button").forEach((button) => { button.disabled = busy; });
   if (createIdentity) createIdentity.disabled = busy;
   if (deleteIdentity) deleteIdentity.disabled = busy || !currentStatus || !["ready", "deletion_pending"].includes(currentStatus.state);
 }
@@ -74,20 +87,43 @@ function setBusy(value: boolean): void {
   renderControlAvailability();
 }
 
-function renderWifiAutoListen(status: WifiAutoListenStatusReport): void {
+function setText(id: string, text: string): void {
+  const element = byId(id);
+  if (element && element.textContent !== text) element.textContent = text;
+}
+
+function renderRuntime(status: PhoneRuntimeStatus): void {
+  renderWifiAutoListen(status.wifi);
+  const current = status.currentRequest;
+  const section = byId("wifi-requests");
+  const active = byId("current-request");
+  if (section) section.hidden = false;
+  if (active) active.hidden = !current;
+  const phase = current?.phase === "sending_response" ? "Sending response" : "Waiting for system verification";
+  const deadline = current && new Date(current.deadlineUnixMs).toLocaleTimeString();
+  setText("request-phase", current ? `${phase} · deadline ${deadline}` : "");
+  setText("request-label", current ? current.desktopLabel || "Unnamed desktop" : "");
+  setText("request-fingerprint", current ? shortFingerprint(current.requestFingerprint) : "");
+  setText("last-request", lastRequestText(status));
+}
+
+function renderWifiAutoListen(status: WifiAutoListenStatus): void {
   wifiAutoListenStatus = status;
   if (wifiAutoListenButton) {
     wifiAutoListenButton.textContent = status.enabled ? "Pause · Wi-Fi auto-listen" : "Enable · Wi-Fi auto-listen";
     wifiAutoListenButton.classList.toggle("danger", status.enabled);
   }
-  const labels: Record<WifiAutoListenStatusReport["state"], string> = {
+  const labels: Record<WifiAutoListenStatus["state"], string> = {
     disabled: "Wi-Fi auto-listen is disabled.",
-    waiting_for_prerequisites: "Wi-Fi auto-listen is enabled and waiting for a ready identity and paired desktop.",
-    listening: "Wi-Fi auto-listen is ready on port 47140 while this app remains in the foreground.",
-    handling_request: "Wi-Fi is handling one request. Complete or cancel the fresh biometric prompt; pausing cancels this exact request.",
-    suspended: "Wi-Fi auto-listen is enabled but suspended until the foreground operation finishes.",
+    waiting_for_prerequisites: "Waiting for a ready identity and a paired desktop.",
+    listening: "Wi-Fi is listening on port 47140. Keep this app in the foreground.",
+    handling_request: "Wi-Fi is busy. Pausing closes this connection.",
+    suspended: "Wi-Fi listening is temporarily suspended.",
   };
-  if (wifiStatus) wifiStatus.textContent = status.errorCategory ? `${labels[status.state]} (${status.errorCategory})` : labels[status.state];
+  const label = status.enabled && status.networkReady === false
+    ? "Waiting for a Wi-Fi network with IPv4."
+    : labels[status.state];
+  setText("wifi-status", status.errorCategory ? `${label} (${status.errorCategory})` : label);
   renderControlAvailability();
 }
 
@@ -129,14 +165,26 @@ function renderDesktops(desktops: PairedDesktopSummary[]): void {
 
 async function refreshIdentity(): Promise<void> { renderIdentity(await invoke<IdentityStatusReport>("plugin:phone-identity|identity_status")); }
 
-async function refreshWifiAutoListenStatus(): Promise<void> {
-  if (wifiStatusRefreshPending) return;
-  wifiStatusRefreshPending = true;
-  try {
-    renderWifiAutoListen(await invoke<WifiAutoListenStatusReport>("plugin:phone-identity|wifi_auto_listen_status"));
-  } finally {
-    wifiStatusRefreshPending = false;
+async function refreshRuntime(): Promise<void> {
+  if (!platform) return;
+  if (platform === "android") return reader.refresh();
+  const read = ++legacyRead;
+  const status = await readWifiStatus();
+  if (read === legacyRead) renderWifiAutoListen(status);
+}
+
+function refreshVisible(): void {
+  if (document.visibilityState === "visible") {
+    void refreshRuntime().catch(runtimeUnavailable);
   }
+}
+
+function runtimeUnavailable(): void {
+  wifiAutoListenStatus = null;
+  setText("wifi-status", "Wi-Fi status unavailable.");
+  const requests = byId("wifi-requests");
+  if (requests) requests.hidden = true;
+  renderControlAvailability();
 }
 
 function pairingTransport(command: string): string | null {
@@ -158,7 +206,9 @@ async function runProduct(command: string): Promise<void> {
   const transport = pairingTransport(command);
   renderPairingLoading(transport ? command : null);
   if (operationResult) operationResult.textContent = transport
-    ? `Pairing via ${transport}… Start pairing on your computer and keep this app in the foreground.`
+    ? (transport === "Wi-Fi"
+      ? "Keep this app visible and start Wi-Fi setup on your computer."
+      : "Connecting to the computer's Developer USB setup session…")
     : "Waiting for the native phone flow…";
   try {
     if (command.startsWith("pair")) {
@@ -167,13 +217,13 @@ async function runProduct(command: string): Promise<void> {
     } else {
       const report = await invoke<PhoneUnwrapReport>(`plugin:phone-identity|${command}`);
       if (operationResult) {
-        operationResult.textContent = report.authenticated
-          ? `Approved one request: ${report.requestFingerprint ?? "verified"}.`
+        operationResult.textContent = report.authenticated && report.responseDisplayed
+          ? `Response shown for ${report.requestFingerprint ?? "this request"}. Confirm completion on your computer.`
           : `Approval stopped: ${report.errorCategory ?? "not completed"}.`;
       }
     }
   } catch { if (operationResult) operationResult.textContent = "Native operation unavailable."; }
-  finally { renderPairingLoading(null); setBusy(false); await Promise.all([refreshIdentity(), refreshWifiAutoListenStatus()]).catch(() => undefined); }
+  finally { renderPairingLoading(null); setBusy(false); await Promise.all([refreshIdentity(), refreshRuntime()]).catch(() => undefined); }
 }
 
 async function revokeDesktop(handle: string): Promise<void> {
@@ -185,14 +235,16 @@ async function revokeDesktop(handle: string): Promise<void> {
 }
 
 async function toggleWifiAutoListen(): Promise<void> {
-  if (operationBusy) return;
-  const enabled = !(wifiAutoListenStatus?.enabled ?? false);
+  if (operationBusy || !wifiAutoListenStatus) return;
+  const enabled = !wifiAutoListenStatus.enabled;
   setBusy(true);
   try {
-    renderWifiAutoListen(await invoke<WifiAutoListenStatusReport>("plugin:phone-identity|set_wifi_auto_listen", { enabled }));
+    const result = await setWifiAutoListen(enabled);
+    setText("operation-result", result.enabled === enabled ? "" : "Could not change Wi-Fi auto-listen.");
   } catch {
-    if (wifiStatus) wifiStatus.textContent = "Wi-Fi auto-listen setting is unavailable.";
+    setText("operation-result", "Could not change Wi-Fi auto-listen.");
   } finally {
+    await refreshRuntime().catch(runtimeUnavailable);
     setBusy(false);
   }
 }
@@ -226,19 +278,34 @@ doctorButtons.forEach((button) => button.addEventListener("click", async () => {
 }));
 
 renderControlAvailability();
-window.setInterval(() => { if (document.visibilityState === "visible") void refreshWifiAutoListenStatus().catch(() => undefined); }, 1_000);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void refreshWifiAutoListenStatus().catch(() => undefined); });
-window.addEventListener("focus", () => { void refreshWifiAutoListenStatus().catch(() => undefined); });
+document.addEventListener("visibilitychange", refreshVisible);
+window.addEventListener("focus", refreshVisible);
 
-Promise.all([invoke<ProjectStatus>("project_status"), refreshIdentity(), refreshWifiAutoListenStatus()]).then(([project]) => {
+invoke<ProjectStatus>("project_status").then((project) => {
+  platform = project.platform;
+  if (platform === "android") {
+    void reader.listen(refreshVisible).then((listener) => {
+      window.addEventListener("pagehide", (event) => {
+        if (!event.persisted) void listener.unregister().catch(() => undefined);
+      });
+      refreshVisible();
+    }).catch(refreshVisible);
+  }
+  // Reconcile after lost events. iOS still exposes the original polling interface.
+  window.setInterval(refreshVisible, platform === "android" ? 5000 : 1000);
+  refreshVisible();
   if (project.platform === "ios") {
     if (securitySummary) securitySummary.textContent = "Your long-term identity stays in Secure Enclave. Every file-key unwrap needs fresh Face ID or Touch ID verification.";
     if (transportCopy) transportCopy.textContent = "QR and Wi-Fi are available while this app is in the foreground. Developer USB is Android-only; every unwrap still needs fresh Face ID or Touch ID verification.";
     if (createIdentity) createIdentity.textContent = "Create Secure Enclave identity";
     if (pairUsb) pairUsb.hidden = true;
+    const order = byId("usb-order");
+    if (order) order.hidden = true;
   } else if (transportCopy) {
     transportCopy.textContent = "Developer USB unwrap opens this app automatically. Wi-Fi discovery and listeners are available only while this app is in the foreground; every unwrap still needs a fresh phone biometric.";
   }
   if (doctor) doctor.hidden = !project.doctorEnabled;
+  renderControlAvailability();
   if (buildStatus) buildStatus.textContent = `Experimental protocol v${project.protocolVersion} · ${project.keyBackend} · Wi-Fi ${project.wifiTransport} · BLE ${project.bleTransport}`;
-}).catch(() => renderIdentity({ state: "unavailable", publicRecipient: null, pairedDesktops: [], recoveryRequired: true, errorCategory: "bridge_unavailable" }));
+}).catch(() => setText("wifi-status", "Phone platform unavailable."));
+void refreshIdentity().catch(() => renderIdentity({ state: "unavailable", publicRecipient: null, pairedDesktops: [], recoveryRequired: true, errorCategory: "bridge_unavailable" }));

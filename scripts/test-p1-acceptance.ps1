@@ -69,6 +69,10 @@ foreach($mode in @('passed','address-error','address-timeout','address-still-pre
     . (Join-Path $suiteRoot 'p1/common.ps1')
     if((Get-AcceptanceDiagnostic 'private-path no matching foreground Wi-Fi listener was discovered secret') -ne 'wifi-discovery-no-match'){throw 'Discovery classification failed'}
     if((Get-AcceptanceDiagnostic 'phone Wi-Fi connection unavailable after discovery') -ne 'wifi-connect-failed'){throw 'Connect classification failed'}
+    if((Get-AcceptanceDiagnostic 'phone Wi-Fi connection unavailable. Check the address') -ne 'wifi-connect-failed'){throw 'Explicit connect classification failed'}
+    if((Get-AcceptanceDiagnostic 'no complete phone response received over Wi-Fi') -ne 'phone-response-unavailable'){throw 'Disconnect classification failed'}
+    if((Get-AcceptanceDiagnostic 'invalid phone Wi-Fi response frame') -ne 'wifi-response-invalid'){throw 'Frame classification failed'}
+    if((Get-AcceptanceDiagnostic 'phone response rejected') -ne 'phone-response-rejected'){throw 'Response classification failed'}
     if((Get-AcceptanceDiagnostic 'unrecognized private diagnostic') -ne 'other-error'){throw 'Unknown diagnostic leaked'}
 }
 Write-Host 'P1 checked ADB, interface loss, restoration, reverse failure and diagnostic fixtures passed.'

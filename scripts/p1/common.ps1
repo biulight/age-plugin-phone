@@ -10,7 +10,10 @@ function Get-AcceptanceDiagnostic {
         'no matching foreground Wi-Fi listener was discovered' = 'wifi-discovery-no-match'
         'multiple matching foreground Wi-Fi listeners were discovered' = 'wifi-discovery-ambiguous'
         'local Wi-Fi discovery failed; check network permissions and active interfaces' = 'wifi-discovery-local-error'
-        'phone Wi-Fi connection unavailable after discovery' = 'wifi-connect-failed'
+        'phone Wi-Fi connection unavailable' = 'wifi-connect-failed'
+        'no complete phone response received over Wi-Fi' = 'phone-response-unavailable'
+        'invalid phone Wi-Fi response frame' = 'wifi-response-invalid'
+        'phone response rejected' = 'phone-response-rejected'
         'phone response unavailable or malformed' = 'phone-response-unavailable'
     }
     foreach ($message in $known.Keys) { if ($Diagnostic.Contains($message)) { return $known[$message] } }
