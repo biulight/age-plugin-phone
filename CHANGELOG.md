@@ -2,10 +2,12 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased]
+## [0.1.0-beta.4] - Unreleased
 
 - Accept tagged P-256 files from age 1.4.0 and rage 0.13.0 with updated desktop and phone
   endpoints. Existing addresses, pairings and legacy tagged files remain usable.
+
+See the [Beta 4 upgrade instructions](docs/releases/v0.1.0-beta.4.md).
 
 ## [0.1.0-beta.3] - 2026-12-09
 
@@ -42,14 +44,14 @@ First limited technical Beta release.
 - Recorded signed-candidate hardware, mixed-recipient, recovery and Shine 2.0.3
   evidence.
 - Alpha/Beta release-channel validation and a limited technical-user
-  [closeout plan](docs/beta-readiness.md), with Windows/macOS source installation.
+  [closeout plan](https://github.com/biulight/age-plugin-phone/blob/6d88143bff0a5913057a55f279dd467377e44472/docs/beta-readiness.md), with Windows/macOS source installation.
 
 See the [release notes](docs/releases/v0.1.0-beta.1.md).
 
 ## [0.1.0-alpha.5] - 2026-09-10
 
 Interim experimental release; additional macOS physical acceptance is deferred by the
-[user-approved scope decision](docs/macos-release-scope-decision.md), not marked passed.
+[user-approved scope decision](https://github.com/biulight/age-plugin-phone/blob/6d88143bff0a5913057a55f279dd467377e44472/docs/macos-release-scope-decision.md), not marked passed.
 
 ### Added
 
@@ -97,7 +99,7 @@ Fourth test-signed developer prerelease. Exact signed-package owner-only accepta
   They do not certify the alpha.4 package pair.
 - The exact alpha.4 Windows/Android pair passed minimum unwrap, manual pairing/discovery,
   alpha.3 in-place upgrade, independent recovery and final cleanup. See the
-  [acceptance record](docs/windows-acceptance-2026-09-07.md). The complete public-Alpha matrix
+  [acceptance record](https://github.com/biulight/age-plugin-phone/blob/6d88143bff0a5913057a55f279dd467377e44472/docs/windows-acceptance-2026-09-07.md). The complete public-Alpha matrix
   remains deferred; firewall evidence is limited to current-host Inspect and `-WhatIf`.
 
 ## [0.1.0-alpha.3] - 2026-09-04

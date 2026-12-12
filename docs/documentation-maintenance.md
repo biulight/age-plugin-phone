@@ -7,7 +7,7 @@ warnings and navigation aligned. The locale checker verifies structure and comma
 blocks; a human semantic review is still necessary.
 
 Only these manual directories are published. Architecture, protocols, ADRs,
-acceptance records, PRDs and release runbooks remain outside the website content root.
+security reviews and release runbooks remain outside the website content root.
 The Biulight blog owns the product portal, not another copy of this manual.
 
 ## Local checks
@@ -35,6 +35,8 @@ The intended URLs are `https://biulight.github.io/age-plugin-phone/` and its
 `zh-Hans/` counterpart. Verify the deployed URLs before changing the blog portal
 from repository-manual links to hosted links. Do not claim a site is live from a
 successful local build alone.
+
+Maintain the usual hardware inventory on the support page in both languages. Update it when devices change. Document release-specific limitations that affect installation, upgrade or recovery. Routine device test results can stay with the release decision.
 
 Keep existing quickstart/recovery Markdown paths and their section anchors;
 each now has a notice directing current users to the new manual. Do not rewrite
@@ -66,23 +68,3 @@ Deployment uses `rsync --delete-delay`: files absent from the build are removed
 from `SERVER_PATH`. Use a dedicated directory and a restricted SSH account;
 never point it at the shared web root or another product's directory. Keep
 private hostnames, credentials and server paths in GitHub configuration.
-
-## Initial manual fact review
-
-Baseline: `v0.1.0-beta.2` (`e08d631b33bd0c16948ca26275bc851b0bf56c15`).
-At review time, HEAD differed from this tag only in README; pre-existing pending
-release-policy documentation was preserved. GitHub release metadata confirmed
-publication on 2026-09-11 and the Windows/Android assets. The immutable release
-body retains candidate wording and is not changed by this documentation migration.
-
-| Manual topic | Authority reviewed |
-| --- | --- |
-| Commands, setup JSON | `crates/desktop/src/main.rs`, `setup.rs` |
-| Recipient choices | `pairing.rs`, `age_recipient.rs`, `docs/tagged-recipient-quickstart.md` |
-| Route selection and environment | `transport_policy.rs`, `age_identity.rs`, `locator.rs` |
-| Cleanup and replacement | `desktop_cleanup.rs`, `docs/macos-recovery.md` |
-| Wi-Fi diagnosis | `scripts/windows-wifi-firewall.ps1`, `docs/windows-wifi.md` |
-| Scope and delivery | `docs/beta-readiness.md`, `docs/releases/v0.1.0-beta.2.md`, GitHub release metadata |
-
-The new manual does not turn deferred hardware, exact-package, QR/tag or lifecycle
-checks into passes. No new runtime or real-device acceptance is claimed.

@@ -89,15 +89,3 @@ pass only a completed byte message to the native pairing-confirmation session.
   consumption.
 - Camera capture, animation cadence, QR error-correction level, and desktop rendering remain
   separate implementation work.
-
-## Validation
-
-Rust and Kotlin unit tests share a deterministic interoperability anchor and cover reordered and
-duplicate frames, transfer mixing, corruption, timeout, clock rollback, non-canonical encoding,
-unknown versions/types, conflicting duplicates, poisoning, and explicit reset.
-
-On 2026-08-24, the Android Doctor passed on a Samsung `SM-F9660` (Android 16, API 36): QR
-fragmentation, reverse-order duplicate reassembly, corruption rejection, and timeout rejection were
-all `true`. Together with the pairing transcript and replay-state checks, all 16 report booleans
-were `true` and `errorCategory` was null. The Doctor directory was absent after cleanup, and the
-App-PID-scoped sensitive-data and crash log scans were empty.

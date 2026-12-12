@@ -42,7 +42,11 @@ sidebar_position: 1
 | `unwrap` | `--identity-stub`、`--desktop-state`、`--replay-state`、`--stanza-arg`、`--stanza-body` | `--caller-hint`、`--transport`（默认 `auto`）、`--adb-serial`、`--wifi-address` |
 | `qr-capture-probe` | 无 | `--label`（默认 `Desktop QR capture probe`）、`--cycles`（默认 `12`）、`--html-output PATH` |
 
-`pair` 只创建新路径。在 Windows/macOS 上，私有电脑状态与重放状态必须是受保护配置根目录的直接子级；不能复用已有或不确定的状态。`unwrap` 处理一个密文段，而不是整个加密文件。不要在报告中收集原始密文段或请求值。`qr-capture-probe` 仅验证扫描，不完成配对或解密；不要公开其 QR 输出。隐藏的 age 协议与清理辅助命令不是用户接口。
+`pair` 只创建新路径。在 Windows/macOS 上，私有电脑状态与重放状态必须是受保护配置根目录的直接子级；不能复用已有或不确定的状态。
+
+在 macOS 上显式运行 `pair` 时，为 `--desktop-state`、`--replay-state` 和 `--identity-output` 指定三个不同的绝对路径。即使目录不同，文件名也必须各不相同。文件名只能包含小写 ASCII 字母、数字、点、下划线和连字符。避开保留扩展名 `.cbor`、`.lock`、`.pending` 和保留前缀 `.replace-`、`.state-`。公开存根可以放在配置根目录之外。
+
+`unwrap` 处理一个密文段，而不是整个加密文件。不要在报告中收集原始密文段或请求值。`qr-capture-probe` 仅验证扫描，不完成配对或解密；不要公开其 QR 输出。隐藏的 age 协议与清理辅助命令不是用户接口。
 
 ## 环境变量
 

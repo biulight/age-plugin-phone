@@ -1,8 +1,7 @@
 # ADR 0002: Experimental canonical offline envelope
 
-Current v2 byte layouts and freeze preparation are consolidated in the
-[specification candidate](../protocol-v2-spec.md) and [decision record](../protocol-v2-freeze-preparation.md).
-This ADR retains its historical scope and evidence; it does not declare the candidate frozen.
+For the frozen v2 baseline, see the [specification](../protocol-v2-spec.md) and
+[freeze decision](../protocol-v2-freeze-preparation.md).
 
 - Status: experimental, accepted for deterministic testing
 - Date: 2026-08-24
@@ -117,29 +116,3 @@ is consumed at most once.
   request or decrypted file key is released; the in-memory guard remains test-only.
 - Production remains blocked on pairing/mobile integration of persistent replay state, complete
   lifecycle tests, and independent cryptographic review.
-
-## Cross-language evidence
-
-2026-08-24 the Kotlin native implementation consumed the same committed Rust request/response
-vector. It strictly re-encoded the canonical CBOR, verified the fixed-width low-S desktop and phone
-signatures, reproduced the request digest, and decrypted the response with the fixed desktop
-session key. Wrong desktop, expiry, signature mutation, and non-canonical input failed closed.
-
-The original `pairing-transcript-v1.json` vector covered the complete signed offer and response,
-offer digest, both static signing public keys, canonical `age1phone` recipient, and transcript
-fingerprint. Rust and Kotlin reproduce the same bytes and fingerprint. Both implementations reject
-signature mutation and high-S signatures, response binding to another offer, malformed or
-non-canonical envelopes, unknown versions, invalid recipients, and oversized display labels in
-their applicable parsing paths.
-
-ADR 0014 supersedes this version 1 layout and replaces the committed pairing and envelope vectors
-with `pairing-transcript-v2.json` and `offline-envelope-v2.json`.
-
-The Android Doctor now builds a synthetic signed request in native memory, validates it before
-authorization, unwraps the synthetic stanza only through the authenticated StrongBox operation,
-and seals the result into a request-bound encrypted response. It reports only boolean agreement and
-envelope matches. On 2026-08-24 this combined path passed on a Samsung SM-F9660 running Android 16:
-`authenticated`, `agreementMatch`, and `responseEnvelopeMatch` were all `true`. The disposable
-StrongBox key was then deleted and confirmed absent, and the scoped process-log scan found none of
-the prohibited key, payload, alias, or operation-handle material. No production pairing state or
-real secret was involved.

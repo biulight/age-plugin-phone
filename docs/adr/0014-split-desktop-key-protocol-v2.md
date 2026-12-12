@@ -1,8 +1,7 @@
 # ADR 0014: split desktop key roles in experimental protocol version 2
 
-Current v2 byte layouts and freeze preparation are consolidated in the
-[specification candidate](../protocol-v2-spec.md) and [decision record](../protocol-v2-freeze-preparation.md).
-This ADR retains its historical scope and evidence; it does not declare the candidate frozen.
+For the frozen v2 baseline, see the [specification](../protocol-v2-spec.md) and
+[freeze decision](../protocol-v2-freeze-preparation.md).
 
 - Status: accepted for implementation testing; not approved for production secrets
 - Date: 2026-08-25
@@ -58,11 +57,3 @@ pairing and pair again; the long-term phone identity keys do not need to be rege
 - The v2 paired-recipient byte layout is unchanged, but newly paired recipients contain the
   independent selection public key. An old recipient has no usable matching version 2 pairing
   state and therefore fails before phone authorization.
-
-## Validation
-
-`pairing-transcript-v2.json` and `offline-envelope-v2.json` are deterministic public vectors shared
-by Rust and Kotlin. Tests cover exact canonical round trips, pairwise rejection of reused long-term
-key roles, version 1 message rejection, version 1 stub and desktop-key rejection, version 1 replay-
-state rejection, Android version 1 pairing-state rejection, wrong device, wrong identity, replay,
-expiry, malformed input, high-S signatures, cancellation, and failed persistence.

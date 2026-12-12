@@ -1,0 +1,20 @@
+"""Check the dispatched checkout before signing and again before promotion."""
+import os
+import subprocess
+
+from gates import GitHub, Stop, dispatch_gate
+
+
+def main():
+    sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+    version = subprocess.check_output(['scripts/check-release-version.sh'], text=True).strip()
+    ci = dispatch_gate(GitHub(), os.environ['EXPECTED_COMMIT'], sha, version,
+                       os.environ.get('RELEASE_VERSION', version))
+    print(f"Verified main push CI {ci['run_id']} attempt {ci['attempt']} for {sha}")
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Stop as error:
+        raise SystemExit(str(error)) from None

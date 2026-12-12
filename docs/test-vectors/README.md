@@ -1,17 +1,13 @@
 # Public protocol and recipient vectors
 
-Frozen baseline (2026-11-07): `41dd48d79bd7497f72ac1e7e3d63ffe97d4462d1`.
-The original seven-fixture inventory was recorded at `69b3cdf` on 2026-10-30.
-The sole source of fixture bytes is [crates/core/test-vectors](../../crates/core/test-vectors).
-The frozen baseline contains **eleven JSON files: seven original fixtures, one D3 boundary fixture and three D5 additions**. Keep them packaged in core; do not copy JSON into this directory.
-The original hashes pin the assessment baseline; the D3/D5 additions identify subsequent conformance evidence.
-See the [consolidated specification](../protocol-v2-spec.md) and
-[freeze decision](../protocol-v2-freeze-preparation.md).
+The [frozen specification](../protocol-v2-spec.md) and its eleven baseline fixtures
+are bound by the [freeze decision](../protocol-v2-freeze-preparation.md). The sole
+source of fixture bytes is [crates/core/test-vectors](../../crates/core/test-vectors).
 
 All scalars, file keys and ciphertexts in these fixtures are intentionally public synthetic values.
 Never provision fixture keys into platform hardware or use fixed ephemeral inputs for real data.
 JSON field order/whitespace is not a signed representation: signatures cover the canonical CBOR
-payload bytes. The file hashes below pin the entire JSON artifact, including its formatting.
+payload bytes. The [manifest hashes](../protocol-v2-candidate-review-2026-10-31.md#public-vector-byte-manifest) pin the entire JSON artifact, including its formatting.
 
 ## Coverage and consumers
 
@@ -89,28 +85,6 @@ stub's paired recipient. D3 time/size cases remain a separate shared corpus. Thi
 finite conformance matrix, not exhaustive malformed-input coverage. Stateful cancellation, replay,
 timeout, uncertain persistence and native authorization remain separate acceptance evidence.
 
-## SHA-256 manifest
-
-These digests pin baseline files without requiring a new machine-readable ledger:
-
-| File | SHA-256 |
-| --- | --- |
-| `pairing-transcript-v2.json` | `baaa4289a6ca0eb7f6c3876ff0a0eb1074cde98eb5b158b2ae870ca9a80e18bd` |
-| `offline-envelope-v2.json` | `5e1cca6da4f06ce1f1c0e3f19b42908871a3710e84fee6ff38af41e9da90699b` |
-| `p256-recipient-v1.json` | `6028deb7ae9122407214d1e8d6c3bdeb8d53c33f85340c499568ac1ac969d1e6` |
-| `p256-recipient-v2.json` | `3765db88b82b8f3ec9710a22090f09826502602d2be90611cbbadbc85ad3c48c` |
-| `p256tag.json` | `d298ccda3620109a1f593af956910ef96bdbdbd848e014ce6694a09d25ea7b09` |
-| `p256tag-collision.json` | `9dad2c42a5e26819a7ef8f7a935f95fd6a07f2b7d9b3099157bb9db34d2b3e62` |
-| `p256tag-envelope-v2.json` | `832e81cece94cd848d4350ff2af8a95947a006ba235e6e9fec8d502e88432f04` |
-
-Additional D3 fixture SHA-256: `09475ec03003ab22653596ad279027d458e2644a3d299f34541b079f2c1ad1aa`.
-
-D5 `phone-v2-envelope.json` SHA-256: `adcc6d11df6dd0912a1e73718c6a9efe3b933ec82fa2b0c4a28700a8f203d343`.
-
-D5 `public-identity-stub-v2.json` SHA-256: `d98dd78d8fcf5c946f8c9f036a5f486ded5258844bfa14df05ef232de8171496`.
-
-D5 `protocol-rejections-v2.json` SHA-256: `61b352d605259bb9194e299348f0b26bd8c8fe275f76c40ad7dabfe1da3104a3`.
-
 ## Reproduction and packaging
 
 Source consumers:
@@ -127,30 +101,10 @@ Source consumers:
   load the tag and collision files. The production Swift envelope lives outside the Core test module;
   the separate production conformance harness supplies pairing/envelope evidence; a build alone does not.
 
-The Rust suite is `cargo test -p age-plugin-phone-core --locked`; external-client tag tests are
-ignored unless explicitly invoked with the real client as described in
-[tag evidence](../tagged-recipient-evidence.md#reproduction). Native Kotlin/Swift commands and their
-historical results are recorded there separately. D5 validation is recorded in the freeze-preparation record.
-
-Existing examples `public_vector`, `public_vector_v2`, `public_tag_vector` and `public_tag_envelope`
-provide deterministic generation helpers; they are not instructions to overwrite accepted fixtures.
-Pairing and ordinary envelope expected bytes are checked in Rust protocol tests; no dedicated
-standalone generator for those two was found in the baseline examples directory.
-[Package validation](../../scripts/check-package-layout.py) pins the four original vector hashes and
-includes core's test-vectors directory; the three tag hashes above additionally identify the current
-inventory. Do not claim the existing script separately pins all seven hashes.
-
-## Remaining acceptance
-
-The [candidate review packet](../protocol-v2-candidate-review-2026-10-31.md) pins all eleven hashes
-at `799b36f` with successful merged CI, an immutable specification input and acceptance gates G1–G5.
-The [independent agent review](../independent-protocol-v2-review-2026-10-31.md) records R1–R5 source
-review and executed vector checks. O1 source closure and independent JVM execution are recorded
-at `431cf9f`. The [successor inventory](../protocol-v2-candidate-review-2026-10-31.md#successor-candidate--2026-11-02)
-binds the same runtime/test bytes, eleven-vector set and successful CI to `41dd48d`.
-The [freeze decision](../protocol-v2-freeze-preparation.md#freeze-assessment--2026-11-07)
-accepts these exact vector bytes and the normative specification. The physical replay, native
-authorization and upgrade observations are recorded separately from fixture conformance.
+Run `cargo test -p age-plugin-phone-core --locked` for the Rust suite. The
+[client matrix](../../.github/workflows/ci.yml) also runs the external-client tests
+with pinned age and rage releases. [Package validation](../../scripts/check-package-layout.py)
+checks the frozen specification and eleven fixture hashes.
 
 ## Post-freeze tagged recipient extension
 

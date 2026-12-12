@@ -19,7 +19,7 @@ sidebar_position: 6
 
 在本地运行 `adb devices -l`。在目标手机上解决 `unauthorized`；存在多台设备时显式指定目标。先启动电脑配对，再点击 **Pair · USB**。标准 age 调用也需要在必要时设置 `AGE_PLUGIN_PHONE_ADB_SERIAL`。iOS 不能使用此路径。报告中不要包含设备序列号。
 
-## Wi-Fi 发现失败 {#wi-fi}
+## Wi-Fi
 
 1. 保持正确的手机应用可见。新配对点击 **Pair · Wi-Fi**，自动监听仅用于已有配对。解密时，在拥有该存根对应身份的手机上启用 **Wi-Fi auto-listen**。
 2. 检查设备是否处于可互通的私有 IPv4 网络。即使 SSID 相同，访客隔离、VLAN、VPN 路由和防火墙策略也可能阻止发现。
@@ -32,7 +32,7 @@ age-plugin-phone wifi-doctor --identity-stub '<identity-stub-path>'
 
 手机等待新配对时使用第一条，已有配对使用第二条。命令不创建配对或解包请求。退出码 0 表示恰好一个匹配来源，非零表示失败。多个响应属于错误，不能任意挑选一部手机。
 
-Windows 可使用 Beta 3 ZIP 中位于可执行文件旁的 `windows-wifi-firewall.ps1`，或匹配源码版本的该脚本。在 PowerShell 中选定实际安装的可执行文件与物理接口：
+Windows 可使用对应版本 ZIP 中位于可执行文件旁的 `windows-wifi-firewall.ps1`，或匹配源码版本的该脚本。在 PowerShell 中选定实际安装的可执行文件与物理接口：
 
 ```powershell
 Get-Command age-plugin-phone.exe -All | Select-Object Source
@@ -60,6 +60,8 @@ $helper = '<absolute-path-to-windows-wifi-firewall.ps1>'
 ```
 
 移除后应报告 `Present=False`。规则存在不代表有效策略允许流量。如出站 UDP 47141/TCP 47140 受限，请联系网络管理员。仅凭发现超时不能确认防火墙故障。
+
+入站发现响应的**远端** UDP 端口是 47141，电脑的本地端口由系统临时分配。移动 EXE 或切换接口后，用旧路径及接口移除原规则，再检查新规则。发现成功后若 TCP 连接失败，检查手机是否仍在前台、一次性监听是否已过期，以及出站 TCP 47140。端口探测会消耗等待中的一次性连接，请使用 `wifi-doctor` 检查发现。
 
 ## 配对中断或私有状态不可用
 

@@ -1,4 +1,9 @@
-"""Owner-operated iOS Wi-Fi restart/replay probe. See docs/protocol-v2-g3-acceptance-plan.md."""
+"""Owner-operated iOS Wi-Fi restart/replay probe.
+
+Use disposable ciphertext, the expected SHA-256 of its decrypted output, the paired
+identity and a new report path. Keep the phone available for manual cancellation,
+app restart and fresh verification.
+"""
 import argparse
 import contextlib
 from datetime import datetime, timezone

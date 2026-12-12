@@ -6,7 +6,7 @@ Owner-assisted synthetic-data regression for one verified Windows/Android candid
 Run after independent signature verification and fresh, full-fingerprint managed setup.
 Never run under Start-Transcript. Only the JSON report is intended for shared evidence.
 The script never confirms pairing, performs phone authentication, edits replay state,
-installs an APK, changes firewall rules, or deletes a pairing. See docs/beta2-harness.md.
+installs an APK, changes firewall rules, or deletes a pairing. See scripts/p1/README.md in the matching source checkout.
 #>
 [CmdletBinding()]
 param(
@@ -307,7 +307,7 @@ function Invoke-MinimalAcceptance {
         $report.rows.Add(@{ case = $stage; result = 'failed-or-unobserved'; category = $category })
         $report.status = 'failed'
         # Original exceptions/command arguments may contain private paths; never put them in evidence.
-        throw "Minimal acceptance stopped at $stage ($category). Preserve this failed report; follow the checklist for diagnosis and a fresh run."
+        throw "Minimal acceptance stopped at $stage ($category). Review the failed case and use a new report path for a fresh run. See scripts/p1/README.md in the source checkout."
     } finally {
         foreach ($planned in $plannedCases) {
             if ($planned -notin @($report.rows | ForEach-Object { $_.case })) {
@@ -337,7 +337,7 @@ function Invoke-MinimalAcceptance {
         } finally { $reportStream.Dispose() }
     }
     if ($report.status -ne 'passed-minimal-unwrap-only') { throw 'Synthetic-file cleanup failed; see local report.' }
-    Write-Host 'Minimal unwrap checks passed. Pairing UI, upgrade, signature, and official cleanup checklist rows remain separate gates.'
+    Write-Host 'Minimal unwrap checks passed. Check signatures, pairing UI, upgrades and cleanup separately as described in docs/release-signing.md in the source checkout.'
 }
 
 if ($MyInvocation.InvocationName -ne '.') { Invoke-MinimalAcceptance }

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       expected_commit:
-        description: Full immutable candidate commit SHA; must equal the workflow checkout
+        description: Full protected main SHA with successful push CI
         required: true
         type: string
       acceptance_only:
@@ -19,6 +19,9 @@ permissions:
 jobs:
   metadata:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       release_version: ${{ steps.version.outputs.release_version }}
       candidate_commit: ${{ steps.version.outputs.candidate_commit }}
@@ -32,8 +35,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
-          test "$EXPECTED_COMMIT" = "$GITHUB_SHA"
+          python3 -B scripts/release/check_signing.py
           case "$ACCEPTANCE_ONLY" in
             true|false) ;;
             *) echo "::error::Invalid acceptance-only mode"; exit 1 ;;
@@ -273,8 +275,7 @@ jobs:
           $releaseChannel = ($releaseVersion -split '-')[1].Split('.')[0]
           $packageName = "age-plugin-phone-$releaseVersion-windows-x64-$releaseChannel-test-signed.zip"
           $package = "target/release/$packageName"
-          $releaseNotes = "docs/releases/v$releaseVersion.md"
-          Compress-Archive -Path target/release/age-plugin-phone.exe,README.md,CHANGELOG.md,SECURITY.md,LICENSE,$releaseNotes,docs/windows-beta-quickstart.md,docs/windows-wifi.md,scripts/windows-wifi-firewall.ps1,scripts/windows-minimal-acceptance.ps1,docs/beta-readiness.md -DestinationPath $package
+          ./scripts/package-windows.ps1 -Version $releaseVersion -DestinationPath $package
           $exeHash = (Get-FileHash target/release/age-plugin-phone.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           $packageHash = (Get-FileHash $package -Algorithm SHA256).Hash.ToLowerInvariant()
           "$exeHash  age-plugin-phone.exe" | Set-Content -Encoding utf8NoBOM target/release/SHA256SUMS.txt
@@ -433,6 +434,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -445,9 +447,12 @@ jobs:
           path: ${{ runner.temp }}/alpha-release-artifacts
       - name: Verify and stage release assets
         env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
           RELEASE_VERSION: ${{ needs.metadata.outputs.release_version }}
           CANDIDATE_COMMIT: ${{ needs.metadata.outputs.candidate_commit }}
         run: |
+          python3 -B scripts/release/check_signing.py
           test "$(git rev-parse HEAD)" = "$CANDIDATE_COMMIT"
           scripts/prepare-alpha-release-publish.sh \
             "$RUNNER_TEMP/alpha-release-artifacts" \
@@ -482,10 +487,11 @@ jobs:
             test "$(jq --raw-output .isDraft "$RUNNER_TEMP/existing-release.json")" = true
             expected_provenance="$(grep --fixed-strings '<!-- age-plugin-phone-alpha-provenance:' "$RUNNER_TEMP/alpha-release-body.md")"
             test -n "$expected_provenance"
-            jq --raw-output .body "$RUNNER_TEMP/existing-release.json" | grep --fixed-strings --quiet "$expected_provenance"
+            jq --raw-output .body "$RUNNER_TEMP/existing-release.json" | grep --fixed-strings "$expected_provenance" >/dev/null
           else
             gh release create "$tag" \
               --verify-tag \
+              --target "$CANDIDATE_COMMIT" \
               --draft \
               --prerelease \
               --title "$tag developer prerelease" \
@@ -522,5 +528,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ needs.metadata.outputs.release_version }}
+          CANDIDATE_COMMIT: ${{ needs.metadata.outputs.candidate_commit }}
         run: |
+          test "$(git ls-remote origin "refs/tags/v$RELEASE_VERSION^{}" | awk 'NR == 1 { print $1 }')" = "$CANDIDATE_COMMIT"
           gh release edit "v$RELEASE_VERSION" --draft=false --prerelease

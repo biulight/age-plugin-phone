@@ -9,12 +9,13 @@ The workflow uses two protected GitHub environments. `alpha-release` contains th
 configuration and is used only by the Windows and Android signing jobs. `alpha-release-publish`
 has the same required-reviewer protection but **no signing secrets or variables**; it is used only
 to promote a physically verified candidate. Configure both environments before dispatching a
-candidate. Only dispatch the workflow from an immutable commit selected for the release candidate.
+candidate. Both signing modes require a protected `main` dispatch and successful
+push CI for the exact checkout.
 
 ## Signed Android acceptance build
 
-For an in-place phone acceptance update, dispatch `alpha-release.yml` on the reviewed candidate
-ref with its full `expected_commit` and `acceptance_only=true`. This mode validates the checkout
+For an in-place phone acceptance update, dispatch `alpha-release.yml` on `main`
+with its full `expected_commit` and `acceptance_only=true`. This mode validates the checkout
 SHA and manifest versions, builds only Android using the existing `alpha-release` signing
 configuration, and uploads a 30-day `android-acceptance` Actions artifact. Windows and publication
 jobs are skipped; no tag or GitHub release is created. The default remains the existing release
@@ -201,19 +202,46 @@ If the application is later distributed through Google Play App Signing, documen
 PKCS#12 key is the resettable upload key or the app signing key. Never assume that the upload APK
 certificate and the certificate on a Play-delivered APK are identical.
 
-## Alpha candidate dispatch, physical gate, and publication
+## Device checks by release scope
 
-This is the only Alpha publication path:
+For maintenance releases, verify the signed artifacts together using disposable data.
+Check the affected paths, including installation or in-place upgrade, preservation of
+the pairing, decryption of retained and new files, cancellation with no output,
+a fresh prompt on retry and independent recovery. When pairing or cleanup changes,
+exercise the full fingerprint comparison and exact-target cleanup on a disposable pairing.
+The [Windows/Android harness](../scripts/p1/README.md) covers a subset of these checks.
 
-For the owner-only alpha.4 developer prerelease, use the
-[exact-package candidate checklist](alpha.4-acceptance-checklist.md), including the minimum script
-and manual UI, upgrade and cleanup rows. The full `alpha-matrix.md` remains the gate for broader
-use; deferred public-Alpha rows are not required for this owner-only publication and are never
-reported as passed by the minimum regression.
+For tagged recipients, coordinate compatible desktop and mobile builds. Check the
+default `phone` path, legacy `p256tag` and any newly supported format with the
+appropriate age and rage clients. Before broadening tag support, verify fresh
+authorization on Android StrongBox and iOS Secure Enclave separately. Include
+timeouts, backgrounding, wrong-device rejection, restart and replay, and mixed
+phone/SE identities where only the matching plugin should prompt.
 
-1. Commit the Alpha candidate. Its full 40-character commit SHA, all three application manifests,
-   and `docs/releases/vVERSION.md` must agree on one `X.Y.Z-alpha.N` version.
-2. From that exact commit, manually dispatch `Publish test-signed prerelease`, supplying the
+Client interoperability, native device behavior and caller integration are distinct
+claims. Test each advertised integration through that caller. Limit release notes to
+the verified scope and document user-facing restrictions. See the
+[roadmap](roadmap.md#before-expanding-support) for wider rollout criteria.
+
+## Windows ZIP contents
+
+The ZIP contains the signed executable, `LICENSE`, `vVERSION.md`, the Windows quick start
+and Wi-Fi guide, and both PowerShell helpers. Use absolute links to the published manual
+in release notes so they also work from the extracted ZIP. Describe candidate-specific
+compatibility and upgrade requirements in the versioned notes. The public manual tracks
+published releases.
+
+## Candidate dispatch, device checks and publication
+
+From Beta 4 onward, use one full commit SHA for signing, the annotated tag, the
+GitHub prerelease and all four crates. Keep `main` at that commit until publication
+finishes. Do not carry over artifacts or device results from another build.
+
+1. Prepare the version and user-facing `docs/releases/vVERSION.md` on `dev`.
+   Merge into protected `main` and wait for the full push CI workflow to succeed.
+   Record the resulting `main` SHA. Run the [registry preflight](crates-io-release.md#dispatch-a-preflight)
+   with that SHA and version before publication.
+2. On `main`, manually dispatch `Publish test-signed prerelease`, supplying the
    same full SHA in `expected_commit`. The preflight rejects a branch snapshot that is not that SHA,
    inconsistent manifests, a missing release note, or an existing tag or GitHub release.
 3. Approve the `alpha-release` signing jobs only after reviewing the candidate and workflow.
@@ -221,15 +249,18 @@ reported as passed by the minimum regression.
    are retained for 30 days.
 4. While the `alpha-release-publish` job waits for its separate approval, download the Windows and
    Android artifacts from **that same workflow run**. Independently check the hashes and recorded
-   certificate identities, label the Windows package test-signed, and complete the physical rows
-   required by the declared release scope against those exact packages: the alpha.4 checklist for
-   this owner-only developer prerelease, or the complete `alpha-matrix.md` for broader Alpha use.
+   certificate identities, label the Windows package test-signed, and complete the applicable
+   [device checks](#device-checks-by-release-scope) against those exact packages.
 5. Only after the physical regression passes, approve `alpha-release-publish`. That job has only
-   `contents: write`; it cannot read signing credentials. It rechecks the candidate commit,
-   version, run/attempt agreement, APK/ZIP hashes, certificate fingerprints, ZIP contents, and the
-   Windows in-memory private-root-only trust record. It then creates the annotated `vVERSION` tag,
+   `contents: write` and `actions: read`. It rechecks the candidate commit, full push CI,
+   version, run/attempt agreement, APK/ZIP hashes, certificate fingerprints,
+   ZIP integrity, the executable hash and the Windows in-memory private-root-only
+   trust record. It then creates the annotated `vVERSION` tag,
    creates a draft prerelease, uploads the six verified assets, rechecks their remote SHA-256
    digests, and only then makes the prerelease public.
+6. After the signing workflow completes successfully, use the same SHA and version
+   for [crates.io publication](crates-io-release.md#normal-publication). If `main`
+   has moved, stop and resolve the mismatch before proceeding.
 
 Do not manually create or move the final tag, create a release, upload release assets, or mix
 packages/evidence from different workflow runs or attempts. A failure before public release remains
@@ -240,16 +271,3 @@ Each job records the immutable commit, workflow run and attempt, signing certifi
 artifact hashes, and verification output. Release evidence must not contain private keys, passwords,
 keystore contents, key aliases, raw protocol messages, QR contents, stanza bodies, file keys,
 plaintext, device serials, or private state paths.
-
-## Native tag candidate gate
-
-The optional tag implementation is tracked in [candidate evidence](tagged-recipient-evidence.md)
-and [ADR 0026](adr/0026-native-tagged-recipients.md). Desktop, Android and iOS must support
-p256tag in the same compatible release batch. Preserve protocol v2 pairing and replay state;
-phone remains the default. Age v1.3.2/rage 0.12.1 software interoperability does not satisfy
-StrongBox/Secure Enclave physical authorization, cancellation, timeout, lifecycle, wrong-device,
-upgrade, independent recovery or mixed phone/SE prompt tests. Run those on exact candidate
-artifacts and record hashes before advertising tag support. Unrun hardware rows are unverified.
-Shine acceptance is separate and does not authorize a plugin-specific application interface.
-Signing, uploading and publication require their own authorization; this implementation does not
-perform them or expand production support.

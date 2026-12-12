@@ -11,6 +11,7 @@ import zipfile
 REPOSITORY = 'biulight/age-plugin-phone'
 CI_PATH = '.github/workflows/ci.yml'
 RELEASE_PATH = '.github/workflows/crates-release.yml'
+SIGNING_PATH = '.github/workflows/alpha-release.yml'
 
 
 class Stop(Exception):
@@ -72,7 +73,7 @@ def validate_run(run, workflow, sha, event, path):
 
 def ci_gate(api, sha):
     workflow = api.get('/actions/workflows/ci.yml')
-    runs = api.pages('/actions/workflows/ci.yml/runs?head_sha=' + sha + '&event=push', 'workflow_runs')
+    runs = api.pages('/actions/workflows/ci.yml/runs?head_sha=' + sha + '&branch=main&event=push', 'workflow_runs')
     require(bool(runs), 'ci-missing')
     # Latest run for this exact SHA: an old success cannot hide a newer failure/rerun.
     run = api.get('/actions/runs/' + str(max(runs, key=lambda r: r['id'])['id']))
@@ -90,6 +91,39 @@ def candidate_gate(sha, actual, version, expected_version, context, protected):
     require(context['repository'] == REPOSITORY and context['event'] == 'workflow_dispatch'
             and context['ref'] == 'refs/heads/main', 'untrusted-dispatch')
     require(protected, 'main-not-protected')
+
+
+def dispatch_gate(api, expected, actual, version, expected_version):
+    context = {k: os.environ.get(v, '') for k, v in dict(sha='GITHUB_SHA', repository='GITHUB_REPOSITORY',
+               event='GITHUB_EVENT_NAME', ref='GITHUB_REF').items()}
+    main = api.get('/branches/main')
+    candidate_gate(expected, actual, version, expected_version, context, main['protected'])
+    require(main['commit']['sha'] == actual, 'main-moved')
+    return ci_gate(api, actual)
+
+
+def published_release_gate(api, sha, version):
+    """Bind production crates to the published binaries, including the peeled tag."""
+    tag = 'v' + version
+    ref = api.get('/git/ref/tags/' + tag)['object']
+    require(ref['type'] == 'tag', 'annotated-tag-required')
+    annotated = api.get('/git/tags/' + ref['sha'])
+    target = annotated['object']
+    require(annotated['tag'] == tag and target['type'] == 'commit' and target['sha'] == sha,
+            'release-tag-mismatch')
+    release = api.get('/releases/tags/' + tag)
+    require(release['tag_name'] == tag and not release['draft'] and release['published_at'],
+            'release-not-published')
+    markers = [line for line in release['body'].splitlines()
+               if line.startswith('<!-- age-plugin-phone-alpha-provenance:')]
+    require(len(markers) == 1, 'release-provenance-count')
+    match = re.fullmatch(r'<!-- age-plugin-phone-alpha-provenance: commit=' + sha
+                         + r' run=([1-9][0-9]*) attempt=([1-9][0-9]*) -->', markers[0])
+    require(match, 'release-provenance-mismatch')
+    run = api.get('/actions/runs/' + match[1])
+    validate_run(run, api.get('/actions/workflows/alpha-release.yml'), sha, 'workflow_dispatch', SIGNING_PATH)
+    require(run['status'] == 'completed' and run['conclusion'] == 'success'
+            and int(match[2]) <= run['run_attempt'], 'signing-not-successful')
 
 
 def recovery(api, run_id, sha):

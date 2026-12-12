@@ -13,7 +13,7 @@ This is not protocol-freeze approval, hardware acceptance or release approval.
 - Reviewer: fresh-context Codex agent `/root/independent_v2_review`, explicitly authorized by the
   project owner for read-only review, with no participation in D3/D5 implementation and no further
   delegation. This is an independent agent review, not an external human audit or certification.
-- Review instructions and scope: [candidate packet](protocol-v2-candidate-review-2026-10-31.md).
+- Review instructions and scope: [candidate packet](https://github.com/biulight/age-plugin-phone/blob/6d88143bff0a5913057a55f279dd467377e44472/docs/protocol-v2-candidate-review-2026-10-31.md).
   The reviewer read repository security instructions, architecture, protocol and threat model;
   inspected the increment and relevant unchanged trust-path callers; and ran targeted checks.
 - The workspace was at documentation-only commit `58988035877f35dad2ad0a59097bd738062d9682`.
@@ -186,7 +186,7 @@ untracked-file hashes, HEAD and index were unchanged after review.
 ### Successor evidence binding — 2026-11-02
 
 The coordinator subsequently pinned merged source `41dd48d` in the
-[successor inventory](protocol-v2-candidate-review-2026-10-31.md#successor-candidate--2026-11-02).
+[successor inventory](https://github.com/biulight/age-plugin-phone/blob/6d88143bff0a5913057a55f279dd467377e44472/docs/protocol-v2-candidate-review-2026-10-31.md#successor-candidate--2026-11-02).
 Only six review/status documents differ from reviewed `431cf9f`; runtime/test bytes and all eleven
 fixtures are identical. Exact-source main CI passed all 11 jobs. This permits scoped reuse of O1
 closure and independent JVM results without changing the review above or claiming another

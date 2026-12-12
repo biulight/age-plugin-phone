@@ -1,6 +1,6 @@
 # ADR 0024: Four desktop publication packages
 
-Date: 2026-09-08. Status: implementation candidate; hardware acceptance pending.
+Decision adopted 2026-09-08.
 
 The baseline is `5da4b0bc8f3ca6f16f9be1b7430e923baad402b9`, version
 `0.1.0-alpha.4`. This decision changes internal Rust source APIs, not protocol
@@ -27,20 +27,17 @@ distinction. Business layers still own path layout, lock suffix, byte limits,
 canonical encoding, capacity, clock, scope and failure poisoning. This is not a
 new cross-platform storage abstraction or an authorization policy change.
 
-The four JSON vectors now live only in `crates/core/test-vectors`, with unchanged
+The public JSON vectors live only in `crates/core/test-vectors`, with unchanged
 SHA-256 hashes. Frozen old replay bytes and a separate old locator encoder are
 packaged with their tests. Historical ADR package names describe their original
 implementation; the mapping above supersedes their source locations, not their
 security claims or recorded evidence.
 
-All four packages retain the current version and Rust 1.88. Publication is manual,
-storage → core → keys → desktop. The mobile shell and Tauri plugin cannot publish.
+All four packages share their version and Rust 1.88 minimum. The registry publication
+order is storage → core → keys → desktop. The mobile shell and Tauri plugin cannot publish.
 The alternate-registry rehearsal changes only temporary registry metadata and
 permitted lock sources/checksums, and tests detached archives using Cargo 1.88.
 It never substitutes a fake crates.io source, skips package verification, or uploads.
 
-Future macOS hardware keys belong in the same keys package, after separate design
-and native acceptance. No empty backend, hardware claim, or software fallback is
-introduced. See the [PRD](../desktop-crates-refactor-prd.md),
-[release procedure](../crates-io-release.md) and
-[candidate evidence](../desktop-refactor-evidence.md).
+The macOS Secure Enclave bridge also lives in the keys package. See
+[ADR 0025](0025-macos-secure-enclave-m0.md) and the [release procedure](../crates-io-release.md).

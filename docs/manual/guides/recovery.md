@@ -61,6 +61,14 @@ age-plugin-phone remove-orphaned-desktop-state --locator '<absolute-locator-path
 
 Never use a wildcard or guess by the desktop label. This command does not find/delete public stubs or revoke the phone. Prefer stub-based cleanup whenever possible. On macOS, removal of local key references is not proof that every copied reference on the same Mac is destroyed; phone-side revocation is authoritative.
 
+On macOS, cleanup of a pairing at `setup`-managed paths can proceed after full
+fingerprint confirmation in some cases of missing or partial key metadata or
+unavailable replay state. For custom `pair` paths, starting cleanup requires valid
+key metadata and a matching replay store. If state is busy, shared with another
+pairing or of uncertain ownership, stop and preserve the files and cleanup journal.
+Interrupted explicit pairing uses the same `setup --resume` and `setup --cleanup`
+commands described above.
+
 ## Replace a device or delete the phone identity
 
 New pairing does not recover old phone v2 ciphertext. Old tag ciphertext may remain accessible through a newly confirmed pairing to the same surviving phone identity; lost hardware keys are not restored. Before retiring either endpoint:

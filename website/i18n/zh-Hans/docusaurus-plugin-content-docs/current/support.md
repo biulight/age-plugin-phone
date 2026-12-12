@@ -15,7 +15,16 @@ sidebar_position: 2
 | iOS | 已有 iOS 17+ 开发设备群组，使用 Secure Enclave 与 Face ID/Touch ID | 不提供外部 iOS 安装包或 TestFlight 分发；不支持 Developer USB |
 | Linux 桌面 | 本 Beta 没有受支持的手机解密配置路径 | 可移植构建或测试不能证明桌面硬件密钥支持 |
 
-macOS 的已记录基线为运行 macOS 26.6.2 的 MacBookPro18,3。Windows/Android 和 macOS/Android 的 Developer USB、前台 Wi-Fi 有限定范围的记录；iPhone 群组使用前台 Wi-Fi。这些观察不能证明所有组合通过验收。Beta 3 签名包的真机验收覆盖一台 Windows 电脑和一台三星手机。已测场景与升级限制见[版本与已知限制](reference/releases.md)。
+## 常用测试设备
+
+| 平台 | 项目使用的设备 |
+| --- | --- |
+| Android | 三星 SM-F9660（Android 16） |
+| iOS | iPhone 15 Pro |
+| Windows | Windows 11 x64 电脑，配备 TPM 2.0 |
+| macOS | Apple Silicon MacBook Pro（MacBookPro18,3，已测 macOS 26.6.2） |
+
+升级已有配对前，参见[版本与已知限制](reference/releases.md)。
 
 ## 工具与访问条件
 

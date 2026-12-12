@@ -83,22 +83,17 @@ path layout, replay policy and guard invalidation stay in their business layers.
 `platform-storage::windows::network` is a separately named IPv4 enumeration helper.
 The public vectors are packaged solely in `crates/core/test-vectors`. Desktop and
 core forbid unsafe code; platform FFI remains subject to `unsafe_op_in_unsafe_fn`.
-The subsequent macOS PR 2 adds a CryptoKit Secure Enclave backend in platform keys:
+macOS uses a CryptoKit Secure Enclave backend in platform keys:
 separate operation wrappers, a statically compiled Swift bridge, and signed `APSE2`
 metadata owned by desktop. Reopening verifies both references, public keys, desktop ID
 binding and private operations; `APDK2` software state is rejected on macOS. Unit fixtures
 use test-only software keys. No ordinary feature or environment variable enables a
-macOS software fallback. The subsequent M2 implementation adds descriptor-relative private storage and
-persistent replay pending markers. M3 now shares managed setup/resume, journals confirmed
+macOS software fallback. macOS uses descriptor-relative private storage and
+persistent replay pending markers. The desktop shares managed setup/resume, journals confirmed
 commits, and provides exact incomplete-setup, normal and orphan cleanup with native storage.
 macOS cleanup verifies metadata without requiring private hardware operations, refuses
-shared state, and validates exact journal paths and replay locks. Phone lifecycle acceptance
-and remaining M2 acceptance gates remain open; this is not a complete macOS support declaration.
-Desktop snapshot freshness is a shared Windows/macOS limitation deferred to a
-[later POC](desktop-replay-rollback-poc.md), not a Mac-only current gate.
-See [the M1 implementation record](macos-m1-evidence.md) and
-[the M2 implementation/remaining-gates record](macos-m2-evidence.md) and
-[the M3 setup record](macos-m3-evidence.md).
+shared state, and validates exact journal paths and replay locks. Windows and macOS share the
+[desktop restore limitation](threat-model.md#desktop-replay-persistence-and-restore-boundary).
 
 ## Pairing and replay state
 
@@ -153,7 +148,7 @@ are rejected as ambiguous; duplicate pairings for one key select the first input
 Android and iOS perform standard RFC 9180 HPKE Open after durable request consumption and fresh
 hardware authorization. The existing request, response, replay and transport boundaries are
 unchanged. No second private attempt follows a selected tag's failure. See the
-[workflow](tagged-recipient-quickstart.md) and [platform evidence](tagged-recipient-evidence.md).
+[recipient guide](manual/guides/recipients.md).
 
 ## Transport strategy
 
