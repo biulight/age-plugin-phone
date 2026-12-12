@@ -2,9 +2,9 @@
 
 ## Tagged recipient compatibility
 
-The next release needs coordinated desktop and phone support for `p256tagv2`, used by
-age 1.4 and rage 0.13. Existing `p256tag` files and paired `phone` recipients must
-remain usable after upgrading. See the [protocol](protocol.md) for the extension and
+Beta 4 added support for `p256tagv2` from age 1.4.0 and rage 0.13.0 on both
+desktop and phone. Future releases must preserve access to legacy `p256tag` files
+and paired `phone` recipients. See the [protocol](protocol.md) for the extension and
 the [version guide](manual/reference/releases.md) for released client compatibility.
 
 ## Platform issues to investigate

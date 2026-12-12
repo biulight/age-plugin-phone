@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # 命令与环境变量
 
-本参考适用于 **0.1.0-beta.3**。公开选项以 CLI 定义为准；日常使用优先选择托管的 `setup`。运行 `age-plugin-phone --help` 或 `age-plugin-phone <command> --help` 查看用法。不带子命令执行等同于 `status`。
+本参考适用于 **0.1.0-beta.4**。公开选项以 CLI 定义为准；日常使用优先选择托管的 `setup`。运行 `age-plugin-phone --help` 或 `age-plugin-phone <command> --help` 查看用法。不带子命令执行等同于 `status`。
 
 ## 常用命令
 
@@ -20,7 +20,9 @@ sidebar_position: 1
 | `remove-desktop-state` | 必填 `--identity-stub PATH` | 确认完整指纹后，破坏性清理确切配对 |
 | `remove-orphaned-desktop-state` | 必填 `--locator PATH` | 破坏性清理孤立状态；要求受保护根目录直接子级中的规范定位文件 |
 
-清理前阅读[恢复指南](../guides/recovery.md)。`ble` 是不可用的保留选项。`status` 的可用性提示不代表通过真机验收。
+在 Beta 4 中，`status` 输出的 `tagged_recipient` 一行会列出 `p256tag` 和 `p256tagv2`。这只反映桌面端的支持情况，还需单独检查手机应用版本。`status` 的输出不代表通过真机验收。
+
+清理前阅读[恢复指南](../guides/recovery.md)。`ble` 是不可用的保留选项。
 
 ## Setup JSON
 
@@ -62,4 +64,4 @@ sidebar_position: 1
 
 ADB 与 Wi-Fi 提示不能组合。显式连接提示可能跳过自动发现，且必须符合所选连接方式。不要用空值或错误格式清除覆盖，应删除环境变量。不要为更换配置根目录而移动或恢复插件状态；请参阅[恢复指南](../guides/recovery.md)。
 
-多台 Android 设备时，PowerShell 使用 `$env:AGE_PLUGIN_PHONE_ADB_SERIAL = "SERIAL"`，完成后用 `Remove-Item Env:AGE_PLUGIN_PHONE_ADB_SERIAL` 删除。macOS 可为单次命令赋值，例如 `AGE_PLUGIN_PHONE_ADB_SERIAL=SERIAL age -d -i phone-identity.txt -o recovered.txt example.age`。在本地替换 `SERIAL`，不要将序列号写入公开报告。
+连接多台 Android 设备时，在 PowerShell 中执行 `$env:AGE_PLUGIN_PHONE_ADB_SERIAL = "SERIAL"`，完成后用 `Remove-Item Env:AGE_PLUGIN_PHONE_ADB_SERIAL` 清除设置。macOS 可为单次命令赋值，例如 `AGE_PLUGIN_PHONE_ADB_SERIAL=SERIAL age -d -i '<identity-stub-path>' -o recovered.txt example.age`。将 `<identity-stub-path>` 替换为 `setup` 输出的公开身份存根路径，将 `SERIAL` 替换为目标设备的序列号。不要公开序列号。

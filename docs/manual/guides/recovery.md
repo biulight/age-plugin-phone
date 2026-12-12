@@ -23,7 +23,13 @@ recovery procedure.
 
 ## Upgrade without replacing the pairing
 
-Install the compatible desktop version and matching phone release while preserving app data and desktop state. For Beta 3, update the desktop first and then update Android in place. The tested upgrade started from a locally built Beta 2 APK. An upgrade from the exact published Beta 2 APK remains unverified. Test phone and recovery decryption after updating. Do not uninstall the phone app to resolve a signing conflict, clear its data, or create a replacement identity as a troubleshooting step.
+When upgrading from Beta 3 to Beta 4, keep your protocol v2 pairing, desktop state, public identity stub, phone keys and tag address. You can keep using your existing files without re-encrypting them.
+
+1. Disconnect the phone and open a retained test file with the independent recovery identity. If that fails, stop before updating.
+2. Check the [Beta 4 packages](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.4) against their checksums and signature records. Keep the Windows private test root out of the system trust store.
+3. Update the desktop plugin first. In the shell where you run age, check that `age-plugin-phone --version` reports `0.1.0-beta.4`.
+4. Install the Android APK over the existing app. If Android reports a signing conflict, stop. Do not uninstall the app, clear its data or create a replacement identity.
+5. Reconnect the phone. Open a test file using the existing pairing and fresh phone verification. Then disconnect the phone and open the same file with the independent recovery identity.
 
 `cargo uninstall age-plugin-phone` removes the executable, not pairing state. Reinstallation does not restore lost hardware keys. Do not restore replay files from an older snapshot, copy pairing state through a device migration tool, or delete pending markers to make a request work. Windows and macOS do not guarantee detection of older valid desktop replay snapshots.
 

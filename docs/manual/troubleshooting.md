@@ -69,7 +69,9 @@ Do not overwrite an existing stub. Use [resume or cleanup](guides/recovery.md) f
 
 ## Tag decryption fails
 
-Check the client used for encryption. For a tag address, age 1.4.0 and rage 0.13.0 produce files that Beta 3 cannot open through the phone. Use a recovery identity included during encryption. For legacy tagged files, keep the original stub and check the paired desktop and phone. See [recipient choices](guides/recipients.md).
+Check which client encrypted the file. For a P-256 tag address, age 1.4.0 and rage 0.13.0 write `p256tagv2`. Run `age-plugin-phone --version` in the shell where you use age and check the phone app version separately. Both need Beta 4. If either still runs Beta 3, [upgrade in place](guides/recovery.md) or use a recovery identity included at encryption.
+
+For legacy `p256tag` files, check that you are using the original public stub, paired desktop and phone identity. Switching the default recipient cannot change an existing file. See [recipient choices](guides/recipients.md).
 
 ## Report an unresolved problem
 

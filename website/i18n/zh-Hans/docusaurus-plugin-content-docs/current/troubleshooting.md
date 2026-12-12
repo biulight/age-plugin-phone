@@ -69,7 +69,9 @@ $helper = '<absolute-path-to-windows-wifi-firewall.ps1>'
 
 ## Tag 解密失败
 
-先检查加密时使用的客户端。对 tag 地址，age 1.4.0 和 rage 0.13.0 生成的文件无法通过 Beta 3 手机端解密，请使用加密时加入的恢复身份。对于旧版 tag 文件，保留原存根并检查已配对电脑与手机。参见[收件人选择](guides/recipients.md)。
+先检查加密时使用的客户端。对 P-256 tag 地址，age 1.4.0 和 rage 0.13.0 会生成 `p256tagv2` 文件。在平时运行 age 的终端里执行 `age-plugin-phone --version`，并单独检查手机应用版本。两端都需要 Beta 4。若任一端仍是 Beta 3，请[原地升级](guides/recovery.md)，或使用加密时加入的恢复身份解密。
+
+对于旧的 `p256tag` 文件，请确认使用的是原公开身份存根、已配对的电脑和原手机身份。更改默认收件人不会改变已有文件。参见[收件人选择](guides/recipients.md)。
 
 ## 报告未解决的问题
 

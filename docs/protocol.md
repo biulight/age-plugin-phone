@@ -165,7 +165,7 @@ pairing and one-time response session. A new pairing to the same surviving phone
 therefore access old tag ciphertext; the phone v2 replacement restriction below applies to phone
 v2 ciphertext. No automatic migration or state re-encoding occurs.
 
-### Additive P-256 tag revision (unreleased)
+### Additive P-256 tag revision (Beta 4)
 
 The desktop and mobile endpoints also accept `p256tagv2` under the existing pairing and
 suite 1 envelope. The stanza name is signed along with both arguments and the body. Use
@@ -178,10 +178,12 @@ HPKE parameters are as above. Dispatch exclusively on the stanza name. The froze
 This extension follows the released [age 1.4.0](https://github.com/FiloSottile/age/blob/v1.4.0/tag/tag.go)
 and [rage 0.13.0](https://github.com/str4d/rage/blob/v0.13.0/age/src/native/tag.rs)
 implementations. The corresponding [C2SP revision](https://github.com/C2SP/C2SP/pull/402) is a proposal.
-Install capable desktop and phone builds before decrypting new tagged files. An older desktop ignores
-the new name at the age boundary and an older phone rejects it inside a signed request. The
-address, keys, pairing and all existing files can be retained. Every successful phone open still
-requires fresh native verification. Beta 3 supports only the legacy tagged format.
+
+Both the desktop plugin and phone app need Beta 4 to open `p256tagv2`. Beta 3 supports only
+`p256tag` for tag recipients. Its desktop ignores the new stanza name at the age boundary,
+and its phone rejects it inside a signed request. The new format requires no change to the
+address, keys, public identity stub or pairing. Existing ciphertext needs no conversion. Every successful
+phone unwrap still requires fresh native verification.
 
 The separate `age1tagpq1…` recipient requires an ML-KEM-768 key as well as P-256 and hybrid
 decapsulation. Current identity provisioning and hardware operations supply only P-256.
@@ -219,9 +221,10 @@ old ciphertext usable through the new pairing. [`ADR 0017`](adr/0017-lifecycle-a
 requires an independent recipient to recover and re-encrypt retained data; it never migrates a
 private key or replay scope.
 
-Beta 1 and Beta 2 predate the frozen baseline. Beta 3 targets the frozen baseline. Beta 1 (`c73b289`) and Beta 2 (`e08d631`) both use
-protocol v2, suite 1; Beta 2 does not change the protocol. Their product stage is **limited
-technical testing**. The policy below applies to **prerelease versions before protocol freeze**;
+Beta 3 and Beta 4 target the frozen baseline. Beta 1 (`c73b289`) and Beta 2 (`e08d631`) predate it.
+Both earlier releases use protocol v2, suite 1. Beta 2 did not change the protocol.
+All four releases are for **limited technical testing**.
+The policy below applies to **prerelease versions before protocol freeze**;
 it does not relabel Beta as Alpha or establish production-secret support.
 
 ### Prerelease compatibility policy
