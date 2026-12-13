@@ -10,7 +10,7 @@ Before installing, check whether your computer and phone combination is supporte
 | Platform | Status | Requirements and limits |
 | --- | --- | --- |
 | **Windows** | Beta | Windows 11 (or later) x64 with TPM 2.0 and Microsoft Platform Crypto Provider. Install from the test-signed ZIP or build from source. Windows Server and software-key fallbacks are not supported. |
-| **macOS** | Experimental | Apple Silicon Mac with Secure Enclave, built from source. macOS 14+ is required to compile; physical testing covers current macOS on Apple Silicon. Intel/T2 Macs are unverified. |
+| **macOS** | Experimental | Apple Silicon Mac with Secure Enclave, built from source. The minimum deployment target is macOS 14. See the tested configuration below. Intel/T2 Macs are unverified. |
 | **Android** | Beta | Signed ARM64 APK. Requires StrongBox (P-256) security hardware and strong biometrics (fingerprint or secure face unlock). A recent Android version alone does not guarantee StrongBox support. |
 | **iOS** | Not publicly available | Internal development testing only (iOS 17+ with Secure Enclave and Face ID/Touch ID). No App Store or TestFlight distribution; Developer USB is unavailable. |
 | **Linux desktop** | Not supported | No supported hardware-backed desktop setup path in this beta. |
@@ -19,11 +19,11 @@ Before installing, check whether your computer and phone combination is supporte
 
 ### Quick check before installing
 
-- **Windows**: Confirm you are on Windows 11 (or later) 64-bit with TPM 2.0 enabled (most Windows 11 PCs already have it).
-- **macOS**: Confirm you have an Apple Silicon Mac (M-series chip) with Touch ID or Secure Enclave.
-- **Android**: Make sure your phone has a screen lock and strong biometrics enrolled in system settings. Most flagship and mid-to-high-end Android phones from recent years include StrongBox, and Lumekey will verify it automatically after you install it.
+- **Windows**: Confirm you are on Windows 11 or later on an x64 PC with TPM 2.0 enabled.
+- **macOS**: Confirm you have an Apple Silicon Mac (M-series chip) with Secure Enclave.
+- **Android**: Make sure your phone has a screen lock and strong biometrics enrolled in system settings. Check StrongBox support by creating an identity in Lumekey on first use.
 
-### Automatic check after installing
+### Checks after installation
 
 - **Windows**: Run `age-plugin-phone status` after [installing on Windows](installation/windows.md). It performs a read-only check for Windows 11 x64, TPM 2.0, and Microsoft Platform Crypto Provider.
 - **macOS**: Run `age-plugin-phone status` after [installing on macOS](installation/macos.md) to inspect host details; `status` does not create keys, so Secure Enclave usability is confirmed during pairing.
@@ -31,7 +31,7 @@ Before installing, check whether your computer and phone combination is supporte
 
 ## Devices tested by the project
 
-Published packages are verified on the hardware below and do not certify every device model.
+The project uses the devices below for testing. The Beta 5 Windows and Android release packages were tested together on the Windows PC and Samsung phone. iPhone testing used a development build.
 
 | Platform | Test device |
 | --- | --- |

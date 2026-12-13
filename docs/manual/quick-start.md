@@ -25,8 +25,8 @@ age-plugin-phone setup --label "My PC" --transport adb
 
 **Verify and confirm the 64-character fingerprint:**
 
-1. Compare **all 64 characters** shown on both screens (Lumekey splits them into four 16-character groups for easier reading; computer names are unverified). If any character differs, cancel immediately.
-2. Confirm in your phone's native biometric/PIN dialog.
+1. Compare **all 64 characters** of the pairing fingerprint on both screens. Computer names are unverified. If any character differs, cancel immediately.
+2. Only after a full match, tap **Fingerprints match** in Lumekey’s native pairing dialog.
 3. Within 5 minutes, enter the 64-character lowercase hexadecimal fingerprint **without spaces** in your computer's terminal (after verifying every character matches your phone, you may type it or copy-paste the continuous string from the terminal).
 
 Save the printed `Public identity stub` path and `Recipient` address. By default, `setup` saves your stub under `%LOCALAPPDATA%\age-plugin-phone` (Windows) or `~/Library/Application Support/age-plugin-phone` (macOS), and you can reprint the recipient anytime with `age-plugin-phone recipients -i "<identity-stub-path>"`. If setup stops partway through, follow [Recover interrupted setup](guides/recovery.md).

@@ -12,8 +12,8 @@ Before changing devices, upgrading, or deleting state, verify that an **independ
 | Situation | Impact on existing files | What to do |
 | --- | --- | --- |
 | **Upgrade Beta 3 or Beta 4 → Beta 5** | Existing `phone`, `p256tag`, and `p256tagv2` files stay readable | Update desktop first, then install the signed APK over the existing app ([steps below](#upgrade-in-place)). |
-| **Phone lost, reset, or Lumekey uninstalled** | Phone hardware key is permanently gone | Decrypt with your **independent recovery key**, then re-encrypt for a new pairing. Reinstalling Lumekey cannot restore old keys. |
-| **Computer lost, wiped, or replaced** | Old `phone` (`age1phone1…`) files need the independent recovery key; old `tag` (`age1tag1…`) files can still be opened after pairing a new computer to the same phone identity | Decrypt retained `phone` files with your recovery key and re-encrypt for the new pairing. |
+| **Phone lost, reset, or Lumekey uninstalled** | You cannot rely on access to the original phone key | Decrypt with your **independent recovery key**, then re-encrypt for a new pairing. Reinstalling Lumekey cannot restore old keys. |
+| **Computer lost, wiped, or replaced** | Old `phone` (`age1phone1…`) files need the independent recovery key; old `tag` (`age1tag1…`) files may remain accessible after pairing a new computer to the same surviving phone identity | Decrypt retained `phone` files with your recovery key and re-encrypt for the new pairing. |
 | **Second phone paired to the same computer** | Still depends on that single computer's hardware key | Does **not** replace an independent offline recovery key. |
 
 ## Before upgrading
@@ -88,4 +88,4 @@ Before retiring a phone or computer:
 2. Pair the new devices and re-encrypt to the new recipient plus your independent recovery key.
 3. Verify both phone decryption and independent recovery before revoking the old pairing or deleting the old phone identity.
 
-**Settings → My identity → Delete phone identity** removes **all** pairings and keys on that phone after native confirmation. To remove just one computer, use **Devices → Revoke pairing** instead. If a phone is lost, local computer cleanup does not revoke the phone. Updating recipients never revokes access to previously copied ciphertexts.
+**Settings → My identity → Delete phone identity** removes **all** pairings and keys belonging to that Lumekey identity after native confirmation. To remove just one computer, use **Devices → Revoke pairing** instead. If a phone is lost, local computer cleanup does not revoke the phone. Updating recipients never revokes access to previously copied ciphertexts.

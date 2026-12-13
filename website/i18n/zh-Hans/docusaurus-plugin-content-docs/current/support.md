@@ -9,8 +9,8 @@ sidebar_position: 2
 
 | 平台 | 当前状态 | 要求与限制 |
 | --- | --- | --- |
-| **Windows** | Beta 测试 | Windows 11（或更新版本）64 位系统，配备 TPM 2.0 与 Microsoft Platform Crypto Provider。可使用测试签名 ZIP 或从源码安装；不支持 Windows Server，也不回退到软件密钥。 |
-| **macOS** | 实验性 | 配备 Secure Enclave 的 Apple Silicon Mac，需从源码安装。编译最低要求为 macOS 14+，实机测试基于当前版本 macOS 与 Apple Silicon；Intel/T2 Mac 尚未验证。 |
+| **Windows** | Beta 测试 | Windows 11（或更新版本）x64 系统，配备 TPM 2.0 与 Microsoft Platform Crypto Provider。可使用测试签名 ZIP 或从源码安装；不支持 Windows Server，也不回退到软件密钥。 |
+| **macOS** | 实验性 | 配备 Secure Enclave 的 Apple Silicon Mac，需从源码安装。最低部署目标为 macOS 14，实测配置见下表。Intel/T2 Mac 尚未验证。 |
 | **Android** | Beta 测试 | 已签名的 ARM64 APK。需要设备具备 StrongBox（P-256）安全硬件并开启强生物识别（指纹或安全面容解锁）。仅满足 Android 系统版本不代表一定具备 StrongBox。 |
 | **iOS** | 暂未公开分发 | 仅限内部开发测试（iOS 17+，使用 Secure Enclave 与 Face ID/Touch ID）。暂无 App Store 或 TestFlight 安装包，不支持开发者 USB。 |
 | **Linux 桌面** | 暂不支持 | 当前 Beta 尚未提供受支持的桌面硬件密钥配置路径。 |
@@ -19,11 +19,11 @@ sidebar_position: 2
 
 ### 安装前快速自查
 
-- **Windows**：确认是 Windows 11（或更新版本）64 位系统且已开启 TPM 2.0（绝大多数 Windows 11 电脑默认满足）。
+- **Windows**：确认使用 Windows 11 或更新版本的 x64 电脑，并已开启 TPM 2.0。
 - **macOS**：确认是 Apple Silicon（M 系列芯片）Mac，具备 Secure Enclave。
-- **Android**：在系统设置中开启锁屏密码并录入强生物识别。近年来大多数中高端 Android 手机都配备 StrongBox，安装 Lumekey 后会自动检测。
+- **Android**：在系统设置中开启锁屏密码并录入强生物识别。首次使用时，在 Lumekey 中创建身份，确认 StrongBox 是否可用。
 
-### 安装后自动复核
+### 安装后检查
 
 - **Windows**：按[在 Windows 上安装](installation/windows.md)完成后运行 `age-plugin-phone status`，它会以只读方式检测 Windows 11 x64、TPM 2.0 和 Microsoft Platform Crypto Provider。
 - **macOS**：按[在 macOS 上安装](installation/macos.md)完成后运行 `age-plugin-phone status` 查看本机信息；由于 `status` 不会创建密钥，Secure Enclave 的实际可用性会在首次配对时确认。
@@ -31,7 +31,7 @@ sidebar_position: 2
 
 ## 项目实测设备
 
-发布包已在下列真机上验证，但不保证覆盖所有硬件型号。
+下表列出项目使用的测试设备。Beta 5 发布的 Windows 和 Android 安装包已在表中的 Windows 电脑和三星手机上联合验证。iPhone 测试使用开发版。
 
 | 平台 | 测试设备 |
 | --- | --- |

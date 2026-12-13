@@ -25,8 +25,8 @@ age-plugin-phone setup --label "My PC" --transport adb
 
 **核对并确认 64 位配对指纹：**
 
-1. 逐位核对两端显示的**全部 64 位指纹**（Lumekey 会分成 4 组每组 16 位方便核对；电脑名称未经验证）。任何一位不同请立即取消。
-2. 在手机弹出的系统生物识别/锁屏对话框中确认。
+1. 逐位核对两端显示的**全部 64 位配对指纹**。电脑名称未经验证。任何一位不同请立即取消。
+2. 核对无误后，在 Lumekey 的原生配对对话框中点**完整指纹一致**。
 3. 在 5 分钟内向电脑终端输入**不含空格**的 64 位小写十六进制指纹（确认与手机逐位一致后，可手输或直接复制电脑终端打印出的连续指纹粘贴确认）。
 
 保存电脑输出的 `Public identity stub`（公开身份存根路径）和 `Recipient`（收件人地址）。默认存根保存在 Windows 的 `%LOCALAPPDATA%\age-plugin-phone` 或 macOS 的 `~/Library/Application Support/age-plugin-phone`，随时可运行 `age-plugin-phone recipients -i "<identity-stub-path>"` 重新查看收件人地址。若配对中断，请按[恢复中断的配对](guides/recovery.md)处理。
