@@ -33,6 +33,20 @@ const config = {
     },
     blog: false,
   })]],
+  themes: [
+    /** @type {any} */ ([
+      require.resolve('@easyops-cn/docusaurus-search-local'),
+      /** @type {import('@easyops-cn/docusaurus-search-local').PluginOptions} */ ({
+        hashed: true,
+        language: ['en', 'zh'],
+        indexDocs: true,
+        docsDir: '../docs/manual',
+        docsRouteBasePath: ['/'],
+        indexBlog: false,
+        indexPages: false,
+      }),
+    ]),
+  ],
   themeConfig: /** @type {import('@docusaurus/preset-classic').ThemeConfig} */ ({
     navbar: {
       title: 'age-plugin-phone',

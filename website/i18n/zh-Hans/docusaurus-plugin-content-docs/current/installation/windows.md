@@ -17,17 +17,36 @@ sidebar_position: 1
 
 ### 方式 A：Windows x64 ZIP（推荐）
 
-从 [Beta 4 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.4)下载 Windows x64 ZIP（`age-plugin-phone-0.1.0-beta.4-windows-x64-beta-test-signed.zip`）、对应的校验文件（`age-plugin-phone-0.1.0-beta.4-windows-SHA256SUMS.txt`）以及签名验证记录（`age-plugin-phone-0.1.0-beta.4-windows-signature-verification.txt`）。
+从 [Beta 5 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5)下载以下三个文件：
 
-解压前先查看签名验证记录，并核对 ZIP 的 SHA-256 是否与校验文件一致：
+- `age-plugin-phone-0.1.0-beta.5-windows-x64-beta-test-signed.zip`
+- `age-plugin-phone-0.1.0-beta.5-windows-SHA256SUMS.txt`（校验文件）
+- `age-plugin-phone-0.1.0-beta.5-windows-signature-verification.txt`（签名验证记录）
+
+解压前先打开签名验证记录，核对版本号和 ZIP 文件名一致，再对比 ZIP 的 SHA-256 哈希值与校验文件（PowerShell 输出为大写、校验文件通常为小写，大小写不影响比对）：
 
 ```powershell
-Get-FileHash .\age-plugin-phone-0.1.0-beta.4-windows-x64-beta-test-signed.zip -Algorithm SHA256
+Get-FileHash .\age-plugin-phone-0.1.0-beta.5-windows-x64-beta-test-signed.zip -Algorithm SHA256
 ```
 
-将 ZIP 解压到任意目录，保留文件名 `age-plugin-phone.exe`。该可执行文件使用私有测试根证书签名，而非公开受信任的商业证书，因此 Windows 默认不会将其显示为受信任签名。**切勿**将任何测试证书导入 Windows 的「受信任的根证书颁发机构」。
+将 ZIP 解压到一个固定目录（例如 `C:\Tools\age-plugin-phone`），并保留文件名 `age-plugin-phone.exe`。
 
-将解压目录加入 `age` 可继承的 `PATH`（建议写入 Windows 用户环境变量后重新打开 PowerShell；或如下先在当前 PowerShell 会话中临时生效），然后验证安装：
+:::caution 测试签名与 Windows SmartScreen 提示
+`age-plugin-phone.exe` 使用私有测试根证书签名，而非公开商业证书，因此 Windows 默认不识别发布者，首次运行时可能弹出 **Windows SmartScreen** 提示。请先确认 SHA-256 与发布页校验文件一致，且**切勿**将任何测试证书导入 Windows 的「受信任的根证书颁发机构」。
+:::
+
+**将解压目录永久加入用户 `PATH`（推荐）：**
+
+1. 按 **Win** 键，搜索并打开**编辑账户的环境变量**。
+2. 在**用户变量**中选中 **Path** → **编辑** → **新建**，填入解压目录路径。
+3. 点击**确定**保存，然后**重新打开一个新的 PowerShell 窗口**并检查安装：
+
+```powershell
+age-plugin-phone --version
+age-plugin-phone status
+```
+
+如果你只想在**当前 PowerShell 窗口临时试用**而不修改系统环境变量，可以先执行下面第一行再检查：
 
 ```powershell
 $env:Path = '<extracted-folder>;' + $env:Path
@@ -35,13 +54,15 @@ age-plugin-phone --version
 age-plugin-phone status
 ```
 
+*（注意：这种临时写法在关闭当前窗口后会失效，且 Shine 等图形应用无法读取该临时 `PATH`。）*
+
 ### 方式 B：从源码安装
 
 安装使用 MSVC 工具链的 Rust，以及包含 Windows SDK 的 Visual Studio C++ Build Tools，然后在 PowerShell 中执行：
 
 ```powershell
 rustup default stable-x86_64-pc-windows-msvc
-cargo install age-plugin-phone --version 0.1.0-beta.4 --locked
+cargo install age-plugin-phone --version 0.1.0-beta.5 --locked
 age-plugin-phone --version
 age-plugin-phone status
 ```
@@ -53,6 +74,8 @@ age-plugin-phone status
 `age-plugin-phone status` 是只读检查。配对前确认以下平台检查行均为 `supported`：
 
 ```text
+status: common-transport-adb-alpha
+...
 windows_alpha_support: supported
 windows_client_edition: supported
 windows_x64: supported
@@ -60,32 +83,49 @@ tpm_2_0: supported
 microsoft_platform_crypto_provider: supported
 ```
 
-:::note Beta 4 中的历史 `alpha` 字样
-如果在命令输出中看到 `status: common-transport-adb-alpha`、`windows_alpha_support: supported`，或在手机应用顶部看到 `AGE IDENTITY · ALPHA`，这是 Beta 4 保留的既有字段名，并不表示装错了版本。实际版本号以 `age-plugin-phone --version` 输出的 `0.1.0-beta.4` 为准。
+:::note 核对桌面插件版本
+`status` 中的 `alpha` 字段名（`common-transport-adb-alpha`、`windows_alpha_support`）为历史沿用名称。请运行 `age-plugin-phone --version`，确认输出包含 `0.1.0-beta.5`。
 :::
 
 ## 安装手机应用和 age
 
-从同一 [Beta 4 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.4)下载已签名的 Android ARM64 APK（`age-plugin-phone-0.1.0-beta.4-android-arm64.apk`）、Android 校验文件和签名验证记录。安装前查看签名记录，并核对 APK 的哈希值是否与校验文件一致：
+从同一 [Beta 5 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5)下载已签名的 Android ARM64 APK（`age-plugin-phone-0.1.0-beta.5-android-arm64.apk`）、Android 校验文件和签名验证记录。安装前查看签名记录，并核对 APK 的哈希值是否与校验文件一致：
 
 ```powershell
-Get-FileHash .\age-plugin-phone-0.1.0-beta.4-android-arm64.apk -Algorithm SHA256
+Get-FileHash .\age-plugin-phone-0.1.0-beta.5-android-arm64.apk -Algorithm SHA256
 ```
 
-安装 [age](https://github.com/FiloSottile/age#installation) 1.3+ 和 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)（`adb`）。如果你打算使用 Wi-Fi 或 QR 而非 USB 配对，可以跳过以下 USB 步骤，直接参考[选择连接方式](../guides/transports.md)。
+安装 [age](https://github.com/FiloSottile/age#installation) 1.3 或更高版本，运行 `age --version` 确认版本。使用 Wi-Fi 或二维码时，将校验过的 APK 传到手机，跳过下方 USB 步骤。参见[选择连接方式](../guides/transports.md)。
+
+### 仅开发者 USB 需要的步骤
+
+安装 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) 以使用 `adb`。
 
 在 Android 手机上开启**开发者选项**和 **USB 调试**，用数据线连接电脑，仅在你信任的这台电脑上确认 RSA 调试授权。随后检查工具和连接状态：
 
 ```powershell
-age --version
 adb version
 adb devices -l
 ```
 
 确认手机状态显示为 `device`。如果显示 `unauthorized`，请解锁手机并同意 USB 调试授权弹窗后重新运行 `adb devices -l`。不要公开设备序列号。
 
-将校验过的 APK 安装到手机（可传到手机本地安装，或直接运行 `adb install -r .\age-plugin-phone-0.1.0-beta.4-android-arm64.apk`）。如果手机上已有旧版，直接覆盖安装；若 Android 提示签名冲突，请立即停止，不要卸载应用或清除数据。
+### 在 Android 上安装 Lumekey
 
-打开手机应用（应用界面目前为英文）。首次使用时点击 **Create StrongBox identity** 并完成系统生物识别/PIN 流程，确认右上角状态变为 **Ready**。
+将校验过的 APK 安装到手机：
 
-继续阅读[第一次加密与解密](../quick-start.md)。
+- **不用 USB**：把校验过的 APK 传到手机本地打开安装。Android 可能会提示为文件管理器或浏览器开启「安装未知应用」权限，请确认安装的是刚校验过 SHA-256 的文件。
+- **通过 USB（`adb`）**：直接运行 `adb install -r .\age-plugin-phone-0.1.0-beta.5-android-arm64.apk`。
+
+如果手机上已有旧版，直接覆盖安装；若 Android 提示签名冲突，请立即停止，不要卸载应用或清除数据。
+
+打开 **Lumekey**。点欢迎页的地球图标，可选择简体中文、英语或跟随系统（以后可在**设置 → 语言**中切换）。
+
+- **首次安装**：先在系统设置中开启锁屏并录入强生物识别信息。点**开始使用 → 创建身份**，看到**身份已创建**后点**添加电脑**。
+- **原地升级**：在**设置 → 关于 Lumekey**中核对版本 `0.1.0-beta.5`，再到**设备**查看原电脑。若应用要求重新创建身份，请停止操作并保留应用数据。原配对还在时，跳过配对步骤，按[升级指南](../guides/recovery.md)验证原配对。
+
+:::note 如果你在查看 Beta 5 ZIP 包内附带的离线说明
+Beta 5 ZIP 内附带的旧版 `.md` 文档沿用了旧按钮名：**Pair · Wi-Fi** 对应 Lumekey 中的 **Wi-Fi 配对 → 开始等待**；看到 **Pair · USB** 时，请先运行电脑端命令，再点**开发者 USB 配对 → 连接电脑**。
+:::
+
+首次配对请继续阅读[第一次加密与解密](../quick-start.md)。

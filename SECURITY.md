@@ -2,12 +2,12 @@
 
 ## Supported versions
 
-The current [Beta 4 release](docs/releases/v0.1.0-beta.4.md) is for owner-only testing with
+The current [Beta 5 release](docs/releases/v0.1.0-beta.5.md) is for owner-only testing with
 synthetic or disposable data and independent recovery. It targets frozen protocol v2, suite 1.
 For supported platforms and upgrade limitations, see the [version guide](docs/manual/reference/releases.md).
 Beta 1 and Beta 2 predate the freeze. Beta 3 was the first release targeting that baseline.
 For [`p256tagv2`](docs/protocol.md#additive-p-256-tag-revision-beta-4), both the desktop
-plugin and phone app require Beta 4. Each unwrap still requires fresh native phone verification.
+plugin and phone app require Beta 4 or later. Each unwrap still requires fresh native phone verification.
 
 Prerelease versions before protocol freeze do not promise cross-version compatibility, automatic
 migration or downgrade support. Clearly announced breaking updates may require endpoint updates,

@@ -5,31 +5,33 @@ sidebar_position: 3
 
 # Daily use and application integration
 
-After completing [Encrypt and decrypt your first file](../quick-start.md), configure compatible callers with public recipients for encryption and identity-stub paths for decryption. Callers must be able to find both `age` and `age-plugin-phone` on their `PATH`.
+After completing [Encrypt and decrypt your first file](../quick-start.md), configure compatible callers with your public recipient for encryption and your public identity-stub path for decryption. Callers must be able to find both `age` and `age-plugin-phone` on their `PATH`.
 
 :::tip Need to look up your stub path or recipient again?
-By default, `setup` saves your public identity stub (`identity-<hex>.txt`) under `%LOCALAPPDATA%\age-plugin-phone` on Windows or `~/Library/Application Support/age-plugin-phone` on macOS. You can reprint its public recipient at any time without connecting the phone by running `age-plugin-phone recipients -i '<identity-stub-path>'`.
+By default, `setup` saves your public identity stub (`identity-<hex>.txt`) under `%LOCALAPPDATA%\age-plugin-phone` on Windows or `~/Library/Application Support/age-plugin-phone` on macOS. You can reprint its public recipient at any time without connecting the phone by running `age-plugin-phone recipients -i "<identity-stub-path>"`.
 :::
 
 ## Use age directly
 
 ```sh
-age -e -r '<phone-recipient>' -r '<recovery-recipient>' -o example.age example.txt
-age -d -i '<identity-stub-path>' -o recovered.txt example.age
+age -e -r "<phone-recipient>" -r "<recovery-recipient>" -o example.age example.txt
+age -d -i "<identity-stub-path>" -o recovered.txt example.age
 ```
 
-The stub belongs in `-i`, not the recipient-list option `-R`. Encryption needs no phone authorization. Decryption is interactive: keep the phone reachable and approve each native verification. No unattended or cached-approval mode is provided. Use a fresh output filename and check the exit status before using decrypted data.
+Pass the stub to `-i` (not `-R`, which is for recipient lists). Encryption needs no phone authorization. Decryption is interactive: keep the phone reachable and approve each native verification prompt—no unattended or cached-approval mode exists. Always use a fresh output filename and check the exit status before using decrypted data.
 
-You can pass several identity files with repeated `-i` options. Beta 2 and later allow age to continue past a valid v2 phone stanza that does not target the current identity. Missing or corrupt private state is still fatal. Once a pairing is selected, cancellation or failure does not cause a fallback to another pairing.
+You can pair multiple computers to one phone (each computer keeps its own pairing and stub) and pass multiple identity files to `age` using repeated `-i` flags. Beta 2 and later let `age` continue past a valid v2 phone stanza that targets a different identity. Missing or corrupt private state is still fatal, and once a pairing is selected, cancellation or failure never falls back to another pairing.
 
 ## Use Shine or another compatible application
 
-Shine (an age-based secrets manager) uses the standard age CLI and does not need `rage`. Configure its public recipients and local identity-stub paths using the [Shine environment guide](https://biulight.github.io/shine/guides/environment) and [configuration reference](https://biulight.github.io/shine/reference/configuration). Check the installed Shine version before following its managed phone-setup workflow. Keep an independent recovery recipient in the encryption configuration.
+Shine (an age-based secrets manager) uses the standard `age` CLI and does not need `rage`. Configure its public recipients and local identity-stub paths using the [Shine environment guide](https://biulight.github.io/shine/guides/environment) and [configuration reference](https://biulight.github.io/shine/reference/configuration). Check the installed Shine version before following its managed phone-setup workflow, and keep an independent recovery recipient in your encryption configuration.
 
-Other applications need the same two values and an interactive age plugin path. For [tag mode](recipients.md), check the version of the client the application invokes. Integration does not introduce a separate phone-plugin protocol or ciphertext format.
+For Wi-Fi, open Lumekey, enable **Wi-Fi auto-listen**, and wait for **Ready for requests** before starting decryption in Shine. If you cancel, lose the connection, or time out, wait for readiness and retry in Shine. Always verify the decryption result in Shine even when Lumekey shows **Response sent**. See [Wi-Fi troubleshooting](../troubleshooting.md#wi-fi).
 
-For a GUI caller, check its inherited executable path, camera/network permissions, and transport settings separately from Terminal. USB and Wi-Fi plugin guidance is quiet by default; `AGE_PLUGIN_PHONE_MESSAGES=1` enables payload-free guidance. QR remains visible because the phone must scan the request. See the [environment reference](../reference/commands.md).
+Other `age`-compatible applications need the same two values (public recipient and identity-stub path) plus an interactive plugin path. For [tag mode](recipients.md), check which `age` or `rage` version the application invokes.
+
+For GUI apps, check their inherited `PATH`, camera/network permissions, and transport environment variables separately from Terminal. USB and Wi-Fi progress hints are quiet by default; set `AGE_PLUGIN_PHONE_MESSAGES=1` to enable payload-free hints (QR stays visible because the phone must scan the request). See the [environment reference](../reference/commands.md).
 
 ## Verify the caller
 
-Use a disposable file and confirm a fresh phone prompt, byte-identical recovery, and failure on cancellation. Test independent recovery separately with the phone unavailable. A successful direct CLI test does not certify every application's integration.
+Use a disposable file to confirm a fresh phone prompt, byte-identical decryption, and failure on cancellation. Test independent recovery separately with the phone unavailable. A working direct CLI test does not guarantee every GUI application's environment is configured properly.
