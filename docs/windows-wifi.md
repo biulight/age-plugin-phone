@@ -5,8 +5,13 @@
 
 ## Prepare the phone and network
 
-Keep the app in the foreground on the same reachable IPv4 subnet. For new pairing,
-tap **Pair · Wi-Fi**. For an existing pairing, enable **Wi-Fi auto-listen**.
+Keep Lumekey in the foreground on the same reachable IPv4 subnet. For a new pairing,
+tap **Add computer → Wi-Fi pairing → Start waiting** before starting desktop `setup`.
+With an existing pairing, turn on **Wi-Fi auto-listen** and wait for **Ready for requests**.
+
+After cancellation, timeout or disconnection, check **Last request**, wait for readiness
+and start a new decryption on the computer. Each attempt requires fresh verification.
+Check the desktop result even when the phone shows **Response sent**.
 
 ## Check and configure discovery replies
 

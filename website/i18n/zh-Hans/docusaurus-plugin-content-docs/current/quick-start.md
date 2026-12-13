@@ -5,35 +5,45 @@ sidebar_position: 4
 
 # 第一次加密与解密
 
-先按 [Windows 安装指南](installation/windows.md)或 [macOS 安装指南](installation/macos.md)准备电脑和 Android 手机。在电脑上新建一个空目录，在其中完成下面的练习，以免覆盖已有文件。你会通过 USB 配对手机，然后用两种方式打开同一个测试文件。
+按 [Windows 安装指南](installation/windows.md)或 [macOS 安装指南](installation/macos.md)准备电脑和 Android 手机，并新建一个空目录存放测试文件。已有配对？请先[核对升级步骤](guides/recovery.md)，然后用原存根和[电脑导出的配对地址](guides/recipients.md)直接从第 2 步开始。
 
 ## 1. 配对手机
 
-连接已授权的 Android 设备。**先**在电脑上启动以下命令，**再**在手机上点击 **Pair · USB**：
+在 Lumekey 创建身份后点**添加电脑**，或进入**设备 → 添加电脑**。下面两种方式**任选一种**——注意 Wi-Fi 和 USB 的启动先后顺序相反。命令里的 `"My PC"` 可换成任何方便你识别的电脑名。
+
+- **Wi-Fi（先手机，后电脑）**：两端连入可互通的同一 IPv4 局域网。先在手机点 **Wi-Fi 配对 → 开始等待**，再在电脑执行：
 
 ```sh
-age-plugin-phone setup --label "Test laptop" --transport adb
+age-plugin-phone setup --label "My PC" --transport wifi
 ```
 
-同时连接多台 ADB 设备时，添加 `--adb-serial SERIAL`，将 `SERIAL` 替换为目标设备序列号。
+- **开发者 USB（先电脑，后手机）**：连接 Android 手机并授权 ADB。**先执行下方命令**，再在手机点**开发者 USB 配对 → 连接电脑**。若有多台设备，配对时加上 `--adb-serial SERIAL`，解密时设置 [`AGE_PLUGIN_PHONE_ADB_SERIAL`](reference/commands.md)。
 
-逐字核对两端显示的**完整 64 位指纹**（手机端会分成两行四组、每组 16 位显示；设备标签只是未经信任的提示）。确认完全一致后，在 5 分钟内向电脑提示中输入或直接粘贴该 64 位小写十六进制字符串（**不要包含空格**），然后亲自完成手机上的原生确认。
+```sh
+age-plugin-phone setup --label "My PC" --transport adb
+```
 
-保存输出的 `Public identity stub`（公开身份存根路径）和 `Recipient`（收件人地址）。默认情况下，`setup` 会将公开身份存根（`identity-<hex>.txt`）保存在 Windows 的 `%LOCALAPPDATA%\age-plugin-phone` 或 macOS 的 `~/Library/Application Support/age-plugin-phone` 目录中。之后随时可用 `age-plugin-phone recipients -i '<identity-stub-path>'` 重新打印收件人地址。确认完成后配对才成功；如中断，请使用[恢复指南](guides/recovery.md)。
+**核对并确认 64 位配对指纹：**
 
-:::caution 请使用 `setup` 输出的收件人，而不是手机应用首页的地址
-手机应用顶部的 **Public recipient** 区域显示的是仅含手机密钥的旧版 v1 地址。常规配对 v2 加密请始终使用 `age-plugin-phone setup`（或 `age-plugin-phone recipients`）输出的 `Recipient:` 地址。
+1. 逐位核对两端显示的**全部 64 位配对指纹**。电脑名称未经验证。任何一位不同请立即取消。
+2. 核对无误后，在 Lumekey 的原生配对对话框中点**完整指纹一致**。
+3. 在 5 分钟内向电脑终端输入**不含空格**的 64 位小写十六进制指纹（确认与手机逐位一致后，可手输或直接复制电脑终端打印出的连续指纹粘贴确认）。
+
+保存电脑输出的 `Public identity stub`（公开身份存根路径）和 `Recipient`（收件人地址）。默认存根保存在 Windows 的 `%LOCALAPPDATA%\age-plugin-phone` 或 macOS 的 `~/Library/Application Support/age-plugin-phone`，随时可运行 `age-plugin-phone recipients -i "<identity-stub-path>"` 重新查看收件人地址。若配对中断，请按[恢复中断的配对](guides/recovery.md)处理。
+
+:::caution 请使用电脑输出的配对地址
+Lumekey 中**设置 → 公开地址**里的**手机地址 · v1** 仅用于兼容旧格式。加密新文件请始终使用电脑端 `setup` 或 [`age-plugin-phone recipients`](guides/recipients.md) 输出的地址。
 :::
-
-如果连接了多台 ADB 设备，继续前先按照[环境变量参考](reference/commands.md)，在执行解密的终端中设置 `AGE_PLUGIN_PHONE_ADB_SERIAL`。
 
 ## 2. 加密测试文件，验证两种解密方式
 
 选择与你的电脑对应的一组命令。把前两行的占位符换成配对时输出的公开身份存根路径和手机收件人地址。任何命令报错时，先停下来排查。
 
+通过 Wi-Fi 解密前，在**首页**开启 **Wi-Fi 自动监听**，保持 Lumekey 在前台，等到显示**等待验证请求**。通过 USB 解密时，请保持已授权的手机连接。
+
 ### Windows PowerShell
 
-生成一把单独的经典 X25519 测试恢复密钥（`-pq=false`），再把测试文件同时加密给手机和恢复密钥。加密时手机不会提示确认。
+生成一把单独的经典 X25519 测试恢复密钥（`-pq=false` 可在 `age 1.4+` 中保持密钥简短并兼容 `age 1.3+`；若报错不支持该参数，请检查 `age --version` 是否为 1.3 或更新版本），再把测试文件同时加密给手机和恢复密钥。加密时手机不会提示确认。
 
 ```powershell
 $identityStub = "<printed-public-identity-stub-path>"
@@ -44,28 +54,30 @@ Set-Content -NoNewline -Encoding utf8 .\probe.txt "synthetic beta probe"
 age -e -r $phoneRecipient -r $recoveryRecipient -o .\probe.txt.age .\probe.txt
 ```
 
-保持 USB 连接，在电脑上运行下一条命令，然后查看手机上的解密请求并完成身份验证。等待手机期间，终端默认保持静默（如需查看进度提示，可设置 `AGE_PLUGIN_PHONE_MESSAGES=1`）。电脑会把解密结果写入 `probe.phone.txt`。
+用手机授权解密。确认手机上的请求是自己刚发起的，再按系统提示验证。等待时终端默认静默无输出——如果想看进度提示，可先执行 `$env:AGE_PLUGIN_PHONE_MESSAGES = "1"`。请先确认命令成功，再使用 `probe.phone.txt`。
 
 ```powershell
 age -d -i $identityStub -o .\probe.phone.txt .\probe.txt.age
 ```
 
-拔下手机的 USB 线，再用恢复密钥解密同一个文件。这一步无需手机确认，结果会写入 `probe.recovery.txt`。
+退出 Lumekey，拔下连接手机的 USB 线（如有）。用独立恢复密钥打开同一个文件——这应当在不提示手机的情况下直接成功。
 
 ```powershell
 age -d -i .\recovery-test-identity.txt -o .\probe.recovery.txt .\probe.txt.age
 ```
 
-将两份解密结果分别与原文件比较。两次比较都应成功，文件一致时不会输出任何内容。
+查看两份解密内容（应输出 `synthetic beta probe`），并校验 SHA-256 哈希与原文件完全一致（一致时后两行不会输出任何内容）：
 
 ```powershell
+Get-Content .\probe.phone.txt
+Get-Content .\probe.recovery.txt
 if ((Get-FileHash .\probe.txt -Algorithm SHA256).Hash -ne (Get-FileHash .\probe.phone.txt -Algorithm SHA256).Hash) { throw "phone digest mismatch" }
 if ((Get-FileHash .\probe.txt -Algorithm SHA256).Hash -ne (Get-FileHash .\probe.recovery.txt -Algorithm SHA256).Hash) { throw "recovery digest mismatch" }
 ```
 
 ### macOS
 
-生成一把单独的经典 X25519 测试恢复密钥（`-pq=false`），再把测试文件同时加密给手机和恢复密钥。加密时手机不会提示确认。
+生成一把单独的经典 X25519 测试恢复密钥（`-pq=false` 可在 `age 1.4+` 中保持密钥简短并兼容 `age 1.3+`；若报错不支持该参数，请检查 `age --version` 是否为 1.3 或更新版本），再把测试文件同时加密给手机和恢复密钥。加密时手机不会提示确认。
 
 ```sh
 identityStub='<printed-public-identity-stub-path>'
@@ -76,27 +88,29 @@ printf '%s' 'synthetic beta probe' > probe.txt
 age -e -r "$phoneRecipient" -r "$recoveryRecipient" -o probe.txt.age probe.txt
 ```
 
-保持 USB 连接，在电脑上运行下一条命令，然后查看手机上的解密请求并完成身份验证。等待手机期间，终端默认保持静默（如需查看进度提示，可设置 `AGE_PLUGIN_PHONE_MESSAGES=1`）。电脑会把解密结果写入 `probe.phone.txt`。
+用手机授权解密。确认手机上的请求是自己刚发起的，再按系统提示验证。等待时终端默认静默无输出——如果想看进度提示，可在命令前加上 `AGE_PLUGIN_PHONE_MESSAGES=1`。请先确认命令成功，再使用 `probe.phone.txt`。
 
 ```sh
 age -d -i "$identityStub" -o probe.phone.txt probe.txt.age
 ```
 
-拔下手机的 USB 线，再用恢复密钥解密同一个文件。这一步无需手机确认，结果会写入 `probe.recovery.txt`。
+退出 Lumekey，拔下连接手机的 USB 线（如有）。用独立恢复密钥打开同一个文件——这应当在不提示手机的情况下直接成功。
 
 ```sh
 age -d -i recovery-test-identity.txt -o probe.recovery.txt probe.txt.age
 ```
 
-将两份解密结果分别与原文件比较。两次比较都应成功，文件一致时不会输出任何内容。
+查看两份解密内容（应输出 `synthetic beta probe`），并用 `cmp` 校验与原文件逐字节一致（一致时 `cmp` 不会输出任何内容）：
 
 ```sh
+cat probe.phone.txt; echo
+cat probe.recovery.txt; echo
 cmp probe.txt probe.phone.txt
 cmp probe.txt probe.recovery.txt
 ```
 
 ## 3. 确认手机每次都会询问
 
-重新连接手机，再用插件解密到一个新文件，确认手机再次提示身份验证。另起一次解密并在手机上取消，这次操作应当失败，也不应产生可用的明文。重试时需要重新确认。
+恢复连接，换一个输出文件名再次用手机解密，这次在手机上点**取消**。命令应失败，不能产生可用的明文。若使用 Wi-Fi，等 Lumekey 首页显示**等待验证请求**后，在电脑上重新发起解密，确认手机再次要求验证。无法重试时请查看 [Wi-Fi 排查步骤](troubleshooting.md#wi-fi)。
 
-不要把这个测试用恢复私钥放入仓库、验收日志或插件状态中。仅在同一电脑上配对另一部手机，不能覆盖电脑丢失的情况。删除任何身份前，先阅读[恢复指南](guides/recovery.md)，然后了解[连接方式](guides/transports.md)或[应用接入](guides/applications.md)。
+不要把这个测试恢复私钥提交到代码仓库、贴进问题报告，或放进插件配置目录中。注意，仅在同一电脑上配对第二部手机，不能覆盖电脑丢失的情况。删除任何身份前，先阅读[升级、撤销与恢复](guides/recovery.md)，然后了解[连接方式](guides/transports.md)或[应用接入](guides/applications.md)。

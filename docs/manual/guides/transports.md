@@ -5,44 +5,51 @@ sidebar_position: 1
 
 # Choose a connection
 
-Choose one route before starting. Every route still requires full fingerprint comparison for pairing and fresh native phone verification for each decryption.
+In Lumekey, open **Devices → Add computer**. For any new pairing, compare all 64 fingerprint characters before confirming on either device. Every decryption requires fresh native verification.
 
-Pay attention to the **start order**, which differs between USB and Wi-Fi: USB starts on the **desktop first**, while Wi-Fi starts on the **phone first**.
-
-| Route | Pairing order | Before decrypting |
+| Route | Which device goes first? | Before decrypting |
 | --- | --- | --- |
-| Developer USB (`adb`) | Android only: **1. Start desktop `setup`** → **2. Tap Pair · USB** | Connect and authorize ADB; the desktop launches the native phone approval flow |
-| Foreground Wi-Fi (`wifi`) | **1. Tap Pair · Wi-Fi on phone** → **2. Start desktop `setup`** | Enable **Wi-Fi auto-listen** and keep the app visible in the foreground |
-| QR (`qr`) | Select QR explicitly; scan the desktop offer on the phone, then scan the phone response with the desktop camera | Scan the age request on the phone and its response on the desktop; experimental |
+| **Foreground Wi-Fi (`wifi`)** | **Phone first.** Tap **Wi-Fi pairing → Start waiting**, then run `setup` on the computer. | Keep Lumekey open on screen with **Wi-Fi auto-listen** enabled. |
+| **Developer USB (`adb`, Android only)** | **Computer first.** Run `setup` before tapping **Developer USB pairing → Connect to computer**. | Connect and authorize ADB. The computer launches the phone approval flow. |
+| **QR (`qr`, experimental)** | **Computer first.** Run `setup --transport qr`, scan the screen with Lumekey (**QR pairing → Scan pairing code**), then scan the phone's response with your computer's webcam. | Tap the scan icon on **Home** to scan the computer's QR code, then hold the phone's response up to your computer's webcam. |
+
+:::tip Remember the opposite pairing order
+- **Wi-Fi**: **Phone first** (**Wi-Fi pairing → Start waiting**) → **Computer second** (`setup --transport wifi`).
+- **Developer USB**: **Computer first** (`setup --transport adb`) → **Phone second** (**Developer USB pairing → Connect to computer**).
+:::
+
+If you are still waiting for a Wi-Fi or USB connection, tap **Cancel pairing** to stop. If the native confirmation dialog is already open, cancel there.
 
 ## Developer USB
 
 ```sh
 adb devices -l
-age-plugin-phone setup --label "Test laptop" --transport adb
+age-plugin-phone setup --label "My PC" --transport adb
 ```
 
-The phone's pairing action makes one immediate connection attempt. Tapping **Pair · USB** before desktop `setup` is ready can produce `usb_transport_failed`. With multiple devices, add `--adb-serial SERIAL` to setup and set `AGE_PLUGIN_PHONE_ADB_SERIAL` for subsequent age calls. Do not combine ADB selection with a Wi-Fi address override.
+The phone's pairing button makes one immediate connection attempt. Tapping **Connect to computer** before desktop `setup` is ready can cause a **USB connection failed** error. With multiple Android devices connected, add `--adb-serial SERIAL` to `setup` and set `AGE_PLUGIN_PHONE_ADB_SERIAL` for subsequent `age` calls. Do not combine ADB selection with a Wi-Fi address override.
 
-ADB access is broader than this app needs. Use it only on a computer you intend to authorize. Neither the cable nor ADB authorization approves decryption.
+ADB access is broader than this app needs—authorize only computers you trust. Neither the cable nor ADB authorization approves decryption.
 
 ## Foreground Wi-Fi
 
-Connect both devices to a reachable local IPv4 network. On the phone, tap **Pair · Wi-Fi** first, then run on your computer:
+Connect both devices to a reachable local IPv4 network. On the phone, tap **Wi-Fi pairing → Start waiting** first, then run on your computer:
 
 ```sh
-age-plugin-phone setup --label "Test laptop" --transport wifi
+age-plugin-phone setup --label "My PC" --transport wifi
 ```
 
-Compare the full fingerprint on both ends. For later decryption, enable **Wi-Fi auto-listen** and keep the app in the foreground. Auto-listen does not accept new pairings. It starts disabled and remembers the opt-in. Pausing it closes a pending connection or verification; it does not retry the request. No background wake is provided.
+For decryption, enable **Wi-Fi auto-listen** on **Home** and wait for **Ready for requests**. Auto-listen starts off, remembers your choice, and accepts only existing pairings. Because Lumekey uses no cloud push server, auto-listen works only while the app is open in the foreground and cannot wake it in the background.
 
-A pairing created with `--transport wifi` remembers Wi-Fi-only routing. Discovery normally needs no address setting. Use [Wi-Fi diagnostics](../troubleshooting.md#wi-fi) if discovery fails; a timeout alone does not prove a firewall problem.
+Turning off auto-listen interrupts any active request. After returning to the foreground or reconnecting to Wi-Fi, wait for **Ready for requests** and start a new decryption on the computer. Resuming listening never replays an old request.
+
+A pairing created with `--transport wifi` remembers Wi-Fi-only routing. Discovery normally needs no IP address. Use [Wi-Fi diagnostics](../troubleshooting.md#wi-fi) if discovery fails; a timeout alone does not prove a firewall problem.
 
 ## Automatic routing and manual overrides
 
-`setup` defaults to `auto`. Without explicit route hints, it first performs bounded Wi-Fi discovery. Exactly one eligible listener selects Wi-Fi; no listener selects ADB on Windows and QR on macOS. Ambiguous replies or discovery errors stop the attempt. After sending begins, the plugin never races, switches, or silently retries another route.
+`setup` defaults to `auto`. Without explicit route hints, it first performs bounded Wi-Fi discovery. Exactly one eligible listener selects Wi-Fi; if no listener is found, Windows falls back to ADB and macOS falls back to QR. Ambiguous replies or discovery errors stop the attempt. Once sending begins, the plugin never races, switches, or silently retries another route.
 
-For standard age decryption, an environment override takes precedence over the pairing's saved route. To try QR with an existing pairing in PowerShell:
+For standard `age` decryption, an environment override takes precedence over the pairing's saved route. To try QR with an existing pairing in PowerShell:
 
 ```powershell
 $env:AGE_PLUGIN_PHONE_TRANSPORT = "qr"

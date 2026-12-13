@@ -1,11 +1,11 @@
 # age-plugin-phone
 
 Approve individual [age](https://age-encryption.org/) decryption operations on
-your phone while keeping the long-term decryption key off your computer. It
-works with standard `age` clients and compatible applications without relying on
+your phone with **Lumekey** while keeping the long-term decryption key off
+your computer. It works with standard `age` clients and compatible applications without relying on
 any third-party service.
 
-> **Limited technical beta (`0.1.0-beta.4`, December 12, 2026):** Use synthetic
+> **Limited technical beta (`0.1.0-beta.5`, December 13, 2026):** Use synthetic
 > or disposable data only, and always include an independently verified recovery
 > recipient when encrypting. Do not use this beta to protect real secrets.
 
@@ -32,20 +32,25 @@ any third-party service.
   [Upgrade, revoke, and recover](https://biulight.github.io/age-plugin-phone/guides/recovery) ·
   [Versions and known limitations](https://biulight.github.io/age-plugin-phone/reference/releases)
 - **Downloads:**
-  [Beta 4 release packages (Windows x64 ZIP & Android ARM64 APK)](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.4) ·
-  [Desktop CLI on crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.4)
+  [Beta 5 release packages (Windows x64 ZIP & Android ARM64 APK)](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5) ·
+  [Desktop CLI on crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.5)
 
-**Platform boundaries:** Beta 4 provides a test-signed Windows x64 ZIP,
+**Platform boundaries:** Beta 5 provides a test-signed Windows x64 ZIP,
 Windows/macOS source installation, and a signed Android ARM64 APK. macOS remains
 experimental, iOS has no public distribution, Linux desktop hardware setup is
 unsupported, and BLE is not implemented. Published packages do not certify every
 hardware combination.
 
-**Upgrading from Beta 3?** To open `age1tag1…` files encrypted with age 1.4.0 or
-rage 0.13.0 (`p256tagv2`), [upgrade both the desktop plugin and the phone app](docs/releases/v0.1.0-beta.4.md)
-in place. Keep your existing pairing, keys, and public identity stub; older
-files remain readable without re-encryption. The default recipient remains
-`phone`, and hybrid post-quantum tag addresses (`age1tagpq1…`) are unsupported.
+**Upgrading from Beta 4?** [Verify recovery and update in place](https://biulight.github.io/age-plugin-phone/guides/recovery).
+Update `age-plugin-phone` first, then install the signed APK over the existing app.
+Check **Settings → About Lumekey** and the original pairing under **Devices**.
+Keep your identity, public stub and pairing to open existing `phone`, `p256tag`
+and `p256tagv2` files.
+
+For [foreground Wi-Fi](https://biulight.github.io/age-plugin-phone/guides/transports), keep Lumekey open
+with **Wi-Fi auto-listen** enabled. After cancellation, timeout or a lost
+connection, wait for **Ready for requests** and retry on the computer.
+Each attempt needs fresh verification.
 
 Windows ZIPs built from this checkout include the versioned release notes,
 [setup instructions](docs/windows-beta-quickstart.md), and

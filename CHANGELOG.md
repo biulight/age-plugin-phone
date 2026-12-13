@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## [0.1.0-beta.5] - Unreleased
+## [0.1.0-beta.5] - 2026-12-13
 
 - Renamed the mobile app to Lumekey. Added English and Simplified Chinese,
   appearance settings, guided pairing and recovery instructions.
@@ -11,6 +11,9 @@ All notable changes to this project are documented here.
   computer when listening resumes.
 - Improved desktop Wi-Fi diagnostics and native dialog cancellation handling.
   Kept the CLI name, mobile identifiers, protocol v2 and recipient formats.
+- Published the [signed packages](https://github.com/biulight/age-plugin-phone/actions/runs/49031892268)
+  and [four crates](https://github.com/biulight/age-plugin-phone/actions/runs/49034108629)
+  from [`8c1689f`](https://github.com/biulight/age-plugin-phone/commit/8c1689fd36abcd18d1efe4c2b8a0b6c835981f45).
 
 See the [Beta 5 upgrade instructions](docs/releases/v0.1.0-beta.5.md).
 
@@ -193,7 +196,8 @@ First test-signed developer prerelease.
 - This prerelease is for synthetic or disposable data with a separately verified independent
   recovery recipient. It is not a public-Alpha or production-secret claim.
 
-[Unreleased]: https://github.com/biulight/age-plugin-phone/compare/v0.1.0-beta.4...HEAD
+[Unreleased]: https://github.com/biulight/age-plugin-phone/compare/v0.1.0-beta.5...HEAD
+[0.1.0-beta.5]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5
 [0.1.0-beta.4]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.4
 [0.1.0-beta.3]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3
 [0.1.0-beta.2]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.2

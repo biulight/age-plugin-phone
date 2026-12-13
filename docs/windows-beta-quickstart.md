@@ -7,19 +7,26 @@ published releases. [English](https://biulight.github.io/age-plugin-phone/instal
 
 ## Prerequisites
 
-Use Windows 11 x64 with TPM 2.0, age, Android platform-tools and a phone with
+Use Windows 11 x64 with TPM 2.0, age and a phone with
 StrongBox P-256 and strong biometrics. Check the ZIP and matching APK against
 their checksums and signature records. Keep the private test root out of the
 Windows trust store. Extract the ZIP, add its folder to `PATH` and run
 `age-plugin-phone --version` and `age-plugin-phone status`. Install the matching
-APK. On first use, create the StrongBox identity if one is missing. Preserve
-existing app data and pairings when updating.
+APK. In Lumekey, choose **Get started → Create identity** only on first use.
+When updating, keep existing app data and check the original pairing in **Devices**.
 
 ## Pair
 
-For a new pairing, authorize the intended USB device and run
-`age-plugin-phone setup --label "Test laptop" --transport adb` before tapping
-**Pair · USB**. Compare the entire fingerprint on both devices before confirming.
+In Lumekey, choose **Add computer**. Use one of the following routes.
+
+- Wi-Fi — Tap **Wi-Fi pairing → Start waiting**, then run
+  `age-plugin-phone setup --label "Test laptop" --transport wifi`. For decryption,
+  enable **Wi-Fi auto-listen** and keep Lumekey in the foreground.
+- Developer USB — Install Android platform-tools, authorize the intended USB device
+  and run `age-plugin-phone setup --label "Test laptop" --transport adb` before
+  tapping **Developer USB pairing → Connect to computer**.
+
+Compare all 64 fingerprint characters before confirming on either device.
 Keep the printed identity-stub path and public recipient.
 
 ## Verify phone and recovery decryption

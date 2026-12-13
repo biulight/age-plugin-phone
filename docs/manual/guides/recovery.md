@@ -5,82 +5,87 @@ sidebar_position: 4
 
 # Upgrade, revoke, and recover
 
-Before changing devices or deleting state, prove that an independent recovery identity decrypts every retained test file. Recovery must work without the original phone, desktop hardware keys, or plugin state. A public stub alone and a second phone paired only to the same desktop do not provide that protection.
+Before changing devices, upgrading, or deleting state, verify that an **independent recovery key** (a standard `age` key stored offline outside this plugin—for example in a password manager, encrypted USB drive, or paper backup) can decrypt every file you want to keep without your phone or paired computer.
+
+## What happens if a device changes?
+
+| Situation | Impact on existing files | What to do |
+| --- | --- | --- |
+| **Upgrade Beta 3 or Beta 4 → Beta 5** | Existing `phone`, `p256tag`, and `p256tagv2` files stay readable | Update desktop first, then install the signed APK over the existing app ([steps below](#upgrade-in-place)). |
+| **Phone lost, reset, or Lumekey uninstalled** | You cannot rely on access to the original phone key | Decrypt with your **independent recovery key**, then re-encrypt for a new pairing. Reinstalling Lumekey cannot restore old keys. |
+| **Computer lost, wiped, or replaced** | Old `phone` (`age1phone1…`) files need the independent recovery key; old `tag` (`age1tag1…`) files may remain accessible after pairing a new computer to the same surviving phone identity | Decrypt retained `phone` files with your recovery key and re-encrypt for the new pairing. |
+| **Second phone paired to the same computer** | Still depends on that single computer's hardware key | Does **not** replace an independent offline recovery key. |
 
 ## Before upgrading
 
-Beta remains a limited technical-testing stage. Prerelease versions before protocol freeze may
-make clearly announced breaking changes; cross-version compatibility, automatic migration and
-downgrade support are not promised. Read the release-specific affected versions, required endpoint
-update order and whether re-pairing or re-encryption is needed.
+Beta remains a technical-testing stage: prerelease versions do not promise automatic migration or downgrade support. Read the [release notes](../reference/releases.md) for affected versions and update order before changing versions.
 
-For a breaking update, verify independent recovery and recover retained test files before removing
-required keys or state. Update the required endpoints, complete any new pairing with full fingerprint
-comparison, then encrypt to the new recipient plus independent recovery and verify both paths.
-If the data is explicitly disposable, you may instead choose to discard it. Do not clear uncertain
-replay state or restore an old snapshot to make incompatible versions work. A downgrade is not a
-recovery procedure.
+If a future update requires re-pairing, test independent recovery and recover retained files before removing old state. Never clear uncertain replay state or restore an old backup/snapshot to make incompatible versions work—a downgrade is not a recovery procedure.
 
-## Upgrade without replacing the pairing
+## Upgrade without replacing the pairing {#upgrade-in-place}
 
-When upgrading from Beta 3 to Beta 4, keep your protocol v2 pairing, desktop state, public identity stub, phone keys and tag address. You can keep using your existing files without re-encrypting them.
+When upgrading from Beta 4 or Beta 3 to Beta 5, keep your protocol v2 pairing, desktop state, public identity stub, phone keys, and tag address. You can keep using your existing files without re-encrypting them.
 
-1. Disconnect the phone and open a retained test file with the independent recovery identity. If that fails, stop before updating.
-2. Check the [Beta 4 packages](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.4) against their checksums and signature records. Keep the Windows private test root out of the system trust store.
-3. Update the desktop plugin first. In the shell where you run age, check that `age-plugin-phone --version` reports `0.1.0-beta.4`.
-4. Install the Android APK over the existing app. If Android reports a signing conflict, stop. Do not uninstall the app, clear its data or create a replacement identity.
-5. Reconnect the phone. Open a test file using the existing pairing and fresh phone verification. Then disconnect the phone and open the same file with the independent recovery identity.
+1. Disconnect the phone and open a retained test file with your independent recovery key. If that fails, stop before updating.
+2. Verify the [Beta 5 packages](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5) against their checksums and signature records. Keep the Windows private test root out of the system trust store.
+3. Update the desktop plugin first. In the shell where you run `age`, confirm `age-plugin-phone --version` reports `0.1.0-beta.5`.
+4. Install the signed Android APK over the existing app. Stop if Android reports a signing conflict or Lumekey asks you to create a replacement identity—do not uninstall or clear app data.
+5. Check **Settings → About Lumekey** for `0.1.0-beta.5`. Under **Devices**, open the original computer and verify the full pairing fingerprint. If the pairing is missing, stop: running `setup` again cannot recover old paired `phone` files.
+6. Open a retained file with the original stub and a fresh phone verification (for Wi-Fi, wait for **Ready for requests** first). Then disconnect the phone and verify independent recovery on the same file.
 
-`cargo uninstall age-plugin-phone` removes the executable, not pairing state. Reinstallation does not restore lost hardware keys. Do not restore replay files from an older snapshot, copy pairing state through a device migration tool, or delete pending markers to make a request work. Windows and macOS do not guarantee detection of older valid desktop replay snapshots.
+`cargo uninstall age-plugin-phone` removes only the executable, not pairing state. Never restore replay files from an older backup snapshot, copy pairing state via a device migration tool, or delete files inside the config folder to force a request through.
 
 ## Recover interrupted setup
 
-Only resume an attempt whose full fingerprint was already confirmed and durably recorded:
+If pairing was interrupted **after** you already confirmed the full 64-character fingerprint on the computer, finish it with:
 
 ```sh
 age-plugin-phone setup --resume
 ```
 
-If its public file was created as tag, repeat `--recipient-type tag`. To abandon an incomplete attempt:
+If its public file was created with `tag`, repeat `--recipient-type tag`. To abandon an incomplete pairing attempt instead:
 
 ```sh
 age-plugin-phone setup --cleanup
 ```
 
-Cleanup deletes the exact journaled incomplete attempt. Inspect the displayed fingerprint or setup code and type the confirmation yourself. If the phone already committed the pairing, revoke that record on the phone as well. Neither command resets an uncertain replay store. If state is corrupt or the command refuses, stop and consult [troubleshooting](../troubleshooting.md).
+Cleanup deletes only the exact incomplete attempt after you verify and enter the displayed fingerprint or setup code. If your phone already saved the pairing, revoke it in Lumekey (**Devices**) as well. Neither command resets an uncertain replay store—if the command refuses, stop and check [troubleshooting](../troubleshooting.md).
 
 ## Revoke and remove a pairing
 
-These operations are destructive. First test independent recovery. On the phone, select the intended entry under **Paired desktops**, compare its complete fingerprint, and complete native revocation confirmation. Then remove its desktop state:
+These actions are destructive—verify your independent recovery key first.
+
+1. In Lumekey, open **Devices**, select the computer, and copy down its full 64-character **Pairing fingerprint** (names and abbreviated fingerprints in the list are insufficient).
+2. Tap **Revoke pairing** and confirm in the phone's native dialog.
+3. Only after revoking on the phone, remove the local state on your computer:
 
 ```sh
-age-plugin-phone remove-desktop-state --identity-stub '<identity-stub-path>'
+age-plugin-phone remove-desktop-state --identity-stub "<identity-stub-path>"
 ```
 
-Inspect and type the complete fingerprint. This removes the exact pairing's local state and supplied public stub. It does not revoke the phone remotely. If interrupted, repeat the same command with the same stub path; it resumes only its journaled target.
+Compare the displayed fingerprint with the one you saved. Only if all 64 characters match, enter it in full. This deletes that exact pairing's local state and public stub (it does not revoke the phone remotely). If interrupted, rerun the exact same command with the same stub path.
 
-If the stub is already unavailable, use recovery-only orphan cleanup after identifying the exact canonical locator file directly inside your configuration root (by default `%LOCALAPPDATA%\age-plugin-phone` on Windows or `~/Library/Application Support/age-plugin-phone` on macOS, unless `AGE_PLUGIN_PHONE_CONFIG_DIR` was set):
+If the public stub file is already lost, locate the exact private locator file directly inside your configuration folder (`%LOCALAPPDATA%\age-plugin-phone` on Windows or `~/Library/Application Support/age-plugin-phone` on macOS, unless `AGE_PLUGIN_PHONE_CONFIG_DIR` is set) and run:
 
 ```sh
-age-plugin-phone remove-orphaned-desktop-state --locator '<absolute-locator-path>'
+age-plugin-phone remove-orphaned-desktop-state --locator "<absolute-locator-path>"
 ```
 
-Never use a wildcard or guess by the desktop label. This command does not find/delete public stubs or revoke the phone. Prefer stub-based cleanup whenever possible. On macOS, removal of local key references is not proof that every copied reference on the same Mac is destroyed; phone-side revocation is authoritative.
+Never use wildcards or guess by computer name. Prefer stub-based cleanup whenever possible. On macOS, deleting local key references does not prove every copied reference on the same Mac was destroyed—phone-side revocation is authoritative.
 
-On macOS, cleanup of a pairing at `setup`-managed paths can proceed after full
-fingerprint confirmation in some cases of missing or partial key metadata or
-unavailable replay state. For custom `pair` paths, starting cleanup requires valid
-key metadata and a matching replay store. If state is busy, shared with another
-pairing or of uncertain ownership, stop and preserve the files and cleanup journal.
-Interrupted explicit pairing uses the same `setup --resume` and `setup --cleanup`
-commands described above.
+<details>
+<summary>macOS advanced cleanup notes (<code>setup</code> vs custom <code>pair</code> paths)</summary>
+
+On macOS, cleanup of a pairing at `setup`-managed paths can proceed after full fingerprint confirmation in some cases of missing or partial key metadata or unavailable replay state. For custom `pair` paths, starting cleanup requires valid key metadata and a matching replay store. If state is busy, shared with another pairing, or of uncertain ownership, stop and preserve the files and cleanup journal. Interrupted explicit pairing uses the same `setup --resume` and `setup --cleanup` commands described above.
+
+</details>
 
 ## Replace a device or delete the phone identity
 
-New pairing does not recover old phone v2 ciphertext. Old tag ciphertext may remain accessible through a newly confirmed pairing to the same surviving phone identity; lost hardware keys are not restored. Before retiring either endpoint:
+Before retiring a phone or computer:
 
-1. Decrypt retained test files using the original working pairing or an independent recovery recipient included when they were encrypted.
-2. Pair the new devices and encrypt anew to the new recipient plus independent recovery.
-3. Verify both paths before revoking the old pairing or deleting the old phone identity.
+1. Decrypt any retained files using the working pairing or your independent recovery key.
+2. Pair the new devices and re-encrypt to the new recipient plus your independent recovery key.
+3. Verify both phone decryption and independent recovery before revoking the old pairing or deleting the old phone identity.
 
-Phone identity deletion removes its pairings and keys after native destructive confirmation. If the phone is lost, local cleanup is still not phone revocation. If no usable recipient was included in the original encryption, re-pairing cannot recover the file. Changing recipients does not revoke access to old ciphertext copies.
+**Settings → My identity → Delete phone identity** removes **all** pairings and keys belonging to that Lumekey identity after native confirmation. To remove just one computer, use **Devices → Revoke pairing** instead. If a phone is lost, local computer cleanup does not revoke the phone. Updating recipients never revokes access to previously copied ciphertexts.

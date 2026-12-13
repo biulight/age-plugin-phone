@@ -6,21 +6,32 @@ slug: /
 
 # Phone-authorized age decryption
 
-After pairing, you can encrypt a file on your computer with age even when your phone is offline. When you use the plugin to decrypt it on the paired computer, approve the request on your phone. The computer decrypts the file. The long-term decryption key stays on the phone, and each request needs a new approval.
+Use **Lumekey** on your phone and `age-plugin-phone` on your computer to approve individual `age` decryptions with your phone's biometrics—**no account, no cloud server, and no third-party service**. Once paired, you can encrypt files on your computer even when the phone is offline. Each decryption asks you to review and verify the request on your phone while the long-term decryption key stays in your phone's secure hardware.
 
-:::warning Beta 4 is for testing only
-Use **0.1.0-beta.4** only with files you can afford to lose. Do not use it to protect real secrets. When you encrypt a test file, include both the phone recipient and a recipient for a separate recovery key. Check that the recovery key can open the file without the phone.
+**How it works at a glance:**
+
+1. **Encrypt offline** (`age -e -r …`) on your computer—your phone does not need to be connected.
+2. **Start decryption** (`age -d -i …`) on your computer—the plugin sends a one-time request to your phone over local Wi-Fi, USB, or QR.
+3. **Approve on Lumekey**—review the request and complete a fresh biometric prompt (authorization is never cached).
+4. **Computer decrypts the file**—your long-term key stays inside your phone's secure hardware.
+
+:::warning Beta 5 is for testing only
+Use **0.1.0-beta.5** only with files you can afford to lose. Do not use it to protect real secrets. When you encrypt a test file, include both the phone recipient and a recipient for an independent recovery key, and verify that the recovery key can open the file without the phone.
 :::
 
 ## Key concepts
 
-- **Recipient (`age1phone1…` or `age1tag1…`)**: A public encryption address passed to `age -e -r`. Encrypting to it requires no phone connection. Always copy the address printed by `age-plugin-phone setup` (or `age-plugin-phone recipients`).
-- **Public identity stub (`identity-….txt`)**: A small non-secret text file created on your computer when you pair. Passing it to `age -d -i` tells age to request decryption approval from your paired phone. It contains no private key and is **not** a backup of your pairing or phone key.
-- **Independent recovery key**: A standard offline age identity stored outside this plugin. Include its public recipient on every encrypted file so you can still open your files if your phone or computer is lost or replaced.
+| Item | Where it lives | What it does |
+| --- | --- | --- |
+| **Recipient** (`age1phone1…` or `age1tag1…`) | Public address (safe to share or store in config) | Passed to `age -e -r` to encrypt files—no phone connection needed. Always copy the address printed by `age-plugin-phone setup` or `age-plugin-phone recipients` on your computer. |
+| **Public identity stub** (`identity-….txt`) | On your paired computer | Passed to `age -d -i` so `age` knows which paired phone to ask. Contains **no** private key and is **not** a backup of your pairing or phone key. |
+| **Independent recovery key** (`AGE-SECRET-KEY-…`) | Stored offline outside this plugin (e.g., password manager, encrypted USB, or paper backup) | A standard `age` identity included alongside the phone recipient when encrypting. Lets you open your files if your phone or computer is lost, broken, or replaced. |
 
 ## Start here
 
-The tutorial pairs a Windows 11 or later x64 PC with an Android phone over USB. Both devices must meet the hardware requirements. macOS has an experimental source installation. There is no public iPhone package.
+Already paired with an earlier beta? [Upgrade in place](guides/recovery.md) to keep access to existing files.
+
+For a first pairing, you need an Android phone and either a Windows 11 (or later) x64 PC or an experimental Apple Silicon Mac. Pair over local Wi-Fi or Developer USB. There is no public iPhone package yet.
 
 1. Check [whether your computer and phone are supported](support.md).
 2. Follow the installation guide for [Windows](installation/windows.md) or [macOS](installation/macos.md).
@@ -28,8 +39,8 @@ The tutorial pairs a Windows 11 or later x64 PC with an Android phone over USB. 
 
 ## After your first test
 
-- Explore [other ways to connect your phone](guides/transports.md).
+- Explore [other ways to connect your phone](guides/transports.md) (Wi-Fi, Developer USB, or QR).
 - Compare [phone and tag recipients](guides/recipients.md).
 - Use the plugin [with Shine (an age-based secrets manager) or another age-compatible application](guides/applications.md).
-- Before replacing a device, read [how to recover your files](guides/recovery.md).
+- Before replacing a device or uninstalling Lumekey, read [how to upgrade, revoke, and recover](guides/recovery.md).
 - Before changing versions, check [compatibility and known limitations](reference/releases.md).
