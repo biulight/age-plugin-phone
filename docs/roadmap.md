@@ -1,8 +1,25 @@
 # Roadmap
 
-The first priority after Beta 4 is reliable everyday decryption over foreground
-Wi-Fi. These priorities carry no release dates or version commitments. See
-[current support](manual/support.md) for what users can rely on today.
+The priority after [Beta 5](releases/v0.1.0-beta.5.md) is everyday decryption
+with Shine on Windows and Lumekey in the foreground on Android. Beta 6 is a
+planning target. See [current support](manual/support.md) for released behavior.
+
+## Shipped in Beta 5
+
+- Lumekey adopted the Aurora Key design, light and dark themes, English and
+  Simplified Chinese, and a guided React and TypeScript interface. The desktop
+  command and mobile identifiers stayed the same.
+- The phone separates Wi-Fi readiness, the active request and the last outcome.
+  The desktop distinguishes discovery, connection and response failures.
+  [Pairing instructions](manual/guides/transports.md) explain which device starts
+  first. Both sides still require full fingerprint comparison and confirmation.
+- The signed Windows and Android packages were tested together with age on
+  one Windows x64 PC and one Samsung phone. The retained pairing opened
+  historical phone, p256tag and p256tagv2 files. Tests covered independent
+  recovery, fresh verification after cancellation, disconnect and timeout,
+  and revocation of a separate disposable pairing.
+- An isolated iPhone development build passed foreground Wi-Fi retry checks.
+  Public iOS distribution remains out of scope.
 
 ## Tagged recipient compatibility
 
@@ -15,51 +32,72 @@ See the [protocol](protocol.md) and [version guide](manual/reference/releases.md
 
 ### Foreground Wi-Fi and recovery
 
-- Verify that auto-listen resumes after returning to the foreground or reconnecting
-  to the same network. Report readiness only once the listener and discovery
-  responder are running. Test roaming between access points and subnets separately.
-- Test disconnection, cancellation and timeout separately during verification.
-  In each case, check that the old prompt closes and an immediate retry from the
-  desktop works without restarting the app or pairing again. A late callback
-  from the first request must never affect the second.
-- Restore the listener without resending a request or silently switching transports.
-  Keep consumed requests rejected across failures and restarts. Every new unwrap
-  requires fresh native phone verification.
+The signed Beta 5 packages passed a foreground Wi-Fi check with Shine 2.14.1
+on one Windows x64 PC and one Samsung phone. The isolated caller used the
+verified plugin and a synthetic `phone` file. Cancellation, disconnection and
+timeout produced no plaintext. Each retry required fresh phone verification
+and returned the expected content. Independent recovery also passed.
+
+On the same Samsung phone, an isolated Android build resumed signed discovery
+after foreground return and a same-network reconnect. Losing Wi-Fi during
+verification dismissed the prompt. Shine waited for its response timeout and
+received no plaintext. A new request succeeded after fresh verification.
+
+- Repeat the Shine check with the next candidate. Verify the actual plugin
+  path, prompt dismissal, retry without restarting or pairing again, and
+  recovery with the phone unavailable.
+- Check discovery after idle periods. Repeat foreground return and same-network
+  reconnect on the candidate. Test roaming and changes of subnet separately.
+  A listener can be ready locally even when the network blocks discovery.
+- Check Android discovery recovery on hardware. JVM tests cover persistent
+  socket failures, withdrawal of readiness and rebinding. Retry only listener
+  setup with bounded backoff.
+- Check rejection of consumed requests after interruption and process restart.
+  Reject late callbacks from earlier operations. Never resend an unwrap,
+  switch transports mid-request or cache authorization.
 
 ### Feedback on both devices
 
-- Distinguish identity readiness, listener availability and an active request on
-  the phone. Show the outcome of automatic requests as well as manual ones.
-  Sending a response does not establish that the desktop decrypted the file.
-- Give the desktop user a next step based on where the attempt stopped, from
-  discovery and connection through response verification. If the connection
-  closes without a response, avoid guessing whether the user cancelled.
-- Explain the [pairing order](manual/guides/transports.md) before the first
-  connection attempt. Start on the desktop for Developer USB and on the phone
-  for Wi-Fi. Keep full fingerprint comparison and native confirmation.
+- Verify current and last request feedback on devices with Developer USB on
+  Android and QR on both platforms. Identify the transport and distinguish
+  displaying a QR response from sending one. Only the desktop can confirm
+  decryption.
+- Keep failures before request verification out of the last request result.
+  Check that retry instructions match the connection used.
+- Preserve retry instructions in Shine with diagnostics off. Check that
+  enabling progress messages leaves standard output clean on failure.
+  A closed connection alone cannot establish that the user cancelled.
+
+### QR response scanning on small screens
+
+With one Windows camera and the same Samsung debug build, both inner-screen
+tests decrypted the expected data. Neither cover-screen attempt completed
+while folded. One succeeded after unfolding the phone. The other was
+cancelled with no plaintext output.
+
+An experimental iOS build split the response into six frames. With a MacBook
+camera, two iPad decryptions succeeded with separate Face ID checks. The same
+camera could not assemble a complete iPhone response. The six-frame setting
+was specific to the experiment.
+
+These tests did not isolate the effect of screen size. Compare desktop
+decoders with the same camera, display and test data before changing the
+default framing. Track complete responses separately from successful
+decryptions.
 
 ## Next
 
-### Lumekey mobile app
+### Platform checks
 
-- Adopt **Lumekey** as the name of the standalone app. Use the **Aurora Key**
-  design (concept D), a teal-to-cyan ribbon that loops into the shape of a key.
-  Carry the aurora motif into both light and dark themes.
-  Keep the `age-plugin-phone` CLI name, app identifiers and in-place upgrade
-  path. Verify that upgrades retain keys, pairings and access to existing files.
-- Redesign the UI in React and TypeScript. Guide first-time users through identity
-  creation and pairing. Once paired, lead with connection status and the current
-  request. Keep desktop management, the public recipient and independent recovery
-  guidance easy to find.
+Verify the default iOS bundle and iPad scene transitions, and investigate macOS
+replay-store contention as described [below](#platform-issues-to-investigate).
 
 ### Embedding in Tauri apps
 
-- Build a typed TypeScript API and reusable React components around
-  `tauri-plugin-phone-identity`. Use them in Lumekey first. Shine Mobile is a
-  potential host for the same capabilities in a single install.
-- Keep key custody, request verification, biometric approval and destructive
-  confirmations in native code. Treat desktop labels and caller names as
-  untrusted display hints in every host.
+Lumekey already uses a typed TypeScript interface to `tauri-plugin-phone-identity`.
+Extract reusable components when a second host such as Shine Mobile needs them.
+Keep key custody, request verification, biometric approval and destructive
+confirmations in native code. Treat caller names and desktop labels as untrusted.
 
 ## Explore
 

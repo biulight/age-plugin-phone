@@ -38,6 +38,12 @@ presentation models: untrusted paired-device labels, request fingerprints, expir
 success, cancellation, or error state. Hardware-key operations, raw QR contents, protocol messages,
 stanzas, and file keys stay inside the Kotlin or Swift native boundary, never Tauri command values
 or JavaScript data. Native transports send already encrypted, request-bound responses directly.
+The last result keeps only the transport, outcome and completion time in memory. It distinguishes
+a displayed QR code from a response sent over Wi-Fi or Developer USB. Only the desktop can
+confirm decryption. Discovery failures and unverified requests leave this result unchanged.
+Verification timeouts, response delivery timeouts and signed request expiry have distinct
+outcomes. The native QR response view uses the remaining signed lifetime and a monotonic
+time limit. Completing or dismissing it cannot renew the request.
 
 Android uses Keystore/StrongBox and a fresh `BiometricPrompt.CryptoObject(KeyAgreement)` for each
 identity unwrap. A separate authentication-success boolean is insufficient: authorization must bind
@@ -176,8 +182,12 @@ The owner-only foreground Wi-Fi experiment uses the same stream envelope
 keeps one unwrap-only listener while foregrounded, serializes sessions, and re-arms with bounded
 retry delays. Idle accept remains armed until its lifecycle owner closes it; leaving the foreground
 or pausing closes its exact resources. Each Android discovery responder owns a non-reference-counted
-Wi-Fi multicast reception lock, released on listener close or failed startup; the normal
-`CHANGE_WIFI_MULTICAST_STATE` permission permits reception only. iOS uses Network framework for foreground Wi-Fi. Listener
+Wi-Fi multicast reception lock, released on listener close or failed startup. Persistent discovery
+socket errors close the matching passive listener so automatic listening can restart with backoff.
+Receive and send errors are counted separately. A stable listener resets the backoff after
+30 seconds even if no connection arrives.
+An accepted session is never retried. The normal `CHANGE_WIFI_MULTICAST_STATE` permission permits
+reception only. iOS uses Network framework for foreground Wi-Fi. Listener
 availability, private IPv4 routing, and TCP success provide no authentication or approval; there is
 no Wi-Fi background wake.
 

@@ -32,6 +32,12 @@ For an isolated Android test installation, run `bun run android:build:wifi-poc` 
 build shares the release application ID. Use the [signed acceptance build](release-signing.md#signed-android-acceptance-build)
 to test an upgrade of an existing release installation.
 
+Use the isolated package for Wi-Fi and QR tests. For Developer USB **decryption**, the
+[desktop plugin](../crates/desktop/src/adb.rs) explicitly starts the release application ID,
+even if Lumekey Debug is in the foreground. Test the signed candidate with its matching
+pairing and check which app received the prompt. USB pairing alone does not verify that
+the intended build handled a decryption.
+
 The launcher and the in-app Aurora Key share the paths in
 [`AuroraKey.tsx`](../apps/mobile/src/AuroraKey.tsx). Run `bun run icons` from
 `apps/mobile` after changing the artwork, then run `bun test tests` to check the
