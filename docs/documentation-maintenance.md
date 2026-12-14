@@ -10,6 +10,20 @@ Only these manual directories are published. Architecture, protocols, ADRs,
 security reviews and release runbooks remain outside the website content root.
 The Biulight blog owns the product portal, not another copy of this manual.
 
+## Portable links and image assets
+
+Keep internal manual links as relative Markdown paths (for example `support.md`
+or `../guides/recovery.md`) and keep each locale homepage at `index.md` with
+`slug: /`. Downstream multi-product Biulight documentation builds mirror the
+Simplified Chinese manual directly from `main` under a product subpath; relative
+links and a predictable root slug allow embedding without rewriting page bodies.
+
+If the manual adds image assets, place them under
+`website/static/img/age-plugin-phone/` and reference them as
+`/img/age-plugin-phone/...` rather than placing files directly in
+`website/static/img/`. Namespacing images by product avoids filename collisions
+when multiple product manuals are combined into a shared static asset tree.
+
 ## Local checks
 
 With Node.js 22+ and pnpm 11.7.0, run from `website/`:
