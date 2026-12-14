@@ -22,6 +22,9 @@ use rqrr::PreparedImage;
 use thiserror::Error;
 use zeroize::Zeroizing;
 
+#[cfg(any(windows, test))]
+mod preview;
+
 const TRANSPORT_PREFIX: &str = "age-phone:qr1:";
 const MAX_FRAME_PIXELS: u64 = 16_000_000;
 pub const DEFAULT_SCAN_TIMEOUT: Duration = Duration::from_secs(5 * 60);
@@ -189,7 +192,11 @@ impl ScannerHandle {
                 timeout,
             }),
             Ok(Err(error)) => Err(error),
-            Err(_) => Err(ScanError::CameraUnavailable),
+            Err(_) => {
+                // A driver may finish opening after the supervisor has given up.
+                cancelled.store(true, Ordering::Release);
+                Err(ScanError::CameraUnavailable)
+            }
         }
     }
 
@@ -197,9 +204,13 @@ impl ScannerHandle {
     ///
     /// # Errors
     ///
-    /// Returns the worker's scan error, or [`ScanError::CameraUnavailable`] if it terminated
+    /// Returns [`ScanError::Cancelled`] on cancellation, the worker's scan error, or
+    /// [`ScanError::CameraUnavailable`] if it terminated
     /// unexpectedly.
     pub fn try_result(&self) -> Result<Option<Zeroizing<Vec<u8>>>, ScanError> {
+        if self.cancelled.load(Ordering::Acquire) {
+            return Err(ScanError::Cancelled);
+        }
         match self.receiver.try_recv() {
             Ok(result) => result.map(Some),
             Err(TryRecvError::Empty) => Ok(None),
@@ -214,13 +225,22 @@ impl ScannerHandle {
     /// Returns the worker's scan error, or [`ScanError::CameraUnavailable`] if it terminated
     /// unexpectedly.
     pub fn wait(self) -> Result<Zeroizing<Vec<u8>>, ScanError> {
-        match self.receiver.recv_timeout(self.timeout) {
-            Ok(result) => result,
-            Err(RecvTimeoutError::Timeout) => {
-                self.cancel();
-                Err(ScanError::Timeout)
+        let started = Instant::now();
+        loop {
+            // A preview cancellation must wake the caller even if capture is blocked.
+            let remaining = self.timeout.saturating_sub(started.elapsed());
+            let result = self
+                .receiver
+                .recv_timeout(remaining.min(Duration::from_millis(50)));
+            if self.cancelled.load(Ordering::Acquire) {
+                return Err(ScanError::Cancelled);
             }
-            Err(RecvTimeoutError::Disconnected) => Err(ScanError::CameraUnavailable),
+            match result {
+                Ok(result) => return result,
+                Err(RecvTimeoutError::Timeout) if started.elapsed() < self.timeout => (),
+                Err(RecvTimeoutError::Timeout) => return Err(ScanError::Timeout),
+                Err(RecvTimeoutError::Disconnected) => return Err(ScanError::CameraUnavailable),
+            }
         }
     }
 
@@ -237,7 +257,7 @@ impl Drop for ScannerHandle {
 
 fn scan_default_camera(
     timeout: Duration,
-    cancelled: &AtomicBool,
+    cancelled: &Arc<AtomicBool>,
 ) -> Result<Zeroizing<Vec<u8>>, ScanError> {
     let camera = open_default_camera_stream()?;
     scan_camera(camera, timeout, cancelled)
@@ -246,7 +266,7 @@ fn scan_default_camera(
 fn scan_camera(
     mut camera: Camera,
     timeout: Duration,
-    cancelled: &AtomicBool,
+    cancelled: &Arc<AtomicBool>,
 ) -> Result<Zeroizing<Vec<u8>>, ScanError> {
     let resolution = camera.resolution();
     check_frame_size(resolution.width_x, resolution.height_y)?;
@@ -254,6 +274,8 @@ fn scan_camera(
     let started = Instant::now();
     let elapsed_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     let mut session = ScanSession::new(0, timeout);
+    #[cfg(windows)]
+    let mut preview = preview::Preview::start(started, cancelled);
     loop {
         if cancelled.load(Ordering::Acquire) {
             session.cancel();
@@ -265,6 +287,16 @@ fn scan_camera(
         let image = frame
             .decode_image::<LumaFormat>()
             .map_err(|_| ScanError::UnsupportedFrame)?;
+        #[cfg(windows)]
+        if let Some(view) = &mut preview {
+            // The fallback decoder may transform this buffer in place.
+            view.publish(
+                image.width(),
+                image.height(),
+                image.as_raw(),
+                started.elapsed(),
+            );
+        }
         let (_, complete) = scan_pixels(
             image.width(),
             image.height(),
@@ -274,10 +306,20 @@ fn scan_camera(
                 if cancelled.load(Ordering::Acquire) {
                     return Err(ScanError::Cancelled);
                 }
-                session.push(text, elapsed_ms())
+                let now = elapsed_ms();
+                let update = session.push(text, now)?;
+                #[cfg(windows)]
+                if let Some(view) = &preview {
+                    view.progress(update.0, now);
+                }
+                Ok(update)
             },
         )?;
         if let Some(message) = complete {
+            #[cfg(windows)]
+            if let Some(view) = &preview {
+                view.complete();
+            }
             return Ok(message);
         }
     }
@@ -518,6 +560,25 @@ mod tests {
         let timed = ScanSession::new(10, Duration::from_millis(5));
         assert_eq!(timed.tick(16), Err(ScanError::Timeout));
         assert_eq!(timed.tick(9), Err(ScanError::Timeout));
+    }
+
+    #[test]
+    fn cancellation_rejects_a_queued_response_and_interrupts_a_stalled_capture() {
+        for queued in [false, true] {
+            let (sender, receiver) = mpsc::sync_channel(1);
+            let scanner = ScannerHandle {
+                receiver,
+                cancelled: Arc::new(AtomicBool::new(false)),
+                timeout: Duration::from_secs(1),
+            };
+            if queued {
+                assert!(sender.try_send(Ok(Zeroizing::new(vec![1]))).is_ok());
+            }
+            scanner.cancel();
+            assert!(matches!(scanner.try_result(), Err(ScanError::Cancelled)));
+            assert!(matches!(scanner.wait(), Err(ScanError::Cancelled)));
+            drop(sender);
+        }
     }
 
     #[test]

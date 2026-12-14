@@ -23,6 +23,43 @@ and `cargo test --workspace --locked` for Rust changes. For device testing, use 
 recovery identity. Follow the [signing](release-signing.md) and [registry](crates-io-release.md)
 guides when preparing a release.
 
+### Windows QR preview
+
+In a development build on an interactive Windows desktop, set
+`$env:AGE_PLUGIN_PHONE_QR_PREVIEW = "1"` in PowerShell before starting
+the QR operation. Remove the override with
+`Remove-Item Env:AGE_PLUGIN_PHONE_QR_PREVIEW` when finished. The preview
+is off by default. It accepts `1`, `true`, `yes` or `on` and does not select
+a transport. For a paired identity using another transport, set
+`$env:AGE_PLUGIN_PHONE_TRANSPORT = "qr"` for the test and restore the
+previous setting afterwards.
+
+The terminal still shows the request and fingerprint. Drag the image to
+move the borderless window. Keep the phone code and its white border
+inside the turquoise corners. The decoder gets the entire camera image.
+The dots and counter show how many distinct frames have been accepted.
+A brief check mark indicates that the response was collected. Check
+the caller's result to confirm decryption.
+
+Move the pointer over the window to reveal the controls. They fade after
+two seconds outside the window unless a button has keyboard focus.
+The eye button hides or restores the image. Scanning and progress continue
+in the compact view. On expansion the window moves only as far as needed
+to fit the current monitor's work area. The **×** button or Escape with
+the window focused cancels scanning. The pairing and unwrap CLI commands
+report `QR response scan was cancelled` for this action. If the preview
+fails to open, scanning continues without it. Test with synthetic data
+and avoid showing the view to bystanders.
+
+Run the following regression on an interactive Windows desktop. It opens
+a temporary window with synthetic pixels, expands it at the bottom of
+the work area and checks Escape and close handling. It does not open the
+camera or require a paired phone.
+
+```console
+cargo test --locked -p age-plugin-phone-platform-storage --lib -- --ignored --exact windows::preview::expand_at_bottom_of_work_area
+```
+
 ### Desktop QR response comparison
 
 Run the camera-free comparison from the repository root.

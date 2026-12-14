@@ -5,6 +5,59 @@ Android and iOS use the available short side for the response and keep four
 white modules around it. The stationary checks use the standard chunk
 sizes. Earlier experiments with other settings are recorded separately.
 
+## Optional Windows viewfinder
+
+### Borderless window
+
+We tested the [Windows preview](development.md#windows-qr-preview) on the NUC
+using a temporary Release build and the standard `age` QR plugin path.
+The Samsung SM-F9660 stayed folded and rotated three response frames at
+250 ms intervals. The operator compared the full request fingerprint and
+completed a new fingerprint check for each request.
+
+| Run | Interaction | Observed progress | First observed frame to caller exit | Result |
+| --- | --- | --- | ---: | --- |
+| 1 | Move the pointer away and align the code | 1/3 then 2/3 | 1,298 ms | Decrypted file matched |
+| 2 | Drag the preview before scanning | 1/3 then 2/3 | 1,208 ms | Decrypted file matched |
+| 3 | Hide the preview before scanning | 1/3 then 2/3 | 1,163 ms | Decrypted file matched |
+
+The operator confirmed that fading, dragging, alignment and the compact
+view worked. A separate hide, restore and cancel check produced no
+plaintext. The harness sampled progress in the window caption and timed
+the caller's exit. These intervals include work after reassembly and
+cannot be compared directly with decoder timings. No camera images were
+saved.
+
+The phone runs preceded two follow-up fixes. On the NUC at 150% scaling,
+expanding a compact window at the bottom of the work area placed its
+bottom edge 300 pixels too low. After the positioning fix, the same
+synthetic test placed the bottom edge exactly at the work area boundary
+and verified Escape and close handling. A separate CLI regression covers
+the distinction between cancellation and camera failure. Neither check
+requires a camera.
+
+### Original window with a title bar
+
+We used the standard `age` QR plugin path on the NUC.
+A temporary test harness displayed the caller's request and fingerprint
+beside the native window. It sampled the window height and numeric
+progress without capturing any camera images.
+The installed desktop plugin and phone app were unchanged.
+
+| Run | Preview | Progress observed | Result |
+| --- | --- | --- | --- |
+| Cancellation check | Hide, show, cancel | Waiting for response | No plaintext output |
+| 1 | Visible | 1/3 then 2/3 | Decrypted file matched |
+| 2 | Visible | 1/3 then 2/3 | Decrypted file matched |
+| 3 | Hidden before scanning | 1/3 then 2/3 | Decrypted file matched |
+
+The Samsung SM-F9660 stayed folded for all three decryptions. Each used
+a fresh fingerprint check and the standard 250 ms rotation. The operator
+found it easy to align the phone using the live image and corner marks.
+The preview closed after each scan. No test task or plugin process remained.
+These checks cover the interaction and end-to-end decryption. They do not
+measure a change in decoder speed or success rate.
+
 ## Folded Samsung on the NUC after review
 
 We updated Lumekey Debug in place on the SM-F9660 and used the revised

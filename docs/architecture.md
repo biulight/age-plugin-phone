@@ -87,6 +87,9 @@ file operations. Mobile Rust depends on core without desktop hardware keys.
 Windows and Unix storage APIs preserve their individual semantics; record encoding,
 path layout, replay policy and guard invalidation stay in their business layers.
 `platform-storage::windows::network` is a separately named IPv4 enumeration helper.
+`platform-storage::windows::preview` wraps a thread-local Win32 window,
+its buttons and a Direct2D surface with DirectWrite labels. Desktop owns
+the preview frames, status text, camera and all scan decisions.
 The public vectors are packaged solely in `crates/core/test-vectors`. Desktop and
 core forbid unsafe code; platform FFI remains subject to `unsafe_op_in_unsafe_fn`.
 macOS uses a CryptoKit Secure Enclave backend in platform keys:
@@ -169,6 +172,12 @@ AVFoundation and Core Image. Scanners keep pixels, raw frame text, partial chunk
 responses in memory, clear assemblies on failure or cancellation, and pass only digest-checked
 complete messages to strict protocol verification. Desktop rendering emits QR modules and safe
 progress metadata, never raw frame text.
+
+The [optional Windows preview](development.md#windows-qr-preview) reads
+the same camera stream as the decoder. It downsamples the original luma
+image before any contrast adjustment and passes only the latest preview
+pixels and aggregate frame counts to the window. The UI cannot approve an
+operation. Hiding it clears pending pixels and leaves scanning active.
 
 The one-request/one-response stream envelope binds a random session ID, purpose, direction, and
 bounded length ([ADR 0016](adr/0016-common-transport-and-adb-alpha.md)). Android Developer USB

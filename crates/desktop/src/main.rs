@@ -22,7 +22,7 @@ use age_plugin_phone::pairing::RecipientType;
 use age_plugin_phone::pairing::{
     DesktopKeyState, DesktopPairingSession, MAX_PAIRING_SESSION_AGE_MS, read_identity_stub_file,
 };
-use age_plugin_phone::qr_scanner::{DEFAULT_SCAN_TIMEOUT, ScannerHandle};
+use age_plugin_phone::qr_scanner::{DEFAULT_SCAN_TIMEOUT, ScanError, ScannerHandle};
 use age_plugin_phone::qr_terminal::{
     DEFAULT_FRAME_INTERVAL_MS, FrameScheduler, render_offline_html, render_terminal_frame,
 };
@@ -1699,6 +1699,13 @@ fn exchange_pairing_qr(
     exchange_pairing_qr_with_scanner(request, started, output, &scanner)
 }
 
+fn qr_scan_error(error: ScanError) -> io::Error {
+    match error {
+        ScanError::Cancelled => io::Error::new(io::ErrorKind::Interrupted, error.to_string()),
+        _ => io::Error::other("desktop QR scanner is unavailable"),
+    }
+}
+
 fn exchange_pairing_qr_with_scanner(
     request: &[u8],
     started: Instant,
@@ -1710,10 +1717,8 @@ fn exchange_pairing_qr_with_scanner(
     let mut scheduler = FrameScheduler::new(&frames, DEFAULT_FRAME_INTERVAL_MS)
         .map_err(|_| io::Error::other("failed to schedule pairing QR"))?;
     loop {
-        match scanner.try_result() {
-            Ok(Some(response)) => return Ok(response),
-            Ok(None) => {}
-            Err(_) => return Err(io::Error::other("desktop QR scanner is unavailable")),
+        if let Some(response) = scanner.try_result().map_err(qr_scan_error)? {
+            return Ok(response);
         }
         let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         if elapsed_ms > MAX_PAIRING_SESSION_AGE_MS {
@@ -1747,10 +1752,8 @@ fn exchange_unwrap_qr(
         .map_err(|_| io::Error::other("failed to schedule unwrap QR"))?;
     let scanner = ScannerHandle::start_default_camera(DEFAULT_SCAN_TIMEOUT);
     loop {
-        match scanner.try_result() {
-            Ok(Some(response)) => return Ok(response),
-            Ok(None) => {}
-            Err(_) => return Err(io::Error::other("desktop QR scanner is unavailable")),
+        if let Some(response) = scanner.try_result().map_err(qr_scan_error)? {
+            return Ok(response);
         }
         let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         if now_unix().unwrap_or(u64::MAX) > display.expires_at_unix {
@@ -1864,6 +1867,18 @@ fn hex(bytes: &[u8]) -> String {
             output
         },
     )
+}
+
+#[test]
+fn qr_scan_error_distinguishes_cancellation() {
+    let cancelled = qr_scan_error(ScanError::Cancelled);
+    assert_eq!(cancelled.to_string(), "QR response scan was cancelled");
+    assert_eq!(cancelled.kind(), io::ErrorKind::Interrupted);
+    // Returning io::Result from main prints the error with Debug.
+    assert!(format!("{cancelled:?}").contains("QR response scan was cancelled"));
+    let unavailable = qr_scan_error(ScanError::CameraUnavailable);
+    assert_eq!(unavailable.to_string(), "desktop QR scanner is unavailable");
+    assert_ne!(unavailable.kind(), io::ErrorKind::Interrupted);
 }
 
 #[cfg(all(test, not(windows)))]
