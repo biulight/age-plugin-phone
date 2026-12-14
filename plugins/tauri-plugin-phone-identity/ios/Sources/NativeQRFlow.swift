@@ -150,12 +150,28 @@ final class NativeQRResponseViewController: UIViewController {
         let cancel = UIButton(type: .system); cancel.setTitle(confirmLabel == nil ? language.text("Done", "完成") : language.text("Cancel", "取消"), for: .normal)
         cancel.addTarget(self, action: #selector(cancelOrDone), for: .touchUpInside)
         let stack = UIStackView(arrangedSubviews: [titleLabel, imageView, fingerprintLabel, cancel])
-        stack.axis = .vertical; stack.spacing = 20; stack.translatesAutoresizingMaskIntoConstraints = false
+        let isUnwrap = deadline != nil
+        stack.axis = .vertical; stack.spacing = isUnwrap ? 8 : 20; stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
-        if deadline != nil {
+        if isUnwrap {
+            // Let only the response use the full safe width. Aspect fit also
+            // handles short views without stretching or clipping the symbol.
+            stack.alignment = .center
+            imageView.layer.magnificationFilter = .nearest
+            imageView.layer.minificationFilter = .nearest
+            imageView.setContentHuggingPriority(UILayoutPriority(249), for: .vertical)
             countdown.textAlignment = .center
             countdown.font = .preferredFont(forTextStyle: .subheadline)
             stack.insertArrangedSubview(countdown, at: 1)
+            NSLayoutConstraint.activate([
+                imageView.widthAnchor.constraint(equalTo: stack.widthAnchor),
+                titleLabel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
+                fingerprintLabel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
+                cancel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
+                cancel.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+            ])
+        } else {
+            imageView.heightAnchor.constraint(lessThanOrEqualTo: imageView.widthAnchor).isActive = true
         }
         if let confirmLabel {
             let confirm = UIButton(type: .system); confirm.setTitle(confirmLabel, for: .normal)
@@ -163,12 +179,13 @@ final class NativeQRResponseViewController: UIViewController {
             confirm.addTarget(self, action: #selector(confirmResponse), for: .touchUpInside)
             stack.addArrangedSubview(confirm)
         }
+        let horizontalInset: CGFloat = isUnwrap ? 0 : 24
+        let verticalInset: CGFloat = isUnwrap ? 8 : 24
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 24),
-            stack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -24),
-            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 24),
-            stack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
-            imageView.heightAnchor.constraint(lessThanOrEqualTo: imageView.widthAnchor)
+            stack.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: horizontalInset),
+            stack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -horizontalInset),
+            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: verticalInset),
+            stack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -verticalInset)
         ])
         if updateDeadline() { showFrame() }
     }
@@ -210,8 +227,10 @@ final class NativeQRResponseViewController: UIViewController {
         guard !frames.isEmpty, let filter = CIFilter(name: "CIQRCodeGenerator") else { return }
         filter.setValue(Data(frames[index].utf8), forKey: "inputMessage"); filter.setValue("L", forKey: "inputCorrectionLevel")
         guard let output = filter.outputImage else { return }
-        let scaled = output.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
-        if let cg = CIContext().createCGImage(scaled, from: scaled.extent) { imageView.image = UIImage(cgImage: cg) }
+        let symbol = deadline == nil
+            ? output.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
+            : QRResponseImage.withQuietZone(output)
+        if let cg = CIContext().createCGImage(symbol, from: symbol.extent) { imageView.image = UIImage(cgImage: cg) }
     }
 
     private func finish(_ result: QRResponseResult, dismiss: Bool = true) {

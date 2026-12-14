@@ -2,19 +2,18 @@ package io.github.biulight.phone_identity
 
 import android.app.Activity
 import android.app.Dialog
-import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.MultiFormatWriter
 
 internal data class PreparedUnwrapResponse(
     val requestFingerprint: String,
@@ -32,7 +31,7 @@ internal class NativeUnwrapResponseController(
     private val language = activity.presentationLanguage()
     private val handler = Handler(Looper.getMainLooper())
     private var dialog: Dialog? = null
-    private var image: ImageView? = null
+    private var image: ResponseQrView? = null
     private var frameIndex = 0
     private var terminal = false
     private val deadline = QrResponseDeadline(
@@ -64,10 +63,11 @@ internal class NativeUnwrapResponseController(
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(40, 56, 40, 56)
+            setPadding(0, 56, 0, 56)
             setBackgroundColor(Color.WHITE)
         }
         root.addView(TextView(activity).apply {
+            setPadding(40, 0, 40, 0)
             text = language.text("Scan this one-time unwrap response on the desktop", "请用电脑扫描这次解密的响应码")
             textSize = 21f
             setTextColor(Color.BLACK)
@@ -77,13 +77,11 @@ internal class NativeUnwrapResponseController(
             it.setTextColor(Color.DKGRAY)
             root.addView(it)
         }
-        image = ImageView(activity).also {
-            root.addView(
-                it,
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
-            )
-        }
+        val qr = ResponseQrView(activity, ResponseQrSequence(prepared.responseFrames))
+        image = qr
+        root.addView(qr, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(TextView(activity).apply {
+            setPadding(40, 0, 40, 0)
             text = language.text("Request fingerprint: ", "请求指纹：") + prepared.requestFingerprint
             textSize = 14f
             setTextColor(Color.DKGRAY)
@@ -91,10 +89,22 @@ internal class NativeUnwrapResponseController(
             setTextIsSelectable(false)
         })
         root.addView(Button(activity).apply {
-            text = language.text("Desktop received response", "电脑已收到响应")
+            layoutParams = actionLayout()
+            val received = language.text("Desktop received response", "电脑已收到响应")
+            val tooSmall = language.text("Enlarge window for QR", "请放大窗口以显示二维码")
+            text = tooSmall
+            isEnabled = false
+            qr.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                val fits = qr.fits()
+                if (isEnabled != fits) {
+                    isEnabled = fits
+                    text = if (fits) received else tooSmall
+                }
+            }
             setOnClickListener { complete() }
         })
         root.addView(Button(activity).apply {
+            layoutParams = actionLayout()
             text = language.text("Cancel", "取消")
             setOnClickListener { fail("user_cancelled") }
         })
@@ -109,11 +119,16 @@ internal class NativeUnwrapResponseController(
 
     fun cancel() = fail("left_foreground")
 
+    private fun actionLayout() = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+    ).apply { setMargins(40, 0, 40, 0) }
+
     fun failPresentation() = fail("response_qr_failed")
 
     private fun complete() {
         if (terminal) return
         if (remaining() == 0L) return fail("response_timeout")
+        if (image?.fits() != true) return failPresentation()
         finish()
         onComplete()
     }
@@ -128,7 +143,7 @@ internal class NativeUnwrapResponseController(
         terminal = true
         handler.removeCallbacks(advance)
         handler.removeCallbacks(timeout)
-        image?.setImageDrawable(null)
+        image?.sequence = null
         image = null
         countdown = null
         dialog?.dismiss()
@@ -136,24 +151,29 @@ internal class NativeUnwrapResponseController(
     }
 
     private fun renderFrame() {
-        val frame = prepared.responseFrames[frameIndex]
+        image?.frameIndex = frameIndex
         frameIndex = (frameIndex + 1) % prepared.responseFrames.size
-        val matrix = MultiFormatWriter().encode(
-            frame.value,
-            BarcodeFormat.QR_CODE,
-            QR_PIXELS,
-            QR_PIXELS,
-        )
-        val pixels = IntArray(QR_PIXELS * QR_PIXELS) { index ->
-            if (matrix[index % QR_PIXELS, index / QR_PIXELS]) Color.BLACK else Color.WHITE
-        }
-        image?.setImageBitmap(
-            Bitmap.createBitmap(pixels, QR_PIXELS, QR_PIXELS, Bitmap.Config.ARGB_8888),
-        )
     }
 
     companion object {
         private const val FRAME_INTERVAL_MS = 250L
-        private const val QR_PIXELS = 768
+    }
+}
+
+private class ResponseQrView(activity: Activity, var sequence: ResponseQrSequence?) : View(activity) {
+    private val black = Paint(0).apply { color = Color.BLACK }
+    var frameIndex = 0
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    fun fits() = sequence?.fits(width, height) == true
+
+    override fun onDraw(canvas: Canvas) {
+        val matrix = sequence?.symbol(frameIndex, width, height) ?: return
+        drawResponseQr(matrix, width, height) { left, top, right, bottom ->
+            canvas.drawRect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat(), black)
+        }
     }
 }

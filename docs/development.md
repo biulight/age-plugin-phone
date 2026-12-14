@@ -23,6 +23,32 @@ and `cargo test --workspace --locked` for Rust changes. For device testing, use 
 recovery identity. Follow the [signing](release-signing.md) and [registry](crates-io-release.md)
 guides when preparing a release.
 
+### Desktop QR response comparison
+
+Run the camera-free comparison from the repository root.
+
+```console
+cargo test --release --locked -p age-plugin-phone --lib compare_phone_response_sizes -- --ignored --nocapture
+```
+
+The test renders six deterministic signed responses per size on a 640 × 360
+grayscale background. The side length in pixels includes the quiet zone.
+Each response uses the Android (120-byte chunks) or iOS (600-byte chunks)
+setting. Both scanners see the same pixels once per frame. Compare the
+original `rqrr` pass with the scanner that also tries `rxing` when
+the reassembler accepts no frame. If that attempt also misses, the scanner
+expands contrast near white with gamma 4 and tries `rxing` once more.
+A malformed prefix match cannot suppress the fallback. Cancellation,
+timeout and terminal assembly errors stop processing.
+
+The counters report exact frames, digest-checked responses and successful
+file-key recovery. They do not measure camera focus, native rendering,
+biometric verification or end-to-end file decryption. See the
+[device validation notes](qr-response-validation.md) for those checks.
+
+Run the full scanner suite, including the mixed-code and low-contrast
+cases, with `cargo test --release --locked -p age-plugin-phone --lib qr_scanner -- --include-ignored`.
+
 ## Mobile development
 
 The mobile app is called **Lumekey**. The CLI remains `age-plugin-phone`. Preserve the

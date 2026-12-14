@@ -70,20 +70,30 @@ received no plaintext. A new request succeeded after fresh verification.
 
 ### QR response scanning on small screens
 
-With one Windows camera and the same Samsung debug build, both inner-screen
-tests decrypted the expected data. Neither cover-screen attempt completed
-while folded. One succeeded after unfolding the phone. The other was
-cancelled with no plaintext output.
+Keep Android's 120-byte chunks at 250 ms and the default single-frame
+iOS response. Both layouts use the available short side and retain four
+white modules around the code. The desktop tries a second decoder on
+the original image, then expands contrast near white on a miss.
 
-An experimental iOS build split the response into six frames. With a MacBook
-camera, two iPad decryptions succeeded with separate Face ID checks. The same
-camera could not assemble a complete iPhone response. The six-frame setting
-was specific to the experiment.
+In the initial stationary tests, the Windows NUC decrypted the expected
+file on all three attempts with each phone (folded Samsung and iPhone).
+The MacBook collected three complete responses from each phone in
+receive-only tests. After review, the NUC completed only two of three
+folded Samsung requests with the camera fixed and phone position adjusted.
+With distance and angle held steady, two of three further requests
+completed within one second of first detection. Only frame 3 appeared in
+the incomplete run's snapshots. A closer static test read all 445
+samples with gamma 4 across one long idle and two short restarts.
+At the same closer position, the NUC collected all three fresh rotating
+responses and each decryption matched the expected file. Median time from the
+first valid frame to completion was 596 ms. See
+[device results and limitations](qr-response-validation.md) for timings,
+early failures and experimental builds.
 
-These tests did not isolate the effect of screen size. Compare desktop
-decoders with the same camera, display and test data before changing the
-default framing. Track complete responses separately from successful
-decryptions.
+Repeat on other cameras. Use the
+[synthetic comparison](development.md#desktop-qr-response-comparison)
+to compare decoders on identical pixels. Track complete responses
+separately from successful decryptions.
 
 ## Next
 

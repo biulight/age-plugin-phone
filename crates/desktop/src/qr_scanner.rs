@@ -249,30 +249,36 @@ fn scan_camera(
     cancelled: &AtomicBool,
 ) -> Result<Zeroizing<Vec<u8>>, ScanError> {
     let resolution = camera.resolution();
-    let pixels = u64::from(resolution.width_x).saturating_mul(u64::from(resolution.height_y));
-    if pixels == 0 || pixels > MAX_FRAME_PIXELS {
-        return Err(ScanError::UnsupportedFrame);
-    }
+    check_frame_size(resolution.width_x, resolution.height_y)?;
 
     let started = Instant::now();
+    let elapsed_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     let mut session = ScanSession::new(0, timeout);
     loop {
         if cancelled.load(Ordering::Acquire) {
             session.cancel();
         }
-        let now_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        session.tick(now_ms)?;
+        session.tick(elapsed_ms())?;
         let frame = camera.frame().map_err(|_| ScanError::CameraUnavailable)?;
+        let size = frame.resolution();
+        check_frame_size(size.width_x, size.height_y)?;
         let image = frame
             .decode_image::<LumaFormat>()
             .map_err(|_| ScanError::UnsupportedFrame)?;
-        let width = usize::try_from(image.width()).map_err(|_| ScanError::UnsupportedFrame)?;
-        let height = usize::try_from(image.height()).map_err(|_| ScanError::UnsupportedFrame)?;
-        for decoded in decode_qr_texts(width, height, image.as_raw()) {
-            let (_, complete) = session.push(&decoded, now_ms)?;
-            if let Some(message) = complete {
-                return Ok(message);
-            }
+        let (_, complete) = scan_pixels(
+            image.width(),
+            image.height(),
+            &mut image.into_raw(),
+            |text| {
+                // Capture and decoding can both outlast the remaining scan window.
+                if cancelled.load(Ordering::Acquire) {
+                    return Err(ScanError::Cancelled);
+                }
+                session.push(text, elapsed_ms())
+            },
+        )?;
+        if let Some(message) = complete {
+            return Ok(message);
         }
     }
 }
@@ -311,13 +317,75 @@ fn open_default_camera_stream() -> Result<Camera, ScanError> {
     Ok(camera)
 }
 
-fn decode_qr_texts(width: usize, height: usize, greyscale: &[u8]) -> Vec<Zeroizing<String>> {
-    if width
-        .checked_mul(height)
-        .is_none_or(|pixels| pixels != greyscale.len())
-    {
-        return Vec::new();
+fn check_frame_size(width: u32, height: u32) -> Result<(), ScanError> {
+    if !(1..=MAX_FRAME_PIXELS).contains(&(u64::from(width) * u64::from(height))) {
+        return Err(ScanError::UnsupportedFrame);
     }
+    Ok(())
+}
+
+fn scan_pixels(
+    width: u32,
+    height: u32,
+    greyscale: &mut [u8],
+    mut push: impl FnMut(&str) -> ScanUpdate,
+) -> ScanUpdate {
+    check_frame_size(width, height)?;
+    if width as usize * height as usize != greyscale.len() {
+        return Err(ScanError::UnsupportedFrame);
+    }
+
+    // Keep all grids from the first pass. A prefix alone does not mean
+    // the reassembler accepted a frame for the current transfer.
+    let mut progress = ScanProgress::Waiting;
+    for text in decode_grids(width as usize, height as usize, greyscale) {
+        let update = push(&text)?;
+        if update.1.is_some() {
+            return Ok(update);
+        }
+        if update.0 != ScanProgress::Waiting {
+            progress = update.0;
+        }
+    }
+    if progress != ScanProgress::Waiting {
+        return Ok((progress, None));
+    }
+    if let Some(text) = detect_response(width, height, greyscale) {
+        let update = push(&text)?;
+        if update.0 != ScanProgress::Waiting || update.1.is_some() {
+            return Ok(update);
+        }
+    }
+    // Bright screens can compress contrast near white. Expand that range
+    // with gamma 4, in place on the disposable camera buffer.
+    for pixel in greyscale.iter_mut() {
+        *pixel = highlight_contrast(*pixel);
+    }
+    match detect_response(width, height, greyscale) {
+        Some(text) => push(&text),
+        None => Ok((ScanProgress::Waiting, None)),
+    }
+}
+
+fn highlight_contrast(value: u8) -> u8 {
+    let squared = u32::from(value) * u32::from(value) / 255;
+    u8::try_from(squared * squared / 255).unwrap_or(u8::MAX)
+}
+
+fn detect_response(width: u32, height: u32, pixels: &[u8]) -> Option<Zeroizing<String>> {
+    let result = rxing::helpers::detect_in_luma_slice(
+        pixels,
+        width,
+        height,
+        Some(rxing::BarcodeFormat::QR_CODE),
+    )
+    .ok()?;
+    let text = result.getText();
+    text.starts_with(TRANSPORT_PREFIX)
+        .then(|| Zeroizing::new(text.to_owned()))
+}
+
+fn decode_grids(width: usize, height: usize, greyscale: &[u8]) -> Vec<Zeroizing<String>> {
     let mut prepared =
         PreparedImage::prepare_from_greyscale(width, height, |x, y| greyscale[y * width + x]);
     prepared
@@ -332,11 +400,28 @@ fn decode_qr_texts(width: usize, height: usize, greyscale: &[u8]) -> Vec<Zeroizi
 }
 
 #[cfg(test)]
+mod synthetic;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use age_plugin_phone_core::protocol::{MAX_QR_ASSEMBLY_AGE_MS, fragment_qr_message};
     use qrcode::{QrCode, types::Color};
     use rand_core::OsRng;
+
+    #[test]
+    fn rejects_invalid_camera_dimensions_and_missing_pixels() {
+        for (width, height) in [(0, 0), (u32::MAX, u32::MAX), (640, 480)] {
+            assert!(matches!(
+                scan_pixels(width, height, &mut [0; 16], |_| unreachable!()),
+                Err(ScanError::UnsupportedFrame)
+            ));
+        }
+        assert_eq!(
+            check_frame_size(4001, 4000),
+            Err(ScanError::UnsupportedFrame)
+        );
+    }
 
     #[test]
     fn reassembles_out_of_order_frames_and_duplicates() {
@@ -357,7 +442,7 @@ mod tests {
         let quiet_modules = 4;
         let scale = 6;
         let width = (modules + quiet_modules * 2) * scale;
-        let mut pixels = vec![255_u8; width * width];
+        let mut pixels = vec![232_u8; width * width];
         for module_y in 0..modules {
             for module_x in 0..modules {
                 if code[(module_x, module_y)] != Color::Dark {
@@ -370,9 +455,16 @@ mod tests {
                 }
             }
         }
-        let decoded = decode_qr_texts(width, width, &pixels);
-        assert_eq!(decoded.len(), 1);
-        assert_eq!(decoded[0].as_str(), frames[0].as_str());
+        let width = u32::try_from(width).unwrap();
+        let mut session = ScanSession::new(0, DEFAULT_SCAN_TIMEOUT);
+        let (_, complete) = scan_pixels(width, width, &mut pixels, |text| {
+            assert!(text == frames[0].as_str());
+            session.push(text, 1)
+        })
+        .unwrap();
+        assert!(complete.is_some());
+        // An accepted raw frame must skip the in-place gamma pass.
+        assert!(pixels.iter().all(|&pixel| pixel == 0 || pixel == 232));
     }
 
     #[test]
