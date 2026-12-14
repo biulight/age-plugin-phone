@@ -126,3 +126,34 @@ test("dismissed native confirmations are distinct from an incomplete destructive
     }
   }
 });
+
+test("the live transport and previous result are independent in both languages", async () => {
+  const model = fixture("android");
+  const runtime = model.runtime!;
+  runtime.wifi.state = "suspended";
+  runtime.lastRequest = { transport: "qr", outcome: "response_displayed", finishedAtUnix: 1 };
+  runtime.currentRequest = {
+    desktopLabel: "computer", deadlineUnixMs: 1, phase: "verifying",
+    transport: "usb", requestFingerprint: "a".repeat(64),
+  };
+  for (const language of ["en", "zh-CN"]) {
+    await i18n.changeLanguage(language);
+    const markup = home(model);
+    expect(markup).toContain(`USB · ${t("untrusted")}`);
+    expect(markup).toContain(`${t("lastRequest")} · ${t("qrCode")}`);
+    expect(markup).toContain(t("displayed"));
+    expect(markup).not.toContain(t("sent"));
+    expect(markup).not.toContain(t("pauseInterrupts"));
+    expect(markup).toMatch(/<button[^>]*disabled[^>]*role="switch"/);
+  }
+  runtime.currentRequest.transport = "wifi";
+  expect(home(model)).toContain(t("pauseInterrupts"));
+  runtime.currentRequest = { ...runtime.currentRequest, transport: "qr", phase: "displaying_response" };
+  runtime.lastRequest = { transport: "wifi", outcome: "cancelled", finishedAtUnix: 2 };
+  const qr = home(model);
+  expect(qr).toContain(t("showingQr"));
+  expect(qr).toContain(t("scanResponse"));
+  expect(qr).toContain("上次请求 · Wi-Fi");
+  expect(qr).not.toContain(t("waitingResult"));
+  expect(qr).not.toContain(t("retryLater"));
+});

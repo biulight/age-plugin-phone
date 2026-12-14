@@ -46,3 +46,15 @@ internal fun unwrapTimeoutMillis(expiresAtUnix: Long, nowMillis: Long, limit: Lo
     if (seconds > limit / 1_000) return limit
     return minOf(limit, (seconds + 1) * 1_000 - nowMillis % 1_000)
 }
+
+/** A wall-clock adjustment must never extend the original QR display budget. */
+internal class QrResponseDeadline(
+    private val deadlineUnixMs: Long,
+    nowUnixMs: Long,
+    elapsedMs: Long,
+) {
+    private val elapsedDeadline = elapsedMs + (deadlineUnixMs - nowUnixMs).coerceIn(0L, 300_000L)
+
+    fun remaining(nowUnixMs: Long, elapsedMs: Long): Long =
+        minOf(deadlineUnixMs - nowUnixMs, elapsedDeadline - elapsedMs).coerceAtLeast(0L)
+}

@@ -44,9 +44,22 @@ class WifiAutoListenTest {
 
     @Test
     fun bindRetryBackoffIsBounded() {
-        assertEquals(
-            listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L, 30_000L),
-            (0..6).map(WifiAutoListenRetryPolicy::bindDelay),
-        )
+        val retry = WifiAutoListenRetryPolicy()
+        val scheduled = mutableListOf<Long>()
+        fun failAfter(ms: Long) {
+            retry.scheduleAfterFailure(7, 7, true, ms) { scheduled.add(it) }
+        }
+        repeat(7) { failAfter(0) }
+        assertEquals(listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L, 30_000L), scheduled)
+        scheduled.clear()
+        retry.scheduleAfterFailure(null, 7, true, 60_000) { error("cancelled worker rearmed") }
+        retry.scheduleAfterFailure(6, 7, true, 60_000) { error("stale worker rearmed") }
+        failAfter(29_999)
+        failAfter(30_000)
+        failAfter(100)
+        retry.reset()
+        retry.scheduleAfterFailure(7, 7, false, 0) { scheduled.add(it) }
+        failAfter(0)
+        assertEquals(listOf(30_000L, 1_000L, 2_000L, 1_000L, 1_000L), scheduled)
     }
 }

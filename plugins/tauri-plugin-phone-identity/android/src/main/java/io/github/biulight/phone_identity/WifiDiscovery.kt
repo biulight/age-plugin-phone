@@ -8,6 +8,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.security.PrivateKey
 import java.security.Signature
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class WifiDiscoveryQuery(
     val purpose: PhoneStreamSession.Purpose,
@@ -142,80 +143,99 @@ internal class WifiDiscoveryResponder private constructor(
     private val purpose: PhoneStreamSession.Purpose,
     private val responseFor: (WifiDiscoveryQuery) -> ByteArray?,
     private val reception: AutoCloseable,
+    private val onFailure: () -> Unit,
 ) : AutoCloseable {
     private val responseCache = WifiDiscoveryResponseCache()
-    @Volatile
-    private var closed = false
+    private val closed = AtomicBoolean()
     private val worker = Thread(::run, "phone-wifi-discovery").apply {
         isDaemon = true
         start()
     }
-    val running: Boolean get() = !closed && worker.isAlive
+    val running: Boolean get() = !closed.get() && worker.isAlive
 
     private fun run() {
         val buffer = ByteArray(WifiDiscoveryCodec.QUERY_BYTES + 1)
-        while (!closed) {
+        var receiveFailures = 0
+        var sendFailures = 0
+        while (!closed.get()) {
             val packet = DatagramPacket(buffer, buffer.size)
             try {
                 socket.receive(packet)
-                if (packet.length != WifiDiscoveryCodec.QUERY_BYTES) continue
-                val encoded = packet.data.copyOfRange(packet.offset, packet.offset + packet.length)
-                val query = try {
-                    WifiDiscoveryCodec.parseQuery(encoded, purpose)
-                } catch (_: Exception) {
-                    encoded.fill(0)
-                    continue
-                }
-                val response = try {
-                    responseCache.responseFor(encoded) { responseFor(query) }
-                } catch (_: Exception) {
-                    null
-                } finally {
-                    query.clear()
-                    encoded.fill(0)
-                } ?: continue
-                try {
-                    val target = InetSocketAddress(packet.address, packet.port)
-                    socket.send(DatagramPacket(response, response.size, target))
-                } finally {
-                    response.fill(0)
-                }
+                receiveFailures = 0
             } catch (_: Exception) {
-                if (!closed) continue
+                if (socket.isClosed || ++receiveFailures >= MAX_IO_FAILURES) break
+                continue
+            }
+            if (packet.length != WifiDiscoveryCodec.QUERY_BYTES) continue
+            val encoded = packet.data.copyOfRange(packet.offset, packet.offset + packet.length)
+            val query = try {
+                WifiDiscoveryCodec.parseQuery(encoded, purpose)
+            } catch (_: Exception) {
+                encoded.fill(0)
+                continue
+            }
+            val response = try {
+                responseCache.responseFor(encoded) { responseFor(query) }
+            } catch (_: Exception) {
+                null
+            } finally {
+                query.clear()
+                encoded.fill(0)
+            } ?: continue
+            try {
+                val target = InetSocketAddress(packet.address, packet.port)
+                socket.send(DatagramPacket(response, response.size, target))
+                sendFailures = 0
+            } catch (_: Exception) {
+                if (socket.isClosed || ++sendFailures >= MAX_IO_FAILURES) break
+            } finally {
+                response.fill(0)
             }
         }
+        // Only the failing responder wakes its own accept. Normal close already owns release.
+        if (release()) onFailure()
+    }
+
+    private fun release(): Boolean {
+        if (!closed.compareAndSet(false, true)) return false
+        socket.close()
+        runCatching { reception.close() }
+        return true
     }
 
     override fun close() {
-        if (closed) return
-        closed = true
-        socket.close()
-        // Release reception when this foreground listener closes, before waiting on its worker.
-        runCatching { reception.close() }
+        release()
         if (Thread.currentThread() !== worker) runCatching { worker.join(1_000) }
         responseCache.close()
     }
 
     companion object {
+        private const val MAX_IO_FAILURES = 3
+
         fun start(
             context: Context,
             purpose: PhoneStreamSession.Purpose,
+            onFailure: () -> Unit,
             responseFor: (WifiDiscoveryQuery) -> ByteArray?,
-        ): WifiDiscoveryResponder = start(purpose, { WifiDiscoveryReception.acquire(context) }, responseFor)
+        ): WifiDiscoveryResponder = start(
+            purpose, { WifiDiscoveryReception.acquire(context) }, onFailure = onFailure, responseFor = responseFor,
+        )
 
         internal fun start(
             purpose: PhoneStreamSession.Purpose,
             acquireReception: () -> AutoCloseable,
+            createSocket: () -> DatagramSocket = { DatagramSocket(null) },
+            onFailure: () -> Unit = {},
             responseFor: (WifiDiscoveryQuery) -> ByteArray?,
         ): WifiDiscoveryResponder {
             val reception = acquireReception()
             var socket: DatagramSocket? = null
             try {
-                socket = DatagramSocket(null)
+                socket = createSocket()
                 socket.reuseAddress = false
                 socket.broadcast = true
                 socket.bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), WifiDiscoveryCodec.DISCOVERY_PORT))
-                return WifiDiscoveryResponder(socket, purpose, responseFor, reception)
+                return WifiDiscoveryResponder(socket, purpose, responseFor, reception, onFailure)
             } catch (error: Exception) {
                 socket?.close()
                 runCatching { reception.close() }

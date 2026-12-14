@@ -3,12 +3,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { phone, type IdentityStatusReport, type ProjectStatus } from "./api";
 import { createRuntimeReader, setWifiAutoListen, type PhoneRuntimeStatus } from "./runtime";
 
+type Notice = string | { scanError: true };
+
 export function usePhone() {
   const [project, setProject] = useState<ProjectStatus | null>();
   const [identity, setIdentity] = useState<IdentityStatusReport | null>();
   const [runtime, setRuntime] = useState<PhoneRuntimeStatus | null>();
   const [pending, setPending] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<Notice>("");
   const locked = useRef(false);
   const identityRead = useRef(0);
   const refreshIdentity = useCallback(async () => {
@@ -65,8 +67,14 @@ export function usePhone() {
     };
   }, [project, refreshIdentity]);
 
+  const fingerprint = runtime?.currentRequest?.requestFingerprint;
+  const finished = runtime?.lastRequest?.finishedAtUnix;
+  useEffect(() => {
+    if (fingerprint || finished != null) setNotice(previous => typeof previous === "string" ? previous : "");
+  }, [fingerprint, finished]);
+
   const handling = runtime?.wifi.state === "handling_request" || !!runtime?.currentRequest;
-  async function run(message: string, action: () => Promise<string>, allowPause = false) {
+  async function run(message: string, action: () => Promise<Notice>, allowPause = false) {
     if (locked.current || (handling && !allowPause)) return;
     locked.current = true;
     setNotice("");
@@ -83,7 +91,7 @@ export function usePhone() {
   }
 
   function toggleWifi() {
-    if (!runtime) return;
+    if (!runtime || (runtime.currentRequest && runtime.currentRequest.transport !== "wifi")) return;
     const enabled = !runtime.wifi.enabled;
     void run(t("updating"), async () => {
       const result = await setWifiAutoListen(enabled);
@@ -92,7 +100,8 @@ export function usePhone() {
   }
 
   return {
-    project, identity, runtime, pending, notice, run, toggleWifi, recheck,
+    project, identity, runtime, pending, run, toggleWifi, recheck,
+    notice: typeof notice === "string" ? notice : t("qrFailed"),
     busy: handling || !!pending,
     ready: !!project && identity?.state === "ready",
     dismiss: () => setNotice(""),

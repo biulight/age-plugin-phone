@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -24,6 +25,7 @@ internal data class PreparedUnwrapResponse(
 internal class NativeUnwrapResponseController(
     private val activity: Activity,
     private val prepared: PreparedUnwrapResponse,
+    val current: RuntimeFeedback.Current,
     private val onComplete: () -> Unit,
     private val onFailure: (String) -> Unit,
 ) {
@@ -33,11 +35,21 @@ internal class NativeUnwrapResponseController(
     private var image: ImageView? = null
     private var frameIndex = 0
     private var terminal = false
+    private val deadline = QrResponseDeadline(
+        current.deadlineUnixMs, System.currentTimeMillis(), SystemClock.elapsedRealtime(),
+    )
+    private fun remaining() = deadline.remaining(System.currentTimeMillis(), SystemClock.elapsedRealtime())
+
+    private var countdown: TextView? = null
     private val advance = object : Runnable {
         override fun run() {
             if (terminal) return
             try {
+                val left = remaining()
+                if (left == 0L) return fail("response_timeout")
                 renderFrame()
+                val seconds = (left + 999) / 1_000
+                countdown?.text = language.text("Expires in $seconds s", "剩余 $seconds 秒")
                 handler.postDelayed(this, FRAME_INTERVAL_MS)
             } catch (_: Exception) {
                 fail("response_qr_failed")
@@ -47,6 +59,7 @@ internal class NativeUnwrapResponseController(
     private val timeout = Runnable { fail("response_timeout") }
 
     fun start() {
+        if (remaining() == 0L) return fail("response_timeout")
         if (prepared.responseFrames.isEmpty()) return fail("response_qr_failed")
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -60,6 +73,10 @@ internal class NativeUnwrapResponseController(
             setTextColor(Color.BLACK)
             gravity = Gravity.CENTER
         })
+        countdown = TextView(activity).also {
+            it.setTextColor(Color.DKGRAY)
+            root.addView(it)
+        }
         image = ImageView(activity).also {
             root.addView(
                 it,
@@ -86,15 +103,17 @@ internal class NativeUnwrapResponseController(
             setCancelable(false)
             show()
         }
-        renderFrame()
-        handler.postDelayed(advance, FRAME_INTERVAL_MS)
-        handler.postDelayed(timeout, RESPONSE_TIMEOUT_MS)
+        handler.postDelayed(timeout, remaining())
+        advance.run()
     }
 
-    fun cancel() = fail("user_cancelled")
+    fun cancel() = fail("left_foreground")
+
+    fun failPresentation() = fail("response_qr_failed")
 
     private fun complete() {
         if (terminal) return
+        if (remaining() == 0L) return fail("response_timeout")
         finish()
         onComplete()
     }
@@ -111,6 +130,7 @@ internal class NativeUnwrapResponseController(
         handler.removeCallbacks(timeout)
         image?.setImageDrawable(null)
         image = null
+        countdown = null
         dialog?.dismiss()
         dialog = null
     }
@@ -134,7 +154,6 @@ internal class NativeUnwrapResponseController(
 
     companion object {
         private const val FRAME_INTERVAL_MS = 250L
-        private const val RESPONSE_TIMEOUT_MS = 5 * 60 * 1_000L
         private const val QR_PIXELS = 768
     }
 }

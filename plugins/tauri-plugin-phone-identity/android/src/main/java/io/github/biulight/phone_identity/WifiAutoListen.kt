@@ -10,12 +10,31 @@ internal fun hasUsableWifiPairing(pairings: List<StoredPairingSummary>): Boolean
 internal fun wifiEndpointsReady(listener: PhoneWifiListener?, discovery: WifiDiscoveryResponder?): Boolean =
     listener?.listening == true && discovery?.running == true
 
-internal object WifiAutoListenRetryPolicy {
+/** Accessed under the plugin state lock. A short-lived rebind is not a recovery. */
+internal class WifiAutoListenRetryPolicy {
+    private var failures = 0
     private val bindDelays = longArrayOf(1_000, 2_000, 4_000, 8_000, 16_000, 30_000)
 
-    fun bindDelay(failures: Int): Long = bindDelays[
-        failures.coerceIn(0, bindDelays.lastIndex),
-    ]
+    fun reset() { failures = 0 }
+
+    fun scheduleAfterFailure(
+        failedGeneration: Long?,
+        currentGeneration: Long,
+        bindFailed: Boolean,
+        listeningMillis: Long,
+        schedule: (Long) -> Unit,
+    ) {
+        if (failedGeneration != currentGeneration) return
+        // Accepted sessions are terminal. Schedule only a fresh passive listener.
+        schedule(if (bindFailed) nextDelay(listeningMillis) else 1_000L)
+    }
+
+    private fun nextDelay(listeningMillis: Long): Long {
+        if (listeningMillis >= bindDelays.last()) reset()
+        val delay = bindDelays[failures]
+        if (failures < bindDelays.lastIndex) failures++
+        return delay
+    }
 }
 
 /** App-private, non-backed-up opt-in for foreground Wi-Fi transport availability. */

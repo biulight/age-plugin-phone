@@ -1,6 +1,6 @@
 import { t } from "./i18n";
-import type { IdentityStatusReport } from "./phone-identity/api";
-import type { PhoneRuntimeStatus, WifiAutoListenStatus } from "./phone-identity/runtime";
+import type { IdentityStatusReport, PhoneUnwrapReport } from "./phone-identity/api";
+import type { PhoneRuntimeStatus, Transport, WifiAutoListenStatus } from "./phone-identity/runtime";
 
 export const identityLabels = {
   ready: "identityReady",
@@ -18,6 +18,10 @@ export function listening(wifi: WifiAutoListenStatus) {
   return wifi.enabled && wifi.state === "listening" && wifi.networkReady !== false && !wifi.errorCategory;
 }
 
+export function transportLabel(transport: Transport) {
+  return transport === "qr" ? t("qrCode") : transport === "usb" ? "USB" : "Wi-Fi";
+}
+
 export function headline(identity: IdentityStatusReport | null | undefined, runtime: PhoneRuntimeStatus | null | undefined) {
   if (identity === undefined) return [t("readingIdentity"), t("pleaseWait"), "loading"];
   if (!identity) return [t("identityReadFailed"), t("recheckHint"), "quiet"];
@@ -27,9 +31,11 @@ export function headline(identity: IdentityStatusReport | null | undefined, runt
   if (runtime === undefined) return [t("checkingListener"), t("stayOpen"), "loading"];
   if (!runtime) return [t("wifiUnknown"), t("automaticRetry"), "quiet"];
   const { wifi, currentRequest } = runtime;
-  if (currentRequest) return currentRequest.phase === "sending_response"
-    ? [t("sending"), t("checkComputer"), "loading"]
-    : [t("requestReceived"), t("checkSource"), ""];
+  if (currentRequest) {
+    if (currentRequest.phase === "displaying_response") return [t("showingQr"), t("scanResponse"), ""];
+    if (currentRequest.phase === "sending_response") return [t("sending"), t("checkComputer"), "loading"];
+    return [t("requestReceived"), t("checkSource"), ""];
+  }
   if (wifi.state === "handling_request") return [t("connecting"), t("pauseCloses"), "loading"];
   if (!wifi.enabled) return [t("disabled"), t("enableHint"), "quiet"];
   if (wifi.networkReady === false) return [t("offline"), t("reconnect"), "quiet"];
@@ -39,10 +45,21 @@ export function headline(identity: IdentityStatusReport | null | undefined, runt
   return [t("restoring"), t("stayOpen"), "loading"];
 }
 
+// Only failures before a verified request need a scanner notice. Once a request
+// exists, native runtime feedback owns the outcome and retry instructions.
+export function scanNotice(result: PhoneUnwrapReport): "" | { scanError: true } {
+  if (result.requestFingerprint || result.authenticated || result.errorCategory === "user_cancelled"
+    || result.errorCategory === "lifecycle_cancelled") return "";
+  return { scanError: true };
+}
+
 const outcomes = {
   response_sent: "sent",
+  response_displayed: "displayed",
   cancelled: "cancelled",
   timed_out: "timedOut",
+  send_timed_out: "sendTimedOut",
+  request_expired: "requestTimedOut",
   connection_lost: "disconnected",
   interrupted: "interrupted",
   failed: "failed",
@@ -53,7 +70,14 @@ export function lastRequest(status: PhoneRuntimeStatus) {
   if (!last) return { title: t("noRequest"), hint: "" };
   const title = t(outcomes[last.outcome] ?? outcomes.failed);
   if (currentRequest || wifi.state === "handling_request") return { title, hint: "" };
-  if (last.outcome === "response_sent") return { title, hint: t("checkComputer") };
+  if (last.outcome === "response_sent" || last.outcome === "response_displayed") {
+    return { title, hint: t("checkComputer") };
+  }
+  if (last.transport === "qr") return { title, hint: t("retryQr") };
+  if (last.transport === "usb") {
+    if (last.outcome === "connection_lost") return { title, hint: t("retryUsb") };
+    return { title, hint: t(last.outcome === "interrupted" ? "retryForeground" : "retryNow") };
+  }
   const hint = listening(wifi) ? t("retryNow") : t("retryLater");
   return { title, hint };
 }

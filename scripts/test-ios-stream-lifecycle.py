@@ -54,10 +54,10 @@ final class NWConnection {
     // next verification, and the next request can still send its own response.
     static func retryAfter(_ failure: String, expected: String, sending: Bool) throws {
         var owner = AutomaticWifiOwner()
-        var feedback = WifiFeedback()
+        var feedback = RequestFeedback()
         let wifi = WifiAutoListenStatusReport(enabled: true, state: "listening", networkReady: true, errorCategory: nil)
         func finish(_ token: UUID, _ error: String?) {
-            if owner.release(matching: token) { feedback.finish(error: error) }
+            if owner.release(matching: token) { feedback.finish(transport: .wifi, error: error) }
         }
         func start(_ connection: NWConnection, _ id: UInt8) throws -> (UUID, PhoneStreamSession) {
             let token = owner.reserve()!
@@ -70,7 +70,7 @@ final class NWConnection {
             session.watchPeerDisconnect { finish(token, "wifi_transport_failure") }
             session.start { result in
                 precondition((try? result.get()) == Data([id]))
-                feedback.begin(label: "fixture", fingerprint: String(repeating: String(id), count: 64), deadline: 120)
+                feedback.begin(transport: .wifi, label: "fixture", fingerprint: String(repeating: String(id), count: 64), deadline: 120)
             }
             return (token, session)
         }
@@ -109,7 +109,7 @@ final class NWConnection {
         for (failure, expected) in [("user_cancelled", "cancelled"), ("timeout", "timed_out"),
                                     ("wifi_transport_failure", "connection_lost"), ("lifecycle_cancelled", "interrupted")] {
             try retryAfter(failure, expected: expected, sending: false)
-            try retryAfter(failure, expected: expected, sending: true)
+            try retryAfter(failure, expected: failure == "timeout" ? "send_timed_out" : expected, sending: true)
         }
         var owner = AutomaticWifiOwner()
         let old = owner.reserve()!
@@ -135,34 +135,71 @@ final class NWConnection {
         precondition(!owner.release(matching: retry))
 
         let wifi = WifiAutoListenStatusReport(enabled: true, state: "listening", networkReady: true, errorCategory: nil)
-        var feedback = WifiFeedback()
-        feedback.finish(error: "wifi_transport_failure")
+        var feedback = RequestFeedback()
+        feedback.finish(transport: .wifi, error: "wifi_transport_failure")
         precondition(feedback.snapshot(wifi: wifi).lastRequest == nil)
         let fingerprint = String(repeating: "a", count: 64)
         for (error, outcome) in [("user_cancelled", "cancelled"), ("timeout", "timed_out"),
                                  ("wifi_transport_failure", "connection_lost"),
                                  ("lifecycle_cancelled", "interrupted"), ("authentication_failed", "failed")] {
-            feedback.begin(label: "  PC\n\u{202e}test", fingerprint: fingerprint, deadline: 120)
+            feedback.begin(transport: .wifi, label: "  PC\n\u{202e}test", fingerprint: fingerprint, deadline: 120)
             let active = feedback.snapshot(wifi: wifi)
             precondition(active.currentRequest?.phase == "verifying")
             precondition(active.currentRequest?.deadlineUnixMs == 120000)
             precondition(active.currentRequest?.desktopLabel == "PC  test")
-            feedback.finish(error: error, now: 100)
-            feedback.finish(error: nil, now: 101)
+            feedback.finish(transport: .wifi, error: error, now: 100)
+            feedback.finish(transport: .wifi, error: nil, now: 101)
             let stopped = feedback.snapshot(wifi: wifi)
             precondition(stopped.revision > active.revision && stopped.currentRequest == nil)
             precondition(stopped.lastRequest?.outcome == outcome && stopped.lastRequest?.finishedAtUnix == 100)
         }
-        feedback.begin(label: "test", fingerprint: fingerprint, deadline: 110)
+        feedback.begin(transport: .wifi, label: "test", fingerprint: fingerprint, deadline: 110)
         feedback.sending(deadline: 118)
         let sending = feedback.snapshot(wifi: wifi)
         precondition(sending.currentRequest?.phase == "sending_response")
         precondition(sending.currentRequest?.deadlineUnixMs == 118000)
-        feedback.finish(error: nil, now: 109)
+        feedback.finish(transport: .wifi, error: nil, now: 109)
         let sent = feedback.snapshot(wifi: wifi)
         precondition(sent.lastRequest?.outcome == "response_sent")
         let encoded = try JSONEncoder().encode(sent)
         precondition(!String(decoding: encoded, as: UTF8.self).contains(fingerprint))
+        let deadline = QRResponseDeadline(end: 11, now: 10.125, uptime: 5)
+        precondition(deadline.remaining(now: 10.125, uptime: 5) == 0.875)
+        precondition(deadline.remaining(now: 11, uptime: 5.1) == 0)
+        precondition(deadline.remaining(now: 9, uptime: 5.875) == 0)
+        precondition(QRResponseDeadline(end: 11, now: 12, uptime: 5).remaining(now: 12, uptime: 5) == 0)
+        // A scanner failure before consumption must not replace an earlier outcome.
+        feedback.finish(transport: .qr, error: "malformed_message")
+        precondition(feedback.snapshot(wifi: wifi).lastRequest?.outcome == "response_sent")
+        feedback.begin(transport: .qr, label: "scanner", fingerprint: fingerprint, deadline: 120)
+        feedback.finish(transport: .wifi, error: "user_cancelled")
+        feedback.sending(deadline: 111)
+        precondition(feedback.snapshot(wifi: wifi).currentRequest?.phase == "verifying")
+        precondition(!feedback.displaying(fingerprint: "stale", deadline: 140))
+        precondition(feedback.displaying(fingerprint: fingerprint, deadline: 140))
+        let displaying = feedback.snapshot(wifi: wifi)
+        precondition(displaying.currentRequest?.transport == .qr)
+        precondition(displaying.currentRequest?.phase == "displaying_response")
+        precondition(displaying.currentRequest?.deadlineUnixMs == 140000)
+        feedback.interrupt()
+        feedback.finish(transport: .qr, error: nil)
+        precondition(!feedback.displaying(fingerprint: fingerprint, deadline: 140))
+        precondition(feedback.snapshot(wifi: wifi).lastRequest?.outcome == "interrupted")
+        feedback.begin(transport: .qr, label: "expires", fingerprint: fingerprint, deadline: 150)
+        precondition(feedback.activeQRFingerprint == fingerprint)
+        precondition(feedback.displaying(fingerprint: fingerprint, deadline: 151))
+        feedback.finish(transport: .qr, error: "expired", now: 151)
+        feedback.finish(transport: .qr, error: nil)
+        precondition(feedback.activeQRFingerprint == nil)
+        precondition(feedback.snapshot(wifi: wifi).lastRequest?.outcome == "request_expired")
+        feedback.begin(transport: .qr, label: "retry", fingerprint: fingerprint, deadline: 160)
+        precondition(feedback.displaying(fingerprint: fingerprint, deadline: 180))
+        feedback.finish(transport: .qr, error: nil)
+        let shown = feedback.snapshot(wifi: wifi)
+        precondition(shown.currentRequest == nil && shown.lastRequest?.transport == .qr)
+        precondition(shown.lastRequest?.outcome == "response_displayed")
+        let snapshot = String(decoding: try JSONEncoder().encode(shown), as: UTF8.self)
+        precondition(!snapshot.contains(fingerprint) && !snapshot.contains("retry"))
         feedback.clear()
         precondition(feedback.snapshot(wifi: wifi).lastRequest == nil)
 

@@ -69,6 +69,16 @@ class UnwrapOperationStateTest {
     }
 
     @Test
+    fun qrDisplayCannotRestartTheLifetimeOrOutliveTheSignedDeadline() {
+        val deadline = QrResponseDeadline(11_000, 10_123, 100)
+        assertEquals(877L, deadline.remaining(10_123, 100))
+        assertEquals(1L, deadline.remaining(10_999, 976))
+        assertEquals(0L, deadline.remaining(11_000, 110))
+        assertEquals(0L, deadline.remaining(9_000, 977))
+        assertEquals(0L, QrResponseDeadline(11_000, 11_001, 100).remaining(11_001, 100))
+    }
+
+    @Test
     fun promptAndSendTimeoutUseEarlierOfLocalLimitAndInclusiveRequestExpiry() {
         assertEquals(60_000L, unwrapTimeoutMillis(310, 10_123, 60_000))
         assertEquals(30_000L, unwrapTimeoutMillis(310, 10_123, PhoneStreamSession.WRITE_TIMEOUT_MS))
