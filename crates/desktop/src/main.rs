@@ -1716,8 +1716,10 @@ fn exchange_pairing_qr_with_scanner(
         .map_err(|_| io::Error::other("failed to fragment pairing offer"))?;
     let mut scheduler = FrameScheduler::new(&frames, DEFAULT_FRAME_INTERVAL_MS)
         .map_err(|_| io::Error::other("failed to schedule pairing QR"))?;
+    let mut poll = scanner.polling();
+    let mut interval = Duration::ZERO;
     loop {
-        if let Some(response) = scanner.try_result().map_err(qr_scan_error)? {
+        if let Some(response) = poll.receive(interval).map_err(qr_scan_error)? {
             return Ok(response);
         }
         let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -1736,7 +1738,7 @@ fn exchange_pairing_qr_with_scanner(
             frames.len(),
         )?;
         output.flush()?;
-        thread::sleep(Duration::from_millis(DEFAULT_FRAME_INTERVAL_MS));
+        interval = Duration::from_millis(DEFAULT_FRAME_INTERVAL_MS);
     }
 }
 
@@ -1751,8 +1753,10 @@ fn exchange_unwrap_qr(
     let mut scheduler = FrameScheduler::new(&frames, DEFAULT_FRAME_INTERVAL_MS)
         .map_err(|_| io::Error::other("failed to schedule unwrap QR"))?;
     let scanner = ScannerHandle::start_default_camera(DEFAULT_SCAN_TIMEOUT);
+    let mut poll = scanner.polling();
+    let mut interval = Duration::ZERO;
     loop {
-        if let Some(response) = scanner.try_result().map_err(qr_scan_error)? {
+        if let Some(response) = poll.receive(interval).map_err(qr_scan_error)? {
             return Ok(response);
         }
         let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -1772,7 +1776,7 @@ fn exchange_unwrap_qr(
             display.request_fingerprint,
         )?;
         output.flush()?;
-        thread::sleep(Duration::from_millis(DEFAULT_FRAME_INTERVAL_MS));
+        interval = Duration::from_millis(DEFAULT_FRAME_INTERVAL_MS);
     }
 }
 

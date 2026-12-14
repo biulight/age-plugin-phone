@@ -1,7 +1,7 @@
 [package]
 publish = ["crates-io"]
 readme = "README.md"
-include = ["src/**", "tests/**", "examples/**", "test-vectors/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE"]
+include = ["build.rs", "native/**", "src/**", "tests/**", "examples/**", "test-vectors/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE"]
 name = "age-plugin-phone-platform-storage"
 description = "Private platform filesystem boundaries for age-plugin-phone"
 edition.workspace = true
@@ -9,6 +9,9 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+
+[features]
+macos-preview = []
 
 [target.'cfg(windows)'.dependencies]
 thiserror.workspace = true

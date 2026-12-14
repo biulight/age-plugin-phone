@@ -23,9 +23,17 @@ and `cargo test --workspace --locked` for Rust changes. For device testing, use 
 recovery identity. Follow the [signing](release-signing.md) and [registry](crates-io-release.md)
 guides when preparing a release.
 
-### Windows QR preview
+### Desktop QR preview
 
-In a development build on an interactive Windows desktop, set
+In a development build on macOS, run the calling command with
+`AGE_PLUGIN_PHONE_QR_PREVIEW=1` in its environment. For example, use
+`AGE_PLUGIN_PHONE_QR_PREVIEW=1 AGE_PLUGIN_PHONE_TRANSPORT=qr age -d -i identity.txt -o output input.age`
+with disposable test data and a new output path. The native window needs
+a logged-in graphical session. The terminal or calling app needs camera
+access for scanning. The first language preference selects Simplified
+Chinese for Chinese locales and English otherwise.
+
+On an interactive Windows desktop, set
 `$env:AGE_PLUGIN_PHONE_QR_PREVIEW = "1"` in PowerShell before starting
 the QR operation. Remove the override with
 `Remove-Item Env:AGE_PLUGIN_PHONE_QR_PREVIEW` when finished. The preview
@@ -38,7 +46,7 @@ The terminal still shows the request and fingerprint. Drag the image to
 move the borderless window. Keep the phone code and its white border
 inside the turquoise corners. The decoder gets the entire camera image.
 The dots and counter show how many distinct frames have been accepted.
-A brief check mark indicates that the response was collected. Check
+A check mark, when visible, indicates that the response was collected. Check
 the caller's result to confirm decryption.
 
 Move the pointer over the window to reveal the controls. They fade after
@@ -58,6 +66,18 @@ camera or require a paired phone.
 
 ```console
 cargo test --locked -p age-plugin-phone-platform-storage --lib -- --ignored --exact windows::preview::expand_at_bottom_of_work_area
+```
+
+On a logged-in Mac, run the equivalent synthetic test from the repository
+root. It also checks that a second scan in the same process can open
+another panel after the first one closes.
+
+```console
+tmp=$(mktemp -d)
+xcrun swiftc -warnings-as-errors crates/platform-storage/native/Preview.swift scripts/test-macos-preview.swift -o "$tmp/test-preview"
+"$tmp/test-preview"
+rm "$tmp/test-preview"
+rmdir "$tmp"
 ```
 
 ### Desktop QR response comparison

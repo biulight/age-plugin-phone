@@ -95,11 +95,14 @@ Repeat on other cameras. Use the
 to compare decoders on identical pixels. Track complete responses
 separately from successful decryptions.
 
-The development build includes an [opt-in Windows viewfinder](development.md#windows-qr-preview)
+The development build includes an [opt-in Windows and macOS viewfinder](development.md#desktop-qr-preview)
 with a fixed guide and frame counts. The [borderless window](qr-response-validation.md#borderless-window)
 passed two visible scans and one hidden scan on the NUC with the folded
 Samsung, plus a cancellation check. A synthetic test verifies that expanding
 the compact window above the taskbar keeps the preview in view.
+The [MacBook viewfinder](qr-response-validation.md#macos-viewfinder-on-the-macbook)
+collected three responses each from the iPhone and folded Samsung,
+including scans with the preview hidden. The Mac tests were receive-only.
 Check positioning with other screen sizes and desktop callers before
 considering a default change.
 

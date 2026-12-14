@@ -22,7 +22,7 @@ use rqrr::PreparedImage;
 use thiserror::Error;
 use zeroize::Zeroizing;
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 mod preview;
 
 const TRANSPORT_PREFIX: &str = "age-phone:qr1:";
@@ -142,23 +142,14 @@ pub struct ScannerHandle {
     receiver: Receiver<Result<Zeroizing<Vec<u8>>, ScanError>>,
     cancelled: Arc<AtomicBool>,
     timeout: Duration,
+    #[cfg(target_os = "macos")]
+    feed: Receiver<preview::Feed>,
 }
 
 impl ScannerHandle {
     #[must_use]
     pub fn start_default_camera(timeout: Duration) -> Self {
-        let (sender, receiver) = mpsc::sync_channel(1);
-        let cancelled = Arc::new(AtomicBool::new(false));
-        let worker_cancelled = Arc::clone(&cancelled);
-        thread::spawn(move || {
-            let result = scan_default_camera(timeout, &worker_cancelled);
-            let _ = sender.send(result);
-        });
-        Self {
-            receiver,
-            cancelled,
-            timeout,
-        }
+        Self::spawn(timeout, None)
     }
 
     /// Starts the default camera and waits until its stream is open before returning the worker.
@@ -168,35 +159,43 @@ impl ScannerHandle {
     /// Returns an error if the camera cannot be opened or the worker does not
     /// report readiness before `timeout`.
     pub fn start_default_camera_checked(timeout: Duration) -> Result<Self, ScanError> {
-        let (sender, receiver) = mpsc::sync_channel(1);
         let (ready_sender, ready_receiver) = mpsc::sync_channel(1);
+        let handle = Self::spawn(timeout, Some(ready_sender));
+        // Dropping the handle also cancels a driver that finishes opening late.
+        ready_receiver
+            .recv_timeout(Duration::from_secs(10))
+            .map_err(|_| ScanError::CameraUnavailable)??;
+        Ok(handle)
+    }
+
+    fn spawn(timeout: Duration, ready: Option<mpsc::SyncSender<Result<(), ScanError>>>) -> Self {
+        let (sender, receiver) = mpsc::sync_channel(1);
+        #[cfg(target_os = "macos")]
+        let (output, feed) = mpsc::sync_channel(1);
         let cancelled = Arc::new(AtomicBool::new(false));
         let worker_cancelled = Arc::clone(&cancelled);
         thread::spawn(move || {
-            let result = match open_default_camera_stream() {
-                Ok(camera) => {
-                    let _ = ready_sender.send(Ok(()));
-                    scan_camera(camera, timeout, &worker_cancelled)
-                }
-                Err(error) => {
-                    let _ = ready_sender.send(Err(error));
-                    Err(error)
-                }
-            };
+            let camera = open_default_camera_stream();
+            if let Some(ready) = ready {
+                let _ = ready.send(camera.as_ref().map(|_| ()).map_err(|e| *e));
+            }
+            let result = camera.and_then(|camera| {
+                scan_camera(
+                    camera,
+                    timeout,
+                    &worker_cancelled,
+                    #[cfg(target_os = "macos")]
+                    &output,
+                )
+            });
             let _ = sender.send(result);
         });
-        match ready_receiver.recv_timeout(Duration::from_secs(10)) {
-            Ok(Ok(())) => Ok(Self {
-                receiver,
-                cancelled,
-                timeout,
-            }),
-            Ok(Err(error)) => Err(error),
-            Err(_) => {
-                // A driver may finish opening after the supervisor has given up.
-                cancelled.store(true, Ordering::Release);
-                Err(ScanError::CameraUnavailable)
-            }
+        Self {
+            receiver,
+            cancelled,
+            timeout,
+            #[cfg(target_os = "macos")]
+            feed,
         }
     }
 
@@ -226,21 +225,23 @@ impl ScannerHandle {
     /// unexpectedly.
     pub fn wait(self) -> Result<Zeroizing<Vec<u8>>, ScanError> {
         let started = Instant::now();
-        loop {
-            // A preview cancellation must wake the caller even if capture is blocked.
-            let remaining = self.timeout.saturating_sub(started.elapsed());
-            let result = self
-                .receiver
-                .recv_timeout(remaining.min(Duration::from_millis(50)));
-            if self.cancelled.load(Ordering::Acquire) {
-                return Err(ScanError::Cancelled);
-            }
-            match result {
-                Ok(result) => return result,
-                Err(RecvTimeoutError::Timeout) if started.elapsed() < self.timeout => (),
-                Err(RecvTimeoutError::Timeout) => return Err(ScanError::Timeout),
-                Err(RecvTimeoutError::Disconnected) => return Err(ScanError::CameraUnavailable),
-            }
+        let response = self.polling().receive(self.timeout)?;
+        // A zero-length channel poll can still retrieve a queued result after
+        // processing UI events. The blocking caller's deadline includes that work.
+        match response {
+            Some(message) if started.elapsed() < self.timeout => Ok(message),
+            _ => Err(ScanError::Timeout),
+        }
+    }
+
+    /// Keep this scope alive while rotating terminal QR frames. On macOS
+    /// it owns the main-thread preview for the duration of the exchange.
+    #[must_use]
+    pub fn polling(&self) -> ScanPoll<'_> {
+        ScanPoll {
+            scanner: self,
+            #[cfg(target_os = "macos")]
+            ui: preview::MainThread::default(),
         }
     }
 
@@ -255,18 +256,55 @@ impl Drop for ScannerHandle {
     }
 }
 
-fn scan_default_camera(
-    timeout: Duration,
-    cancelled: &Arc<AtomicBool>,
-) -> Result<Zeroizing<Vec<u8>>, ScanError> {
-    let camera = open_default_camera_stream()?;
-    scan_camera(camera, timeout, cancelled)
+pub struct ScanPoll<'a> {
+    scanner: &'a ScannerHandle,
+    #[cfg(target_os = "macos")]
+    ui: preview::MainThread,
+}
+
+impl ScanPoll<'_> {
+    /// Wait up to one display interval, servicing the optional viewfinder.
+    /// Returns None if the caller should display the next terminal frame.
+    ///
+    /// # Errors
+    ///
+    /// Returns the worker error or cancellation even when capture is stalled.
+    pub fn receive(&mut self, interval: Duration) -> Result<Option<Zeroizing<Vec<u8>>>, ScanError> {
+        let started = Instant::now();
+        let scanner = self.scanner;
+        loop {
+            #[cfg(target_os = "macos")]
+            let visible = self.ui.pump(scanner);
+            #[cfg(not(target_os = "macos"))]
+            let visible = false;
+            if scanner.cancelled.load(Ordering::Acquire) {
+                return Err(ScanError::Cancelled);
+            }
+            let remaining = interval.saturating_sub(started.elapsed());
+            let slice = Duration::from_millis(if visible { 16 } else { 50 });
+            let result = scanner.receiver.recv_timeout(remaining.min(slice));
+            #[cfg(target_os = "macos")]
+            if result.is_ok() && visible {
+                self.ui.pump(scanner);
+            }
+            if scanner.cancelled.load(Ordering::Acquire) {
+                return Err(ScanError::Cancelled);
+            }
+            match result {
+                Ok(result) => return result.map(Some),
+                Err(RecvTimeoutError::Timeout) if started.elapsed() < interval => (),
+                Err(RecvTimeoutError::Timeout) => return Ok(None),
+                Err(RecvTimeoutError::Disconnected) => return Err(ScanError::CameraUnavailable),
+            }
+        }
+    }
 }
 
 fn scan_camera(
     mut camera: Camera,
     timeout: Duration,
     cancelled: &Arc<AtomicBool>,
+    #[cfg(target_os = "macos")] output: &mpsc::SyncSender<preview::Feed>,
 ) -> Result<Zeroizing<Vec<u8>>, ScanError> {
     let resolution = camera.resolution();
     check_frame_size(resolution.width_x, resolution.height_y)?;
@@ -274,8 +312,13 @@ fn scan_camera(
     let started = Instant::now();
     let elapsed_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     let mut session = ScanSession::new(0, timeout);
-    #[cfg(windows)]
-    let mut preview = preview::Preview::start(started, cancelled);
+    #[cfg(any(windows, target_os = "macos"))]
+    let mut preview = preview::Preview::start(
+        started,
+        cancelled,
+        #[cfg(target_os = "macos")]
+        output,
+    );
     loop {
         if cancelled.load(Ordering::Acquire) {
             session.cancel();
@@ -287,7 +330,7 @@ fn scan_camera(
         let image = frame
             .decode_image::<LumaFormat>()
             .map_err(|_| ScanError::UnsupportedFrame)?;
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         if let Some(view) = &mut preview {
             // The fallback decoder may transform this buffer in place.
             view.publish(
@@ -308,7 +351,7 @@ fn scan_camera(
                 }
                 let now = elapsed_ms();
                 let update = session.push(text, now)?;
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "macos"))]
                 if let Some(view) = &preview {
                     view.progress(update.0, now);
                 }
@@ -316,7 +359,7 @@ fn scan_camera(
             },
         )?;
         if let Some(message) = complete {
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             if let Some(view) = &preview {
                 view.complete();
             }
@@ -570,6 +613,8 @@ mod tests {
                 receiver,
                 cancelled: Arc::new(AtomicBool::new(false)),
                 timeout: Duration::from_secs(1),
+                #[cfg(target_os = "macos")]
+                feed: mpsc::channel().1,
             };
             if queued {
                 assert!(sender.try_send(Ok(Zeroizing::new(vec![1]))).is_ok());
@@ -582,6 +627,70 @@ mod tests {
     }
 
     #[test]
+    fn terminal_polling_keeps_the_worker_across_intervals_and_prioritizes_cancel() {
+        let (sender, receiver) = mpsc::sync_channel(1);
+        let scanner = ScannerHandle {
+            receiver,
+            cancelled: Arc::new(AtomicBool::new(false)),
+            timeout: Duration::from_secs(1),
+            #[cfg(target_os = "macos")]
+            feed: mpsc::channel().1,
+        };
+        let mut poll = scanner.polling();
+        assert!(matches!(poll.receive(Duration::ZERO), Ok(None)));
+        assert!(matches!(poll.receive(Duration::from_millis(2)), Ok(None)));
+        assert!(sender.try_send(Ok(Zeroizing::new(vec![1]))).is_ok());
+        scanner.cancel();
+        assert!(matches!(
+            poll.receive(Duration::ZERO),
+            Err(ScanError::Cancelled)
+        ));
+    }
+
+    #[test]
+    fn terminal_polling_delivers_a_queued_result_and_reports_disconnect() {
+        let (sender, receiver) = mpsc::sync_channel(1);
+        let scanner = ScannerHandle {
+            receiver,
+            cancelled: Arc::new(AtomicBool::new(false)),
+            timeout: Duration::from_secs(1),
+            #[cfg(target_os = "macos")]
+            feed: mpsc::channel().1,
+        };
+        let mut poll = scanner.polling();
+        assert!(sender.try_send(Ok(Zeroizing::new(vec![1]))).is_ok());
+        assert!(matches!(poll.receive(Duration::ZERO), Ok(Some(_))));
+        drop(sender);
+        assert!(matches!(
+            poll.receive(Duration::ZERO),
+            Err(ScanError::CameraUnavailable)
+        ));
+    }
+
+    #[test]
+    fn blocking_wait_checks_the_deadline_even_with_a_queued_response() {
+        // Once the viewfinder has used up the budget, recv_timeout(ZERO)
+        // can still return a result. Only a display poll may accept it.
+        for (timeout, expired) in [(Duration::ZERO, true), (Duration::from_secs(5), false)] {
+            let (sender, receiver) = mpsc::sync_channel(1);
+            let scanner = ScannerHandle {
+                receiver,
+                cancelled: Arc::new(AtomicBool::new(false)),
+                timeout,
+                #[cfg(target_os = "macos")]
+                feed: mpsc::channel().1,
+            };
+            assert!(sender.try_send(Ok(Zeroizing::new(vec![1]))).is_ok());
+            let result = scanner.wait();
+            if expired {
+                assert!(matches!(result, Err(ScanError::Timeout)));
+            } else {
+                assert!(result.is_ok());
+            }
+        }
+    }
+
+    #[test]
     fn blocking_wait_has_an_independent_supervisor_deadline() {
         let (_sender, receiver) = mpsc::sync_channel(1);
         let cancelled = Arc::new(AtomicBool::new(false));
@@ -590,6 +699,8 @@ mod tests {
             receiver,
             cancelled,
             timeout: Duration::from_millis(1),
+            #[cfg(target_os = "macos")]
+            feed: mpsc::channel().1,
         };
         assert_eq!(scanner.wait(), Err(ScanError::Timeout));
         assert!(observed.load(Ordering::Acquire));

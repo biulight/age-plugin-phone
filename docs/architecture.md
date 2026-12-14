@@ -88,7 +88,11 @@ Windows and Unix storage APIs preserve their individual semantics; record encodi
 path layout, replay policy and guard invalidation stay in their business layers.
 `platform-storage::windows::network` is a separately named IPv4 enumeration helper.
 `platform-storage::windows::preview` wraps a thread-local Win32 window,
-its buttons and a Direct2D surface with DirectWrite labels. Desktop owns
+its buttons and a Direct2D surface with DirectWrite labels.
+`platform-storage::macos::preview` exposes a main-thread AppKit panel
+through the desktop-only `macos-preview` feature. The scanner hands off
+the latest frame in memory. The caller pumps events in bounded batches
+while waiting for a response or rotating terminal frames. Desktop owns
 the preview frames, status text, camera and all scan decisions.
 The public vectors are packaged solely in `crates/core/test-vectors`. Desktop and
 core forbid unsafe code; platform FFI remains subject to `unsafe_op_in_unsafe_fn`.
@@ -173,7 +177,7 @@ responses in memory, clear assemblies on failure or cancellation, and pass only 
 complete messages to strict protocol verification. Desktop rendering emits QR modules and safe
 progress metadata, never raw frame text.
 
-The [optional Windows preview](development.md#windows-qr-preview) reads
+The [optional Windows and macOS preview](development.md#desktop-qr-preview) reads
 the same camera stream as the decoder. It downsamples the original luma
 image before any contrast adjustment and passes only the latest preview
 pixels and aggregate frame counts to the window. The UI cannot approve an

@@ -3,11 +3,13 @@ use super::ScanProgress;
 use age_plugin_phone_core::protocol::MAX_QR_ASSEMBLY_AGE_MS;
 use zeroize::Zeroizing;
 
+#[cfg(target_os = "macos")]
+use age_plugin_phone_platform_storage::macos::preview::{HEIGHT, WIDTH};
 #[cfg(windows)]
 use age_plugin_phone_platform_storage::windows::preview::{HEIGHT, WIDTH};
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 const WIDTH: usize = 448;
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 const HEIGHT: usize = 252;
 
 struct Frame {
@@ -62,7 +64,7 @@ impl Panel {
 }
 
 // The guide always fits the actual image, including portrait and letterboxed video.
-// Direct2D draws all overlays on the UI thread, never onto the decoder input.
+// The window draws all overlays on the UI thread, never onto the decoder input.
 fn render(width: usize, height: usize, luma: &[u8]) -> Option<Frame> {
     if width == 0 || height == 0 || width.checked_mul(height)? != luma.len() {
         return None;
@@ -88,43 +90,71 @@ fn render(width: usize, height: usize, luma: &[u8]) -> Option<Frame> {
     })
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 pub(super) use native::Preview;
+#[cfg(target_os = "macos")]
+pub(super) use native::{Feed, MainThread};
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod native {
     use super::{Panel, ScanProgress, enabled, render};
+    #[cfg(target_os = "macos")]
+    use age_plugin_phone_platform_storage::macos::preview::{Event, Window, chinese_ui};
+    #[cfg(windows)]
     use age_plugin_phone_platform_storage::windows::preview::{Event, Window, chinese_ui};
     use std::{
         sync::{
             Arc, Mutex,
             atomic::{AtomicBool, Ordering},
         },
-        thread,
         time::{Duration, Instant},
     };
+
+    #[cfg(windows)]
+    use std::thread;
 
     pub(crate) struct Preview {
         state: Arc<Mutex<Panel>>,
         next: Duration,
     }
+    // A single owner on each side. The camera never waits for drawing.
+    pub(crate) struct Feed {
+        state: Arc<Mutex<Panel>>,
+        start: Instant,
+    }
 
     impl Preview {
-        pub(crate) fn start(start: Instant, cancelled: &Arc<AtomicBool>) -> Option<Self> {
+        pub(crate) fn start(
+            start: Instant,
+            cancelled: &Arc<AtomicBool>,
+            #[cfg(target_os = "macos")] output: &std::sync::mpsc::SyncSender<Feed>,
+        ) -> Option<Self> {
             if !enabled(&std::env::var("AGE_PLUGIN_PHONE_QR_PREVIEW").ok()?)
                 || cancelled.load(Ordering::Acquire)
             {
                 return None;
             }
             let state = Arc::new(Mutex::new(Panel::default()));
-            // Exactly two owners. The UI can show collection after the worker
-            // returns, and either side can detect the other exiting.
-            let display = Arc::clone(&state);
-            let stop = Arc::clone(cancelled);
-            thread::Builder::new()
-                .name("qr-preview".into())
-                .spawn(move || run(&display, &stop, start))
-                .ok()?;
+            let feed = Feed {
+                state: Arc::clone(&state),
+                start,
+            };
+            #[cfg(target_os = "macos")]
+            output.try_send(feed).ok()?;
+            #[cfg(windows)]
+            {
+                let stop = Arc::clone(cancelled);
+                thread::Builder::new()
+                    .name("qr-preview".into())
+                    .spawn(move || {
+                        if let Some(mut ui) = Display::open(feed, &stop) {
+                            while ui.tick(&stop) {
+                                thread::sleep(Duration::from_millis(20));
+                            }
+                        }
+                    })
+                    .ok()?;
+            }
             Some(Self {
                 state,
                 next: Duration::ZERO,
@@ -161,45 +191,66 @@ mod native {
         }
     }
 
-    fn run(state: &Arc<Mutex<Panel>>, stop: &AtomicBool, start: Instant) {
-        if stop.load(Ordering::Acquire) || Arc::strong_count(state) == 1 {
-            return;
+    struct Display {
+        feed: Feed,
+        window: Window,
+        zh: bool,
+        align: &'static str,
+        hide: &'static str,
+        show: &'static str,
+    }
+
+    impl Display {
+        fn open(feed: Feed, stop: &AtomicBool) -> Option<Self> {
+            if stop.load(Ordering::Acquire) || Arc::strong_count(&feed.state) == 1 {
+                return None;
+            }
+            let zh = chinese_ui();
+            let (title, align, hide, show, cancel) = if zh {
+                (
+                    "Lumekey · 扫描响应码",
+                    "请对准手机响应码",
+                    "隐藏预览",
+                    "显示预览",
+                    "取消扫码",
+                )
+            } else {
+                (
+                    "Lumekey · Scan response",
+                    "Center the response code",
+                    "Hide preview",
+                    "Show preview",
+                    "Cancel scan",
+                )
+            };
+
+            let window = Window::open(title, align, hide, cancel)?;
+            Some(Self {
+                feed,
+                window,
+                zh,
+                align,
+                hide,
+                show,
+            })
         }
-        let zh = chinese_ui();
-        let (title, align, hide, show, cancel) = if zh {
-            (
-                "Lumekey · 扫描响应码",
-                "请对准手机响应码",
-                "隐藏预览",
-                "显示预览",
-                "取消扫码",
-            )
-        } else {
-            (
-                "Lumekey · Scan response",
-                "Center the response code",
-                "Hide preview",
-                "Show preview",
-                "Cancel scan",
-            )
-        };
-        let Some(mut window) = Window::open(title, align, hide, cancel) else {
-            return;
-        };
-        loop {
+
+        fn tick(&mut self, stop: &AtomicBool) -> bool {
+            let window = &mut self.window;
+            let Feed { state, start } = &self.feed;
             let event = window.poll();
             if event == Event::Cancel {
                 stop.store(true, Ordering::Release);
-                break;
+                return false;
             }
             let (hidden, progress, frame, complete) = {
                 let Ok(mut panel) = state.lock() else {
-                    break;
+                    return false;
                 };
                 if !panel.complete
                     && (stop.load(Ordering::Acquire) || Arc::strong_count(state) == 1)
                 {
-                    break;
+                    return false;
                 }
                 if event == Event::Toggle {
                     panel.toggle();
@@ -213,15 +264,15 @@ mod native {
                 )
             };
             if event == Event::Toggle {
-                window.set_collapsed(hidden, if hidden { show } else { hide });
+                window.set_collapsed(hidden, if hidden { self.show } else { self.hide });
             }
             let status = match (complete, progress) {
-                (true, _) if zh => "已收齐响应".into(),
+                (true, _) if self.zh => "已收齐响应".into(),
                 (true, _) => "Response collected".into(),
                 (_, Some((_, n, total))) => format!("{n} / {total}"),
-                _ if hidden && zh => "正在扫码".into(),
+                _ if hidden && self.zh => "正在扫码".into(),
                 _ if hidden => "Scanning".into(),
-                _ => align.into(),
+                _ => self.align.into(),
             };
             let dots = progress
                 .and_then(|(_, n, total)| Some((u8::try_from(n).ok()?, u8::try_from(total).ok()?)));
@@ -231,16 +282,40 @@ mod native {
                 dots,
                 complete,
             ) {
-                // Drop a failed preview without interrupting camera capture.
-                break;
+                return false;
             }
+            // Only the detached Windows thread can hold the acknowledgement
+            // after collection. Never delay signature verification on the caller.
+            #[cfg(windows)]
             if complete {
-                // The caller can finish before this best-effort, UI-only acknowledgement.
-                // Never delay authentication or signal that decryption succeeded.
                 thread::sleep(Duration::from_millis(180));
-                break;
             }
-            thread::sleep(Duration::from_millis(20));
+            !complete
+        }
+    }
+
+    // The lease stays on the calling thread. ScannerHandle remains Send and
+    // the capture worker never invokes AppKit, even during cancellation.
+    #[cfg(target_os = "macos")]
+    #[derive(Default)]
+    pub(crate) struct MainThread(Option<Display>);
+
+    #[cfg(target_os = "macos")]
+    impl MainThread {
+        pub(crate) fn pump(&mut self, scanner: &super::super::ScannerHandle) -> bool {
+            if self.0.is_none() {
+                if let Ok(feed) = scanner.feed.try_recv() {
+                    self.0 = Display::open(feed, &scanner.cancelled);
+                }
+            }
+            if self
+                .0
+                .as_mut()
+                .is_some_and(|ui| !ui.tick(&scanner.cancelled))
+            {
+                self.0 = None;
+            }
+            self.0.is_some()
         }
     }
 }

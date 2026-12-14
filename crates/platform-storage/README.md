@@ -2,9 +2,11 @@
 
 Private Windows, macOS and other Unix filesystem operations. `windows::network`
 and `macos::network` separately provide IPv4 interface enumeration.
-`windows::preview` provides the native window and bitmap surface for the
-desktop's optional viewfinder. Camera and protocol handling stay in the
-desktop package.
+`windows::preview` and `macos::preview` provide native windows and bitmap
+surfaces for the optional desktop viewfinder. The desktop package enables
+the `macos-preview` feature on macOS. Building that feature requires
+`xcrun swiftc` and the macOS SDK. Camera and protocol handling stay in
+the desktop package.
 
 `macos::Directory` provides bounded descriptor-relative operations with no-follow
 path traversal, owner/mode/ACL/type/link checks, exclusive locks, and file/directory

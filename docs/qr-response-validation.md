@@ -5,11 +5,35 @@ Android and iOS use the available short side for the response and keep four
 white modules around it. The stationary checks use the standard chunk
 sizes. Earlier experiments with other settings are recorded separately.
 
+## macOS viewfinder on the MacBook
+
+A temporary receive-only executable used the Release scanner and its
+[native AppKit preview](development.md#desktop-qr-preview). The default
+camera was the MacBook's built-in FaceTime camera. The NUC displayed six
+fresh requests using existing test pairings. The operator checked each
+full request fingerprint before a separate Face ID or fingerprint check.
+
+| Phone | Preview during the three runs | Complete responses |
+| --- | --- | ---: |
+| iPhone, default static response | Visible, dragged, hidden | 3/3 |
+| Samsung SM-F9660, folded outer screen, 250 ms rotation | Visible, hidden then restored, hidden | 3/3 |
+
+The operator reported quick recognition after alignment with both phones
+and confirmed that dragging, hiding and restoring worked. The Mac checked
+QR reassembly, the expected response length and canonical decoding. It
+did not verify the signatures or return responses to the NUC. These
+checks measure collection only. The elapsed times included manual
+positioning and phone verification, so they do not measure decoder speed.
+
+A separate synthetic window test covered reopening a second panel in the
+same process, expanding near the bottom of the work area, Escape and the
+close button. It did not access the camera.
+
 ## Optional Windows viewfinder
 
 ### Borderless window
 
-We tested the [Windows preview](development.md#windows-qr-preview) on the NUC
+We tested the [Windows preview](development.md#desktop-qr-preview) on the NUC
 using a temporary Release build and the standard `age` QR plugin path.
 The Samsung SM-F9660 stayed folded and rotated three response frames at
 250 ms intervals. The operator compared the full request fingerprint and
