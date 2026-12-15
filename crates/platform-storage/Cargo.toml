@@ -12,6 +12,12 @@ version.workspace = true
 
 [features]
 macos-preview = []
+bonjour-diagnostics = [
+    "windows-sys/Win32_NetworkManagement_Dns",
+    "windows-sys/Win32_NetworkManagement_Ndis",
+    "windows-sys/Win32_Networking_WinSock",
+    "windows-sys/Win32_System_IO",
+]
 
 [target.'cfg(windows)'.dependencies]
 thiserror.workspace = true
