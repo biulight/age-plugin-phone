@@ -48,7 +48,12 @@ received no plaintext. A new request succeeded after fresh verification.
   recovery with the phone unavailable.
 - Check discovery after idle periods. Repeat foreground return and same-network
   reconnect on the candidate. Test roaming and changes of subnet separately.
-  A listener can be ready locally even when the network blocks discovery.
+  Local readiness alone cannot establish network reachability.
+- The [iPhone follow-up](qr-response-validation.md#iphone-discovery-after-qr)
+  did not reproduce the earlier discovery misses. Compare the same device
+  and network with a build signed for [UDP broadcast reception](development.md#foreground-wi-fi-on-ios).
+  Test both Wi-Fi pairing and paired discovery. If a miss recurs, compare
+  broadcast and unicast probes with phone-side receive and send counts.
 - Check Android discovery recovery on hardware. JVM tests cover persistent
   socket failures, withdrawal of readiness and rebinding. Retry only listener
   setup with bounded backoff.
@@ -100,9 +105,12 @@ with a fixed guide and frame counts. The [borderless window](qr-response-validat
 passed two visible scans and one hidden scan on the NUC with the folded
 Samsung, plus a cancellation check. A synthetic test verifies that expanding
 the compact window above the taskbar keeps the preview in view.
-The [MacBook viewfinder](qr-response-validation.md#macos-viewfinder-on-the-macbook)
-collected three responses each from the iPhone and folded Samsung,
-including scans with the preview hidden. The Mac tests were receive-only.
+The [MacBook receive-only checks](qr-response-validation.md#receive-only-comparison)
+collected three responses each from the iPhone and folded Samsung.
+In a separate [end-to-end iPhone check](qr-response-validation.md#end-to-end-iphone-check),
+the Mac paired over QR and decrypted the expected data three times,
+including a fresh retry after cancellation and a scan with the preview
+hidden. Desktop cancellation produced no plaintext.
 Check positioning with other screen sizes and desktop callers before
 considering a default change.
 

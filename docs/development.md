@@ -169,11 +169,28 @@ Keep `UIApplicationSupportsMultipleScenes` enabled in the scene manifest in
 Tao version uses that flag to select its scene delegate. After regenerating the project,
 run `bun test tests` in `apps/mobile` and check that the first screen renders on launch.
 
+### Foreground Wi-Fi on iOS
+
+Default [discovery](adr/0021-wifi-discovery-and-pairing.md) uses incoming UDP broadcasts for
+both pairing and ordinary requests. Apple lists two separate requirements in
+[TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy).
+The user must allow local network access, and the app needs the
+[multicast entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.networking.multicast).
+Check that the provisioning profile permits `com.apple.developer.networking.multicast`
+and that the signed app carries it. Apple approval is required. A ready listener or
+a successful discovery probe alone cannot verify the signing configuration.
+
 To check foreground Wi-Fi on an upgraded test installation, use the original desktop
 pairing. Run `age-plugin-phone wifi-doctor --identity-stub <path>` before and after
 decrypting disposable data. Signed discovery checks reachability only. Verify each
 request on the phone and compare the decrypted data on the desktop. Check that the
 phone reports the delivery outcome separately from its readiness for another request.
+
+While the QR scanner is open, automatic listening pauses. Check signed discovery
+again after cancelling the scanner and separately after finishing a QR response.
+Wait for the home screen to report readiness before counting a missed probe.
+Repeat after an idle interval. If possible, check from a second paired desktop.
+Record timing and result categories only. A TCP probe would consume the listener.
 
 Exercise cancellation, disconnect and timeout in separate attempts. On a Face ID
 device, turn the camera away before starting each negative case. Keep the app in

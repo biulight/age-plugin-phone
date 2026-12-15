@@ -7,6 +7,69 @@ sizes. Earlier experiments with other settings are recorded separately.
 
 ## macOS viewfinder on the MacBook
 
+### End-to-end iPhone check
+
+On one Apple Silicon MacBook, `age` 1.4.0 used a local Release build of
+`age-plugin-phone` at `96c0206` with the [native preview](development.md#desktop-qr-preview)
+enabled. The Mac and an iPhone 15 Pro running the isolated Lumekey
+development app paired over QR. The operator compared all 64 hexadecimal
+digits of the pairing fingerprint and confirmed on both devices. A temporary window
+displayed the terminal QR and fingerprint. The plugin used the built-in
+FaceTime camera to read the phone's default static response.
+
+The Mac encrypted disposable data to the paired `phone` recipient and an
+independent recovery recipient. Recovery succeeded separately. Each phone
+test supplied only the public identity stub to a fresh `age` process.
+
+| Operation | Result |
+| --- | --- |
+| Scan with the preview visible | The decrypted data had the same SHA-256 digest as the original. |
+| Close the Mac viewfinder after scanning the request on the phone | `age` reported cancellation, exited with status 1 and wrote zero bytes to standard output. |
+| Retry with a new request | Fresh Face ID and matching decrypted content. |
+| Hide the preview before scanning | The camera continued scanning. Fresh Face ID and matching decrypted content. |
+
+For each of the three successful decryptions the Mac verified the phone
+signature, checked the response against its request and consumed the
+response in the replay store. The phone showed **Response code displayed**
+and returned to waiting. The cancellation check covered the desktop
+viewfinder only.
+
+After the QR checks, two Mac discovery attempts and one Windows attempt
+returned no matching response while the operator reported the app ready
+in the foreground. Both computers subsequently found the phone, followed
+by five successful Mac probes. A new Wi-Fi decryption with the same Mac
+pairing matched the original digest, and signed discovery succeeded again.
+The cause of the missed responses remains unknown.
+
+### iPhone discovery after QR
+
+The same two pairings passed a follow-up check. With the scanner open,
+neither desktop found the iPhone. This pause is intentional. After the
+operator cancelled the scanner, both desktops received signed responses.
+The Mac also found the phone after a 30-second gap between probes.
+
+In a separate test, a fresh QR decryption matched the expected digest.
+A temporary Mac probe used the desktop broadcast routes, three-second
+window and signature checks. It measured the first valid reply 2.23 seconds
+after the desktop QR flow ended. This interval includes time spent
+dismissing the response on the phone. It does not measure listener startup.
+First replies in the next six broadcast windows took 92–174 ms.
+Five interleaved one-second unicast checks used the source address of a
+previous signed reply as a route hint. Each required a fresh nonce and
+a valid signature. All five passed, as did both desktops' standard
+`wifi-doctor` checks. In a final test with the app waiting in the foreground,
+the Mac paused probing for 87 seconds. The next three broadcast windows
+all succeeded, with the first reply arriving 78 ms after probing resumed.
+The probes did not initiate another unwrap.
+
+The local single-frame development build and its provisioning profile
+lacked the [iOS multicast entitlement](development.md#foreground-wi-fi-on-ios).
+The follow-up did not reproduce a missed window with the phone reporting
+readiness. It cannot establish whether the earlier misses were due to
+broadcast delivery, the listener or the return path.
+
+### Receive-only comparison
+
 A temporary receive-only executable used the Release scanner and its
 [native AppKit preview](development.md#desktop-qr-preview). The default
 camera was the MacBook's built-in FaceTime camera. The NUC displayed six
@@ -19,8 +82,8 @@ full request fingerprint before a separate Face ID or fingerprint check.
 | Samsung SM-F9660, folded outer screen, 250 ms rotation | Visible, hidden then restored, hidden | 3/3 |
 
 The operator reported quick recognition after alignment with both phones
-and confirmed that dragging, hiding and restoring worked. The Mac checked
-QR reassembly, the expected response length and canonical decoding. It
+and confirmed that dragging, hiding and restoring worked. In these runs
+the Mac checked QR reassembly, the expected response length and canonical decoding. It
 did not verify the signatures or return responses to the NUC. These
 checks measure collection only. The elapsed times included manual
 positioning and phone verification, so they do not measure decoder speed.
