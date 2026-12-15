@@ -1,6 +1,9 @@
 //! Standard age `identity-v1` adapter for one-shot phone unwraps.
 
-use std::{collections::HashMap, io, net::SocketAddr, path::PathBuf};
+use std::{collections::HashMap, ffi::OsString, io, net::SocketAddr, path::PathBuf};
+
+#[cfg(all(target_os = "macos", feature = "macos-bonjour-session"))]
+use crate::wifi::bonjour::native::session::BonjourRoute;
 
 use crate::transport::{DesktopTransport, SessionPurpose, TransportError, TransportLimits};
 use age_core::format::{FileKey, Stanza};
@@ -90,9 +93,13 @@ impl IdentityPluginV1 for PhoneIdentityPlugin {
             files,
             || self.config_root(),
             |stub, locator| {
-                let transport_override = identity_transport_override()
-                    .map_err(|()| internal("unsupported phone transport selection"))?;
-                identity_route_options(transport_override.unwrap_or(locator.transport), stub)
+                prepare_route(
+                    stub,
+                    locator.transport,
+                    std::env::var_os("AGE_PLUGIN_PHONE_TRANSPORT"),
+                    std::env::var_os("AGE_PLUGIN_PHONE_ADB_SERIAL"),
+                    std::env::var_os("AGE_PLUGIN_PHONE_WIFI_ADDRESS"),
+                )
             },
             |route, request, display| {
                 exchange_identity_transport(
@@ -107,12 +114,10 @@ impl IdentityPluginV1 for PhoneIdentityPlugin {
     }
 }
 
-fn identity_transport_override() -> Result<Option<TransportChoice>, ()> {
-    match std::env::var("AGE_PLUGIN_PHONE_TRANSPORT") {
-        Ok(value) => value.parse().map(Some).map_err(|_| ()),
-        Err(std::env::VarError::NotPresent) => Ok(None),
-        Err(std::env::VarError::NotUnicode(_)) => Err(()),
-    }
+enum PreparedRoute {
+    Standard(TransportRoute),
+    #[cfg(all(target_os = "macos", feature = "macos-bonjour-session"))]
+    Bonjour(BonjourRoute),
 }
 
 fn identity_messages_enabled() -> bool {
@@ -126,17 +131,43 @@ fn parse_message_setting(value: &str) -> bool {
     )
 }
 
-fn identity_route_options(
-    transport: TransportChoice,
+// Keep this invocation-only override out of the CLI, setup and locator schema.
+fn prepare_route(
     stub: &PublicIdentityStub,
-) -> Result<TransportRoute, identity::Error> {
-    let adb_serial = optional_env("AGE_PLUGIN_PHONE_ADB_SERIAL")
+    saved: TransportChoice,
+    selection: Option<OsString>,
+    serial: Option<OsString>,
+    address: Option<OsString>,
+) -> Result<PreparedRoute, identity::Error> {
+    #[cfg(all(target_os = "macos", feature = "macos-bonjour-session"))]
+    if selection.as_deref() == Some(std::ffi::OsStr::new("wifi-bonjour")) {
+        if serial.is_some() || address.is_some() {
+            return Err(internal(
+                "wifi-bonjour conflicts with an ADB serial or Wi-Fi address",
+            ));
+        }
+        return BonjourRoute::discover(stub)
+            .map(PreparedRoute::Bonjour)
+            .map_err(internal);
+    }
+    let transport = selection
+        .map(|s| {
+            s.to_str()
+                .and_then(|v| v.parse().ok())
+                .ok_or_else(|| internal("unsupported phone transport selection"))
+        })
+        .transpose()?
+        .unwrap_or(saved);
+    let adb_serial = serial
+        .map(OsString::into_string)
+        .transpose()
         .map_err(|_| internal("ADB device selection is malformed"))?;
-    let mut wifi_address = optional_env("AGE_PLUGIN_PHONE_WIFI_ADDRESS")?
+    let mut wifi_address = address
         .map(|value| {
             value
-                .parse::<SocketAddr>()
-                .map_err(|_| internal("Wi-Fi endpoint selection is malformed"))
+                .to_str()
+                .and_then(|v| v.parse::<SocketAddr>().ok())
+                .ok_or_else(|| internal("Wi-Fi endpoint selection is malformed"))
         })
         .transpose()?;
     if adb_serial.is_none()
@@ -163,6 +194,7 @@ fn identity_route_options(
             wifi_address,
         },
     )
+    .map(PreparedRoute::Standard)
     .map_err(|_| internal("phone transport selection is unavailable or inconsistent"))
 }
 
@@ -179,28 +211,53 @@ fn wifi_discovery_error(error: &WifiError) -> identity::Error {
     internal(&format!("phone Wi-Fi discovery failed: {error}. {next}."))
 }
 
-fn optional_env(name: &str) -> Result<Option<String>, identity::Error> {
-    match std::env::var(name) {
-        Ok(value) => Ok(Some(value)),
-        Err(std::env::VarError::NotPresent) => Ok(None),
-        Err(std::env::VarError::NotUnicode(_)) => Err(internal("environment value is malformed")),
-    }
-}
-
 fn exchange_identity_transport(
-    route: &TransportRoute,
+    prepared: PreparedRoute,
     request: &[u8],
     display: &UnwrapDisplay,
     messages_enabled: bool,
     callbacks: &mut impl Callbacks<identity::Error>,
 ) -> io::Result<Result<Zeroizing<Vec<u8>>, ExchangeError>> {
+    #[cfg(not(all(target_os = "macos", feature = "macos-bonjour-session")))]
+    let PreparedRoute::Standard(route) = prepared;
+    #[cfg(all(target_os = "macos", feature = "macos-bonjour-session"))]
+    let route = match prepared {
+        PreparedRoute::Standard(route) => route,
+        PreparedRoute::Bonjour(route) => {
+            return exchange_identity_wifi(
+                || {
+                    route.connect(
+                        DEFAULT_CONNECT_TIMEOUT,
+                        DEFAULT_MESSAGE_TIMEOUT,
+                        display.expires_at_unix,
+                    )
+                },
+                request,
+                display,
+                messages_enabled,
+                callbacks,
+            );
+        }
+    };
     match route.kind() {
         TransportKind::Adb => {
-            exchange_identity_adb(route, request, display, messages_enabled, callbacks)
+            exchange_identity_adb(&route, request, display, messages_enabled, callbacks)
         }
-        TransportKind::Wifi => {
-            exchange_identity_wifi(route, request, display, messages_enabled, callbacks)
-        }
+        TransportKind::Wifi => exchange_identity_wifi(
+            || {
+                WifiSession::connect(
+                    route.wifi_address().expect("validated Wi-Fi endpoint"),
+                    DEFAULT_CONNECT_TIMEOUT,
+                    DEFAULT_MESSAGE_TIMEOUT,
+                    TransportLimits::default(),
+                    &mut OsRng,
+                )
+            },
+            request,
+            display,
+            messages_enabled,
+            callbacks,
+        ),
         TransportKind::Qr => exchange_identity_qr(request, display, callbacks),
         TransportKind::Ble => {
             unreachable!("unimplemented BLE is rejected before request creation")
@@ -241,7 +298,7 @@ fn exchange_identity_adb(
 }
 
 fn exchange_identity_wifi(
-    route: &TransportRoute,
+    connect: impl FnOnce() -> Result<WifiSession, WifiError>,
     request: &[u8],
     display: &UnwrapDisplay,
     messages_enabled: bool,
@@ -256,13 +313,7 @@ fn exchange_identity_wifi(
             return Ok(Err(ExchangeError::Cancelled));
         };
     }
-    let Ok(mut session) = WifiSession::connect(
-        route.wifi_address().expect("validated Wi-Fi endpoint"),
-        DEFAULT_CONNECT_TIMEOUT,
-        DEFAULT_MESSAGE_TIMEOUT,
-        TransportLimits::default(),
-        &mut OsRng,
-    ) else {
+    let Ok(mut session) = connect() else {
         return Ok(Err(ExchangeError::ConnectionFailed));
     };
     Ok(session
@@ -371,7 +422,7 @@ fn unwrap_with_prepared_exchange<R, P, F>(
 ) -> io::Result<HashMap<usize, Result<FileKey, Vec<identity::Error>>>>
 where
     P: FnMut(&PublicIdentityStub, &PairingLocator) -> Result<R, identity::Error>,
-    F: FnMut(&R, &[u8], &UnwrapDisplay) -> io::Result<Result<Zeroizing<Vec<u8>>, ExchangeError>>,
+    F: FnMut(R, &[u8], &UnwrapDisplay) -> io::Result<Result<Zeroizing<Vec<u8>>, ExchangeError>>,
 {
     let mut results = HashMap::new();
     for (file_index, stanzas) in files.into_iter().enumerate() {
@@ -519,7 +570,7 @@ where
             results.insert(file_index, Err(errors));
             continue;
         };
-        let response = match exchange(&prepared, &session.signed_request(), &session.display())? {
+        let response = match exchange(prepared, &session.signed_request(), &session.display())? {
             Ok(response) => response,
             Err(error) => {
                 session.cancel();
@@ -1057,6 +1108,82 @@ mod tests {
         assert!(
             matches!(&errors[0], identity::Error::Internal { message } if message == "ambiguous p256tag recipient")
         );
+    }
+
+    #[test]
+    fn identity_overrides_preserve_saved_routes_and_reject_unknown_values() {
+        use std::os::unix::ffi::OsStringExt as _;
+        let f = Fixture::new();
+        let prepare = |selection, address| {
+            prepare_route(&f.stub, TransportChoice::Qr, selection, None, address)
+        };
+        assert!(
+            matches!(prepare(None, None), Ok(PreparedRoute::Standard(r)) if r.kind() == TransportKind::Qr)
+        );
+        for name in ["wifi", "auto"] {
+            let endpoint = "192.168.1.7:47140";
+            assert!(matches!(
+                prepare(Some(name.into()), Some(endpoint.into())),
+                Ok(PreparedRoute::Standard(r)) if r.wifi_address() == Some(endpoint.parse().unwrap())
+            ));
+        }
+        for value in [
+            OsString::from("wifi-bonjour "),
+            OsString::from_vec(vec![0xff]),
+        ] {
+            assert!(prepare(Some(value), None).is_err());
+        }
+        assert!("wifi-bonjour".parse::<TransportChoice>().is_err());
+        #[cfg(not(all(target_os = "macos", feature = "macos-bonjour-session")))]
+        assert!(matches!(
+            prepare(Some("wifi-bonjour".into()), None),
+            Err(identity::Error::Internal { message }) if message.contains("unsupported")
+        ));
+    }
+
+    #[cfg(all(target_os = "macos", feature = "macos-bonjour-session"))]
+    #[test]
+    fn bonjour_rejects_even_empty_or_non_unicode_hints_before_discovery() {
+        use std::os::unix::ffi::OsStringExt as _;
+        let f = Fixture::new();
+        for hint in [
+            OsString::new(),
+            OsString::from_vec(vec![0xff]),
+            "192.168.1.7:47140".into(),
+        ] {
+            for (adb, wifi) in [(Some(hint.clone()), None), (None, Some(hint))] {
+                assert!(matches!(
+                    prepare_route(&f.stub, TransportChoice::Auto, Some("wifi-bonjour".into()), adb, wifi),
+                    Err(identity::Error::Internal { message }) if message.contains("conflicts with")
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn each_matching_file_consumes_its_own_prepared_route() {
+        struct Once(usize);
+        let fixture = Fixture::new();
+        let mut prepared = 0;
+        let mut used = Vec::new();
+        let results = unwrap_with_prepared_exchange(
+            &[(0, fixture.stub.clone())],
+            vec![vec![fixture.stanza([1; 16])], vec![fixture.stanza([2; 16])]],
+            || Ok(fixture.config.clone()),
+            |_, _| {
+                prepared += 1;
+                Ok(Once(prepared))
+            },
+            |Once(n), request, _| {
+                used.push(n);
+                Ok(Ok(Zeroizing::new(
+                    fixture.respond(request, now_unix().unwrap()),
+                )))
+            },
+        )
+        .unwrap();
+        assert_eq!(used, [1, 2]);
+        assert!(results[&0].is_ok() && results[&1].is_ok());
     }
 
     #[test]

@@ -77,6 +77,10 @@ enum Command {
         /// Check authenticated discovery for this public stub; omit for explicit phone pairing mode.
         #[arg(long)]
         identity_stub: Option<PathBuf>,
+        /// Only for an existing pairing. Never falls back to broadcast.
+        #[cfg(all(feature = "bonjour-diagnostics", any(windows, target_os = "macos")))]
+        #[arg(long, value_parser = ["bonjour"], requires = "identity_stub")]
+        wifi_discovery: Option<String>,
     },
     /// Create one phone-backed identity using managed hardware desktop paths.
     Setup {
@@ -224,7 +228,17 @@ fn main() -> io::Result<()> {
 
     match options.command.unwrap_or(Command::Status) {
         Command::AdbCleanupGuard { serial } => run_cleanup_guard(&serial),
-        Command::WifiDoctor { identity_stub } => run_wifi_doctor(identity_stub.as_deref()),
+        Command::WifiDoctor {
+            identity_stub,
+            #[cfg(all(feature = "bonjour-diagnostics", any(windows, target_os = "macos")))]
+            wifi_discovery,
+        } => {
+            #[cfg(all(feature = "bonjour-diagnostics", any(windows, target_os = "macos")))]
+            if wifi_discovery.is_some() {
+                return run_bonjour_doctor(identity_stub.as_deref());
+            }
+            run_wifi_doctor(identity_stub.as_deref())
+        }
         Command::Status => {
             println!("status: common-transport-adb-alpha");
             println!("protocol_version: {PROTOCOL_VERSION}");
@@ -1524,6 +1538,59 @@ fn discover_unwrap_wifi(
     }
 }
 
+#[cfg(all(feature = "bonjour-diagnostics", any(windows, target_os = "macos")))]
+fn run_bonjour_doctor(path: Option<&std::path::Path>) -> io::Result<()> {
+    use age_plugin_phone::wifi::bonjour::{Failure, Observation, native::observe};
+    let stub = path
+        .and_then(|p| read_identity_stub_file(p).ok())
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "wifi_doctor: public_stub_unavailable",
+            )
+        })?;
+    println!("stage=discovery purpose=unwrap discovery=bonjour timeout_ms=3000");
+    let started = Instant::now();
+    let (result, times) = observe(&stub);
+    for (name, time) in [
+        ("browse_watch", times.browse_watch),
+        ("browse", times.browse),
+        ("srv_watch", times.srv_watch),
+        ("address_watch", times.address_watch),
+        ("srv", times.srv),
+        ("address", times.address),
+        ("probe", times.probe),
+        ("verified", times.verified),
+    ] {
+        if let Some(time) = time {
+            println!(
+                "stage={name} elapsed_ms={}",
+                time.duration_since(started).as_millis()
+            );
+        }
+    }
+    if let Some(issue) = times.issue {
+        println!("stage=dns issue={issue}");
+    }
+    let reason = match result {
+        Ok(Observation::Unique) => "one_candidate",
+        Ok(Observation::NoMatch) => "no_matching_response",
+        Ok(Observation::Ambiguous) => "multiple_candidates",
+        Err(Failure::Local) => "local_network_unavailable",
+        Err(Failure::Incomplete) => "incomplete",
+        Err(Failure::Cancelled) => "cancelled",
+    };
+    println!(
+        "stage=discovery elapsed_ms={} result={reason}",
+        started.elapsed().as_millis()
+    );
+    if result == Ok(Observation::Unique) {
+        Ok(())
+    } else {
+        Err(io::Error::other("Bonjour discovery diagnostic failed"))
+    }
+}
+
 fn run_wifi_doctor(identity_stub: Option<&std::path::Path>) -> io::Result<()> {
     // No private locator, TPM key, replay store, signed session, or TCP connection is opened.
     // In particular, a TCP reachability probe would consume the phone's one-shot listener.
@@ -1885,9 +1952,34 @@ fn qr_scan_error_distinguishes_cancellation() {
     assert_ne!(unavailable.kind(), io::ErrorKind::Interrupted);
 }
 
-#[cfg(all(test, not(windows)))]
-mod tests {
+#[cfg(test)]
+mod doctor_tests {
     use super::*;
+
+    #[test]
+    fn bonjour_requires_an_explicit_diagnostic_build_and_public_stub() {
+        let args = [
+            "age-plugin-phone",
+            "wifi-doctor",
+            "--wifi-discovery",
+            "bonjour",
+        ];
+        assert!(Options::try_parse_from(args).is_err());
+        for mode in ["bonjour", "auto", "broadcast"] {
+            let mut cmd = args;
+            cmd[3] = mode;
+            let parsed =
+                Options::try_parse_from(cmd.into_iter().chain(["--identity-stub", "stub.txt"]));
+            assert_eq!(
+                parsed.is_ok(),
+                mode == "bonjour"
+                    && cfg!(all(
+                        feature = "bonjour-diagnostics",
+                        any(windows, target_os = "macos")
+                    ))
+            );
+        }
+    }
 
     #[test]
     fn wifi_doctor_rejects_session_options_and_bad_stub_before_discovery() {
@@ -1896,7 +1988,8 @@ mod tests {
                 .unwrap()
                 .command,
             Some(Command::WifiDoctor {
-                identity_stub: None
+                identity_stub: None,
+                ..
             })
         ));
         for option in [
@@ -1921,11 +2014,23 @@ mod tests {
         assert!(!path.exists());
         std::fs::write(&path, b"malformed public stub").unwrap();
         assert!(run_wifi_doctor(Some(&path)).is_err());
+        #[cfg(all(feature = "bonjour-diagnostics", any(windows, target_os = "macos")))]
+        for stub in [None, Some(path.as_path())] {
+            assert_eq!(
+                run_bonjour_doctor(stub).unwrap_err().kind(),
+                io::ErrorKind::InvalidInput
+            );
+        }
         assert_eq!(std::fs::read(&path).unwrap(), b"malformed public stub");
         assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
         std::fs::remove_file(path).unwrap();
         std::fs::remove_dir(root).unwrap();
     }
+}
+
+#[cfg(all(test, not(windows)))]
+mod tests {
+    use super::*;
 
     #[test]
     fn auto_accepts_one_route_hint_without_an_explicit_transport_option() {

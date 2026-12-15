@@ -48,6 +48,16 @@ for member in workspace['members']:
                     deps.add(dep)
     if name in allowed:
         assert deps == allowed[name], (name, deps)
+        if name == 'age-plugin-phone':
+            # The diagnostic backend is confined to the existing platform boundary.
+            features = manifest.get('features', {})
+            assert features.get('bonjour-diagnostics') == ['age-plugin-phone-platform-storage/bonjour-diagnostics']
+            assert features.get('macos-bonjour-session') == [
+                'age-plugin-phone-platform-storage/bonjour-diagnostics', 'dep:socket2',
+            ]
+            assert 'socket2' not in manifest['dependencies']
+            assert targets['cfg(target_os = "macos")']['dependencies']['socket2']['optional']
+            assert not features.get('default')
         for field in ['license', 'repository', 'rust-version', 'edition']:
             assert package[field] == {'workspace': True}, (name, field)
         assert (root / member / 'LICENSE').read_bytes() == (root / 'LICENSE').read_bytes()
