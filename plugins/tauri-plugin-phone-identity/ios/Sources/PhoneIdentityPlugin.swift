@@ -307,6 +307,9 @@ final class PhoneIdentityPlugin: Plugin {
     }
 
     @objc func pairPhoneWifi(_ invoke: Invoke) throws {
+        #if LUMEKEY_BONJOUR_DIAGNOSTICS
+        invoke.resolve(PhonePairingReport(paired: false, desktopLabel: nil, transcriptFingerprint: nil, errorCategory: "unsupported_transport"))
+        #else
         let args = try invoke.parseArgs(PairingArgs.self)
         guard let token = beginWifiPairing(invoke, attemptId: args.attemptId) else {
             invoke.resolve(PhonePairingReport(paired: false, desktopLabel: nil, transcriptFingerprint: nil, errorCategory: "operation_active")); return
@@ -355,6 +358,7 @@ final class PhoneIdentityPlugin: Plugin {
                 self?.finishWifiPairing(token, error: "pairing_timeout", onlyIfWaiting: true)
             }
         } catch { finishWifiPairing(token, error: errorCategory(error)) }
+        #endif
     }
 
     @objc func unwrapPhone(_ invoke: Invoke) {
@@ -734,21 +738,40 @@ final class PhoneIdentityPlugin: Plugin {
             let listener = try ForegroundStreamListener(purpose: .unwrap) { [weak self] result in
                 self?.acceptAutomaticWifi(result, owner: owner)
             }
+            #if LUMEKEY_BONJOUR_DIAGNOSTICS
+            let path = stateQueue.sync { wifiMonitor?.currentPath }
+            let discovery = try WifiDiscoveryResponder(path: path, current: { [weak self] in
+                guard let self else { return false }
+                return self.stateQueue.sync {
+                    self.automaticWifi.token == owner && self.wifiForeground && self.networkReady &&
+                        self.wifiEnabled && !self.operationActive && self.wifiDiscovery != nil
+                }
+            }, response: { [weak self] query in try self?.discoveryResponse(query) })
+            #else
             let discovery = try WifiDiscoveryResponder(purpose: .unwrap) { [weak self] query in
                 guard let self else { return nil }
                 return try self.discoveryResponse(query)
             }
+            #endif
             let installed = stateQueue.sync { () -> Bool in
                 guard automaticWifi.token == owner else { return false }
                 wifiListener = listener; wifiDiscovery = discovery; wifiState = "suspended"; wifiError = nil
                 return true
             }
             guard installed else { listener.cancel(); discovery.cancel(); return }
-            listener.start { [weak self] in self?.endpointReady(.stream, owner: owner) }
-            discovery.start { [weak self] ready in
+            let onDiscovery: (Bool) -> Void = { [weak self] ready in
                 if ready { self?.endpointReady(.discovery, owner: owner) }
                 else { self?.finishAutomaticWifi(owner, error: "wifi_listener_unavailable", listenerOnly: true) }
             }
+            #if LUMEKEY_BONJOUR_DIAGNOSTICS
+            listener.start { [weak self, weak discovery] in
+                self?.endpointReady(.stream, owner: owner)
+                discovery?.start(onState: onDiscovery)
+            }
+            #else
+            listener.start { [weak self] in self?.endpointReady(.stream, owner: owner) }
+            discovery.start(onState: onDiscovery)
+            #endif
         } catch {
             finishAutomaticWifi(owner, error: "wifi_listener_unavailable")
         }
@@ -910,6 +933,10 @@ final class PhoneIdentityPlugin: Plugin {
 
     private func finishAutomaticWifi(_ owner: UUID, error: String?, listenerOnly: Bool = false) {
         guard stopWifiResources(nextState: "suspended", error: error, owner: owner, listenerOnly: listenerOnly) else { return }
+        #if LUMEKEY_BONJOUR_DIAGNOSTICS
+        // A registration error can include policy denial. Do not loop on permission.
+        if error == "wifi_listener_unavailable" { return }
+        #endif
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1) { [weak self] in self?.evaluateWifiAutoListener() }
     }
 

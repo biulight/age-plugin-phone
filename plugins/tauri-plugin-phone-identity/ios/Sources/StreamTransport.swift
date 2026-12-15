@@ -328,6 +328,7 @@ enum WifiDiscoveryCodec {
     }
 }
 
+#if !LUMEKEY_BONJOUR_DIAGNOSTICS
 final class WifiDiscoveryResponder {
     private let listener: NWListener
     private let purpose: StreamPurpose
@@ -364,3 +365,4 @@ final class WifiDiscoveryResponder {
         }
     }
 }
+#endif
