@@ -1,5 +1,5 @@
 import { t } from "./i18n";
-import type { IdentityStatusReport, PhoneUnwrapReport } from "./phone-identity/api";
+import type { IdentityStatusReport, PhoneUnwrapReport, ProjectStatus } from "./phone-identity/api";
 import type { PhoneRuntimeStatus, Transport, WifiAutoListenStatus } from "./phone-identity/runtime";
 
 export const identityLabels = {
@@ -22,7 +22,11 @@ export function transportLabel(transport: Transport) {
   return transport === "qr" ? t("qrCode") : transport === "usb" ? "USB" : "Wi-Fi";
 }
 
-export function headline(identity: IdentityStatusReport | null | undefined, runtime: PhoneRuntimeStatus | null | undefined) {
+export function headline(
+  identity: IdentityStatusReport | null | undefined,
+  runtime: PhoneRuntimeStatus | null | undefined,
+  platform?: ProjectStatus["platform"],
+) {
   if (identity === undefined) return [t("readingIdentity"), t("pleaseWait"), "loading"];
   if (!identity) return [t("identityReadFailed"), t("recheckHint"), "quiet"];
   if (identity.state === "not_configured") return [t("createPhoneIdentity"), t("hardwareIdentity"), ""];
@@ -40,6 +44,9 @@ export function headline(identity: IdentityStatusReport | null | undefined, runt
   if (!wifi.enabled) return [t("disabled"), t("enableHint"), "quiet"];
   if (wifi.networkReady === false) return [t("offline"), t("reconnect"), "quiet"];
   if (listening(wifi)) return [t("listening"), t("listeningHint"), ""];
+  if (platform === "ios" && wifi.errorCategory === "wifi_listener_unavailable") {
+    return [t("listenerFailed"), t("checkLocalNetwork"), "quiet"];
+  }
   if (wifi.errorCategory) return [t("listenerFailed"), t("checkNetwork"), "quiet"];
   if (wifi.state === "waiting_for_prerequisites") return [t("prerequisites"), t("checkPairing"), "quiet"];
   return [t("restoring"), t("stayOpen"), "loading"];

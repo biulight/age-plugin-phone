@@ -48,7 +48,7 @@ export function Home({ model, devices, settings }: { model: Phone; devices: () =
   const transport = runtime?.currentRequest?.transport;
   const [title, subtitle, style] = project === null
     ? [t("serviceUnavailable"), t("recheckHint"), "quiet"]
-    : headline(project && identity, runtime);
+    : headline(project && identity, runtime, project?.platform);
   function scan() {
     void run(t("scanning"), async () => scanNotice(await phone.scan()));
   }

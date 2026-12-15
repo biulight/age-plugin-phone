@@ -32,6 +32,7 @@
   "listeningHint": "Listening on Wi-Fi. Keep this app open.",
   "listenerFailed": "Can't listen on Wi-Fi",
   "checkNetwork": "Check Wi-Fi and your paired devices",
+  "checkLocalNetwork": "Check Lumekey’s access in Settings → Privacy & Security → Local Network, then return here.",
   "prerequisites": "Waiting to start",
   "checkPairing": "Check your identity and paired devices",
   "restoring": "Resuming Wi-Fi",

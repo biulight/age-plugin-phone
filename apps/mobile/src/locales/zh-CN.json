@@ -32,6 +32,7 @@
   "listeningHint": "Wi-Fi 正在监听，请保持应用在前台",
   "listenerFailed": "监听暂不可用",
   "checkNetwork": "请检查 Wi-Fi 连接和设备配对",
+  "checkLocalNetwork": "请在「设置 → 隐私与安全性 → 本地网络」中检查 Lumekey 的权限，然后返回应用。",
   "prerequisites": "等待监听条件就绪",
   "checkPairing": "请检查手机身份和电脑配对",
   "restoring": "正在恢复监听",

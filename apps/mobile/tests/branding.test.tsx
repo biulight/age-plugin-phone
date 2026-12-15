@@ -40,6 +40,20 @@ test("Lumekey keeps the existing application identifiers and separates the Andro
   expect(ids).toEqual([config.identifier, config.identifier]);
 });
 
+test("iOS local network usage stays in sync across builds and locales", () => {
+  const root = apple + "/age-plugin-phone-mobile_iOS/";
+  const usage = (locale: string) => native(root + locale + ".lproj/InfoPlist.strings")
+    .toString().match(/"NSLocalNetworkUsageDescription"\s*=\s*"([^"]+)";/)?.[1];
+  const english = usage("en");
+  expect(english).toContain("find Lumekey");
+  expect(usage("zh-Hans")).toContain("发现 Lumekey");
+  for (const path of ["Info.ios.plist", root + "Info.plist"]) {
+    expect(native(path).toString().match(
+      /<key>NSLocalNetworkUsageDescription<\/key>\s*<string>([^<]+)<\/string>/,
+    )?.[1]).toBe(english);
+  }
+});
+
 test("launcher vectors use the in-app ribbon, including its monochrome silhouette", () => {
   for (const file of ["icon", "icon-android-foreground", "icon-android-monochrome"]) {
     const source = readFileSync(new URL(`../assets/${file}.svg`, import.meta.url), "utf8");
