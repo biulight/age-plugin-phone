@@ -171,6 +171,11 @@ run `bun test tests` in `apps/mobile` and check that the first screen renders on
 
 ### Foreground Wi-Fi on iOS
 
+For the separate development build, see [Bonjour discovery and the isolated
+macOS identity test](bonjour-diagnostics.md). The test app requires an
+existing pairing and explicit foreground advertisement. Its discovery-only
+doctor and standard age session have separate desktop features.
+
 Default [discovery](adr/0021-wifi-discovery-and-pairing.md) uses incoming UDP broadcasts for
 both pairing and ordinary requests. Apple lists two separate requirements in
 [TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy).

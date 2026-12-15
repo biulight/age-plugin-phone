@@ -49,6 +49,13 @@ received no plaintext. A new request succeeded after fresh verification.
 - Check discovery after idle periods. Repeat foreground return and same-network
   reconnect on the candidate. Test roaming and changes of subnet separately.
   Local readiness alone cannot establish network reachability.
+- Keep [Bonjour diagnostics and the macOS identity test](bonjour-diagnostics.md) separate from the
+  Windows and Android broadcast path. On macOS and iOS, follow up on
+  incomplete cold starts, first-run permission handling and live desktop
+  route changes. With an existing pairing, the isolated app recovered
+  after local network access was restored and after a cancelled unwrap.
+  Defer Windows Bonjour integration until independent record confirmation
+  is reliable on cold starts.
 - The [iPhone follow-up](qr-response-validation.md#iphone-discovery-after-qr)
   did not reproduce the earlier discovery misses. Compare the same device
   and network with a build signed for [UDP broadcast reception](development.md#foreground-wi-fi-on-ios).
