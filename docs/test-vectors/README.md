@@ -54,7 +54,10 @@ the binding to the local phone identity. It also checks the request digest, open
 phone-v2 and both tagged stanzas with the production post-ECDH primitives, and compares
 the generated response payload and ciphertext against all four envelope fixtures.
 Rust and Kotlin cover unwrap response rejection and opening. The Swift harness uses
-public fixtures. Hardware signing and fresh native verification require device tests.
+public fixtures. For pairing writes the macOS harness checks the requested protection
+class and file mode, and simulates a failure of the iOS file protection call. It uses
+the real store for replacement, reopening and replay checks. Data Protection, hardware
+signing and fresh native verification require device tests.
 
 Run from the repository root:
 

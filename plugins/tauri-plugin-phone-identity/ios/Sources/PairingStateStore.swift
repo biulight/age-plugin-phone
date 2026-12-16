@@ -269,7 +269,7 @@ final class PairingStateStore {
             throw PairingStoreError.storage
         }
         do {
-            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
+            try DeviceFileProtection.apply(.complete, to: url)
             var values = URLResourceValues(); values.isExcludedFromBackup = true
             var persisted = url; try persisted.setResourceValues(values)
             try syncDirectory(); succeeded = true

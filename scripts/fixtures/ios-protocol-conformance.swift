@@ -9,6 +9,22 @@ struct IdentityPublicMetadata {
     let signingPublicKey: Data
 }
 
+// The macOS runner may reject iOS Data Protection even on a new private file.
+// Only substitute the device attribute call. Keep the store's real file I/O.
+enum DeviceFileProtection {
+    static var failNextWrite = false
+
+    static func apply(_ protection: FileProtectionType, to url: URL) throws {
+        precondition(protection == .complete)
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        precondition(attributes[.posixPermissions] as? Int == 0o600)
+        if failNextWrite {
+            failNextWrite = false
+            throw CocoaError(.fileWriteNoPermission)
+        }
+    }
+}
+
 @main struct Harness {
     static func checkStoredPairing(_ transcript: VerifiedPairingTranscript, signedRequest: Data, now: UInt64) throws {
         let offer = transcript.offer
@@ -98,7 +114,31 @@ struct IdentityPublicMetadata {
             let after = try Data(contentsOf: file)
             precondition(after == corrupt, "corrupt record was replaced")
         }
-        print("Swift pairing store round trip, duplicate confirmation, expiry and replay checks passed")
+        // Protection runs after rename. Neither operation may report success
+        // on failure, nor may reopening forget an already consumed request.
+        let faultRoot = root.appendingPathComponent("protection-failure", isDirectory: true)
+        try FileManager.default.createDirectory(at: faultRoot, withIntermediateDirectories: true)
+        let faultStore = PairingStateStore(root: faultRoot)
+        _ = try faultStore.create(transcript: transcript, nowUnix: now)
+        DeviceFileProtection.failNextWrite = true
+        do {
+            let newRoot = root.appendingPathComponent("new-pairing", isDirectory: true)
+            try FileManager.default.createDirectory(at: newRoot, withIntermediateDirectories: true)
+            _ = try PairingStateStore(root: newRoot).create(transcript: transcript, nowUnix: now)
+            preconditionFailure("pairing succeeded despite protection failure")
+        } catch PairingStoreError.storage {}
+        precondition(!DeviceFileProtection.failNextWrite)
+        DeviceFileProtection.failNextWrite = true
+        do {
+            _ = try faultStore.verifyAndConsume(signedRequest, nowUnix: now)
+            preconditionFailure("request returned despite protection failure")
+        } catch PairingStoreError.storage {}
+        precondition(!DeviceFileProtection.failNextWrite)
+        do {
+            _ = try PairingStateStore(root: faultRoot).verifyAndConsume(signedRequest, nowUnix: now)
+            preconditionFailure("replayed request accepted after protection failure")
+        } catch PairingStoreError.replay {}
+        print("Swift pairing store round trip, protection failure, duplicate confirmation, expiry and replay checks passed")
     }
 
     static func main() throws {
