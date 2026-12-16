@@ -567,6 +567,7 @@ pub fn create(root: &Path, value: &SetupJournal) -> Result<(), SetupError> {
         crate::locator::ensure_exclusive_cleanup_target(
             root,
             &journal_path(root),
+            value.desktop_id,
             &value.desktop_state,
             &value.replay_state,
         )
@@ -768,7 +769,7 @@ pub fn cleanup_owned(root: &Path, value: &SetupJournal) -> Result<(), SetupError
         }
     }
 
-    value.validate_root(root)?;
+    validate_cleanup_ownership(root, value)?;
     remove_private(&value.replay_state)?;
     let mut lock_name = value
         .replay_state
@@ -792,9 +793,8 @@ pub fn cleanup_owned(_root: &Path, _value: &SetupJournal) -> Result<(), SetupErr
     Err(SetupError::Unsupported)
 }
 
-#[cfg(target_os = "macos")]
-pub fn cleanup_owned(root: &Path, value: &SetupJournal) -> Result<(), SetupError> {
-    use age_plugin_phone_platform_storage::macos::{Directory, Error};
+#[cfg(any(windows, target_os = "macos"))]
+fn validate_cleanup_ownership(root: &Path, value: &SetupJournal) -> Result<(), SetupError> {
     value.validate_root(root)?;
     // Teardown requires the original durable ownership record. Never fabricate ownership from
     // a partial key file or use a missing/corrupt journal as permission to clear replay state.
@@ -808,10 +808,17 @@ pub fn cleanup_owned(root: &Path, value: &SetupJournal) -> Result<(), SetupError
     crate::locator::ensure_exclusive_cleanup_target(
         root,
         &own_locator,
+        value.desktop_id,
         &value.desktop_state,
         &value.replay_state,
     )
-    .map_err(|_| SetupError::Invalid)?;
+    .map_err(|_| SetupError::Invalid)
+}
+
+#[cfg(target_os = "macos")]
+pub fn cleanup_owned(root: &Path, value: &SetupJournal) -> Result<(), SetupError> {
+    use age_plugin_phone_platform_storage::macos::{Directory, Error};
+    validate_cleanup_ownership(root, value)?;
     let directory = Directory::open(root).map_err(|_| SetupError::Invalid)?;
     let replay_name = value.replay_state.file_name().ok_or(SetupError::Invalid)?;
     let mut lock_name = replay_name.to_os_string();
@@ -977,6 +984,50 @@ mod tests {
         );
         value.desktop_state = root().join("wrong.state");
         assert_eq!(value.validate_root(&root()), Err(SetupError::Invalid));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_setup_cleanup_requires_durable_exclusive_ownership() {
+        use age_plugin_phone_platform_storage::windows as storage;
+        use rand_core::RngCore as _;
+        let root = std::env::temp_dir().join(format!("phone-setup-owner-{}", OsRng.next_u64()));
+        storage::ensure_private_directory(&root).unwrap();
+        let value = SetupJournal::new(&root, [1; 16], [2; 16]);
+        assert_eq!(
+            validate_cleanup_ownership(&root, &value),
+            Err(SetupError::Missing)
+        );
+        create(&root, &value).unwrap();
+        validate_cleanup_ownership(&root, &value).unwrap();
+        let mut wrong = value.clone();
+        wrong.set_pairing();
+        assert_eq!(
+            validate_cleanup_ownership(&root, &wrong),
+            Err(SetupError::Invalid)
+        );
+
+        let desktop = root.join("existing.state");
+        let replay = root.join("existing.replay");
+        storage::atomic_create(&desktop, b"metadata").unwrap();
+        storage::atomic_create(&replay, b"replay").unwrap();
+        let locator = crate::locator::create_pairing_locator(
+            &root,
+            &candidate(value.desktop_id),
+            &desktop,
+            &replay,
+        )
+        .unwrap();
+        assert_eq!(
+            validate_cleanup_ownership(&root, &value),
+            Err(SetupError::Invalid)
+        );
+        assert_eq!(read(&root).unwrap(), value);
+        assert_eq!(std::fs::read(&replay).unwrap(), b"replay");
+        for file in [locator, desktop, replay, journal_path(&root)] {
+            storage::remove_private_file(&file).unwrap();
+        }
+        std::fs::remove_dir(&root).unwrap();
     }
 
     #[cfg(target_os = "macos")]

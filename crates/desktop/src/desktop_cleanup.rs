@@ -325,10 +325,10 @@ fn start_cleanup(
         desktop_state: locator.desktop_state,
         replay_state: locator.replay_state,
     };
-    #[cfg(target_os = "macos")]
     crate::locator::ensure_exclusive_cleanup_target(
         root,
         &journal.locator_path,
+        journal.desktop_id(),
         &journal.desktop_state,
         &journal.replay_state,
     )
@@ -392,10 +392,10 @@ fn start_orphan_cleanup(
         desktop_state: record.locator.desktop_state,
         replay_state: record.locator.replay_state,
     };
-    #[cfg(target_os = "macos")]
     crate::locator::ensure_exclusive_cleanup_target(
         root,
         &journal.locator_path,
+        journal.desktop_id(),
         &journal.desktop_state,
         &journal.replay_state,
     )
@@ -522,22 +522,23 @@ fn validate_existing_stub_if_present(
 
 #[cfg(any(windows, target_os = "macos"))]
 fn execute_native_cleanup(journal: &CleanupJournal, root: &Path) -> Result<(), CleanupError> {
+    if crate::cleanup_journal::read(root)
+        .map_err(|_| CleanupError::Storage)?
+        .as_ref()
+        != Some(journal)
+    {
+        return Err(CleanupError::InvalidTarget);
+    }
+    crate::locator::ensure_exclusive_cleanup_target(
+        root,
+        &journal.locator_path,
+        journal.desktop_id(),
+        &journal.desktop_state,
+        &journal.replay_state,
+    )
+    .map_err(|_| CleanupError::InvalidTarget)?;
     #[cfg(target_os = "macos")]
     {
-        if crate::cleanup_journal::read(root)
-            .map_err(|_| CleanupError::Storage)?
-            .as_ref()
-            != Some(journal)
-        {
-            return Err(CleanupError::InvalidTarget);
-        }
-        crate::locator::ensure_exclusive_cleanup_target(
-            root,
-            &journal.locator_path,
-            &journal.desktop_state,
-            &journal.replay_state,
-        )
-        .map_err(|_| CleanupError::InvalidTarget)?;
         let mut operations = CheckedMacosCleanupOperations::new(root, &journal.replay_state)?;
         execute_cleanup(journal, root, &mut operations)
     }

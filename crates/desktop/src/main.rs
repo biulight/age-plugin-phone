@@ -444,17 +444,6 @@ fn run_pair(
 ) -> io::Result<()> {
     validate_setup_label(&label)?;
     ensure_desktop_platform_supported()?;
-    ensure_pairing_outputs_available(identity_output, replay_state)?;
-    // Reopening existing state is read-only. A new identity is selected for discovery before
-    // any configuration directory, journal, replay file or hardware role is created.
-    let desktop_state_existed = desktop_state.exists();
-    #[cfg(target_os = "macos")]
-    if desktop_state_existed {
-        return Err(io::Error::new(
-            io::ErrorKind::AlreadyExists,
-            "macOS explicit pair requires unused desktop state; existing or partial state must not be reused for another pairing",
-        ));
-    }
     if desktop_state == replay_state
         || desktop_state == identity_output
         || replay_state == identity_output
@@ -464,28 +453,22 @@ fn run_pair(
             "pairing output paths must be distinct",
         ));
     }
-    #[cfg(any(windows, target_os = "macos"))]
-    let existing = if desktop_state_existed {
-        Some(
-            DesktopKeyState::open(desktop_state)
-                .map_err(|_| io::Error::other("desktop authentication state is unavailable"))?,
-        )
-    } else {
-        None
+    #[cfg(windows)]
+    let (desktop_id, desktop_state_created) = {
+        ensure_new_windows_pair_paths(desktop_state, replay_state, identity_output)?;
+        let mut id = [0_u8; 16];
+        OsRng.fill_bytes(&mut id);
+        (id, true)
     };
-    #[cfg(not(any(windows, target_os = "macos")))]
-    let existing = Some(
-        DesktopKeyState::open_or_create(desktop_state, &mut OsRng)
-            .map_err(|_| io::Error::other("desktop authentication state is unavailable"))?,
-    );
-    let desktop_id = existing.as_ref().map_or_else(
-        || {
-            let mut id = [0_u8; 16];
-            OsRng.fill_bytes(&mut id);
-            id
-        },
-        |state| state.desktop_id,
-    );
+    #[cfg(not(windows))]
+    let (state, desktop_id, desktop_state_created) = {
+        ensure_pairing_outputs_available(identity_output, replay_state)?;
+        let (state, created) =
+            DesktopKeyState::open_or_create_with_status(desktop_state, &mut OsRng)
+                .map_err(|_| io::Error::other("desktop authentication state is unavailable"))?;
+        let id = state.desktop_id;
+        (state, id, created)
+    };
     let wifi_address = discover_pairing_wifi(desktop_id, transport, adb_serial)?;
     let route = resolve_transport(
         transport,
@@ -499,76 +482,67 @@ fn run_pair(
     #[cfg(any(windows, target_os = "macos"))]
     let prepared_transport = prepare_pairing_transport(&route)?;
     let config_root = prepare_pairing_config_root()?;
-    #[cfg(target_os = "macos")]
-    let _lifecycle_lock = acquire_explicit_pair_lock(&config_root)?;
-    #[cfg(any(windows, target_os = "macos"))]
-    {
+    #[cfg(windows)]
+    let _lifecycle_lock = setup::acquire_lifecycle_lock(&config_root)
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    ensure_no_setup_pending_for_pair(&config_root)?;
+    #[cfg(windows)]
+    let state = {
+        setup::ensure_no_cleanup_pending(&config_root)
+            .map_err(|error| io::Error::other(error.to_string()))?;
         ensure_managed_private_state_path(&config_root, desktop_state)?;
         ensure_managed_private_state_path(&config_root, replay_state)?;
-    }
-    #[cfg(any(windows, target_os = "macos"))]
-    let state = match existing {
-        Some(state) => state,
-        None => DesktopKeyState::create_new(desktop_state, desktop_id).map_err(|_| {
+        // Another lifecycle operation may have completed during route preflight.
+        ensure_new_windows_pair_paths(desktop_state, replay_state, identity_output)?;
+        DesktopKeyState::create_new(desktop_state, desktop_id).map_err(|_| {
             io::Error::other(
                 "desktop authentication state is unavailable; partial state must be retained",
             )
-        })?,
+        })?
     };
-    #[cfg(not(any(windows, target_os = "macos")))]
-    let Some(state) = existing else {
-        unreachable!("experimental software state is already open")
+    let confirm_pairing = || {
+        let selection_public = state
+            .selection_public_key()
+            .map_err(|_| io::Error::other("desktop selection key is unavailable"))?;
+        let mut session = DesktopPairingSession::begin(
+            state.desktop_id,
+            label,
+            state.signer(),
+            selection_public,
+            0,
+            &mut OsRng,
+        )
+        .map_err(|_| io::Error::other("failed to create pairing offer"))?;
+        let started = Instant::now();
+        let mut stdout = io::stdout().lock();
+        #[cfg(windows)]
+        let response = prepared_transport.exchange(&session.signed_offer(), started, &mut stdout);
+        #[cfg(not(windows))]
+        let response =
+            exchange_pairing_route(&route, &session.signed_offer(), started, &mut stdout);
+        complete_pairing_interaction(&mut session, &response?, started, &mut stdout, |_| Ok(()))
     };
-    let selection_public = state
-        .selection_public_key()
-        .map_err(|_| io::Error::other("desktop selection key is unavailable"))?;
-    let mut session = DesktopPairingSession::begin(
-        state.desktop_id,
-        label,
-        state.signer(),
-        selection_public,
-        0,
-        &mut OsRng,
-    )
-    .map_err(|_| io::Error::other("failed to create pairing offer"))?;
-    let started = Instant::now();
-    let mut stdout = io::stdout().lock();
-    #[cfg(any(windows, target_os = "macos"))]
-    let response = prepared_transport.exchange(&session.signed_offer(), started, &mut stdout);
-    #[cfg(not(any(windows, target_os = "macos")))]
-    let response = exchange_pairing_route(&route, &session.signed_offer(), started, &mut stdout);
-    let response = match response {
-        Ok(response) => response,
+    let result = confirm_pairing();
+    drop(state);
+    let stub = match result {
+        Ok(stub) => stub,
         Err(error) => {
-            session.cancel();
-            drop(session);
-            drop(state);
-            if !rollback_failed_pairing(
-                desktop_state,
-                replay_state,
-                None,
-                !desktop_state_existed,
-                desktop_id,
-            ) {
+            // No replay file or lock belongs to this attempt yet.
+            if desktop_state_created && !remove_new_desktop(desktop_state, desktop_id) {
                 return Err(io::Error::other(
-                    "pairing transport failed and local rollback is incomplete",
+                    "pairing failed and local rollback is incomplete",
                 ));
             }
             return Err(error);
         }
     };
-    let stub =
-        complete_pairing_interaction(&mut session, &response, started, &mut stdout, |_| Ok(()))?;
-    drop(stdout);
-    drop(session);
-    drop(state);
     commit_pairing_state(
         &config_root,
         &stub,
         desktop_state,
         identity_output,
         replay_state,
-        !desktop_state_existed,
+        desktop_state_created,
         transport,
         recipient_type,
     )?;
@@ -581,7 +555,6 @@ fn prepare_pairing_config_root() -> io::Result<PathBuf> {
         .map_err(|_| io::Error::other("phone plugin configuration is unavailable"))?;
     prepare_config_root(&config_root)
         .map_err(|_| io::Error::other("phone plugin configuration is unavailable"))?;
-    ensure_no_setup_pending_for_pair(&config_root)?;
     Ok(config_root)
 }
 
@@ -1218,7 +1191,46 @@ fn print_setup_outputs(
     Ok(())
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+fn ensure_new_windows_pair_paths(
+    desktop: &std::path::Path,
+    replay: &std::path::Path,
+    stub: &std::path::Path,
+) -> io::Result<()> {
+    let lock =
+        replay_lock_path(replay).ok_or_else(|| io::Error::other("invalid replay state path"))?;
+    let paths = [desktop, replay, stub, lock.as_path()];
+    for (index, path) in paths.into_iter().enumerate() {
+        if age_plugin_phone::locator::reserved_pairing_output(path) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "pairing output uses an invalid or reserved filename",
+            ));
+        }
+        if paths[..index]
+            .iter()
+            .any(|other| other.as_os_str().eq_ignore_ascii_case(path.as_os_str()))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "pairing paths overlap",
+            ));
+        }
+        match std::fs::symlink_metadata(path) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+            Ok(_) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::AlreadyExists,
+                    "explicit pair requires unused output paths, including the replay lock",
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn ensure_pairing_outputs_available(
     identity_output: &std::path::Path,
     replay_state: &std::path::Path,
@@ -1263,13 +1275,14 @@ fn commit_pairing_state(
         DEFAULT_REPLAY_CAPACITY,
         now_unix().map_err(|_| io::Error::other("system clock is unavailable"))?,
     ) else {
-        let rolled_back = rollback_failed_pairing(
-            desktop_state,
-            replay_state,
-            None,
-            desktop_state_created,
-            stub.desktop_id,
-        );
+        // A failed create does not establish ownership of the replay path.
+        let missing = |path: &std::path::Path| matches!(std::fs::symlink_metadata(path), Err(e) if e.kind() == io::ErrorKind::NotFound);
+        let rolled_back = (!desktop_state_created
+            || remove_new_desktop(desktop_state, stub.desktop_id))
+            && missing(replay_state)
+            && replay_lock_path(replay_state)
+                .as_deref()
+                .is_some_and(missing);
         return Err(pairing_commit_error(
             "failed to create durable response replay state",
             rolled_back,
@@ -1349,21 +1362,20 @@ fn rollback_failed_pairing(
         complete = false;
     }
     if desktop_state_created {
-        #[cfg(windows)]
-        {
-            if age_plugin_phone_platform_keys::windows::remove_key_set(desktop_id).is_ok() {
-                complete &= remove_private_pairing_file(desktop_state);
-            } else {
-                complete = false;
-            }
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = desktop_id;
-            complete &= remove_private_pairing_file(desktop_state);
-        }
+        complete &= remove_new_desktop(desktop_state, desktop_id);
     }
     complete
+}
+
+#[cfg(not(target_os = "macos"))]
+fn remove_new_desktop(path: &std::path::Path, desktop_id: [u8; 16]) -> bool {
+    #[cfg(windows)]
+    if age_plugin_phone_platform_keys::windows::remove_key_set(desktop_id).is_err() {
+        return false;
+    }
+    #[cfg(not(windows))]
+    let _ = desktop_id;
+    remove_private_pairing_file(path)
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -1938,6 +1950,45 @@ fn hex(bytes: &[u8]) -> String {
             output
         },
     )
+}
+
+#[cfg(windows)]
+#[test]
+fn explicit_pair_rejects_existing_windows_outputs_and_lock_aliases() {
+    let root = std::env::temp_dir().join(format!("phone-pair-paths-{}", OsRng.next_u64()));
+    std::fs::create_dir(&root).unwrap();
+    let desktop = root.join("desktop.state");
+    let replay = root.join("replay.state");
+    let stub = root.join("stub.txt");
+    let lock = replay_lock_path(&replay).unwrap();
+    let check = || ensure_new_windows_pair_paths(&desktop, &replay, &stub);
+    for path in [&desktop, &replay, &stub, &lock] {
+        std::fs::write(path, b"existing").unwrap();
+        assert_eq!(check().unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(path).unwrap(), b"existing");
+        std::fs::remove_file(path).unwrap();
+    }
+    check().unwrap();
+    assert!(ensure_new_windows_pair_paths(&lock, &replay, &stub).is_err());
+    assert!(
+        ensure_new_windows_pair_paths(&desktop, &replay, &root.join("REPLAY.STATE.LOCK")).is_err()
+    );
+    for reserved in [
+        "desktop-setup.cbor",
+        "DESKTOP-CLEANUP.CBOR",
+        "desktop-cleanup.lock",
+        "00000000000000000000000000000000.cbor",
+        "00000000000000000000000000000000-00000000000000000000000000000000.cbor",
+    ] {
+        let path = root.join(reserved);
+        assert!(ensure_new_windows_pair_paths(&path, &replay, &stub).is_err());
+        assert!(ensure_new_windows_pair_paths(&desktop, &path, &stub).is_err());
+        assert!(ensure_new_windows_pair_paths(&desktop, &replay, &path).is_err());
+    }
+    assert!(ensure_new_windows_pair_paths(&desktop, &root.join("desktop-cleanup"), &stub).is_err());
+    ensure_new_windows_pair_paths(&desktop, &root.join("responses.cbor"), &stub).unwrap();
+    assert!(std::fs::read_dir(&root).unwrap().next().is_none());
+    std::fs::remove_dir(root).unwrap();
 }
 
 #[test]

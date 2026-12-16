@@ -123,6 +123,21 @@ two local cleanups concurrently or switch target type while a cleanup is pending
 public stub nor a valid locator remains, the command cannot infer the intended TPM/replay target;
 manual file-name guessing is not a supported cleanup path.
 
+Windows explicit `pair` takes the same lifecycle lock as managed setup and
+cleanup. It requires unused output paths and creates a fresh desktop ID.
+The output files and the replay lock must have distinct paths. Journal,
+lifecycle lock and locator names are reserved even before those files exist.
+If pairing fails before replay state creation, rollback leaves the replay
+path and its lock untouched.
+
+Before starting or resuming cleanup, both hardware desktop implementations
+check other current and legacy locators in the selected private directory.
+A shared desktop ID blocks removal even if the metadata filenames differ.
+The same applies to matching desktop or replay paths. An unreadable locator
+or a directory exceeding 4,096 entries prevents establishing exclusive
+ownership. Keep the affected state intact for recovery. This check cannot
+account for copies outside the selected directory.
+
 The command tells the user to revoke the pairing on the phone first. If the phone is lost, it may
 still remove local state, but success does not claim that the unavailable phone deleted its pairing
 record. No cleanup path contacts the phone, recreates a replay scope, or provisions replacement
