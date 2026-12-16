@@ -6,6 +6,11 @@ on:
       publish:
         type: boolean
         default: false
+    secrets:
+      SERVER_SSH_KEY:
+        required: false
+      SERVER_KNOWN_HOSTS:
+        required: false
   workflow_dispatch:
     inputs:
       publish:
