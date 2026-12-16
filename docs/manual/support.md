@@ -31,7 +31,7 @@ Before installing, check whether your computer and phone combination is supporte
 
 ## Devices tested by the project
 
-The project uses the devices below for testing. The Beta 5 Windows and Android release packages were tested together on the Windows PC and Samsung phone. iPhone testing used a development build.
+The Beta 6 release packages were tested together on the Windows PC and Samsung foldable phone below, covering Shine over foreground Wi-Fi and Developer USB as well as `age` decryption over QR on the phone’s folded outer screen. The Mac and iPhone are part of the wider test inventory (iPhone tests used a development build).
 
 | Platform | Test device |
 | --- | --- |

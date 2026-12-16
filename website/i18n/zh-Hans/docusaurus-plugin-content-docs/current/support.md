@@ -31,7 +31,7 @@ sidebar_position: 2
 
 ## 项目实测设备
 
-下表列出项目使用的测试设备。Beta 5 发布的 Windows 和 Android 安装包已在表中的 Windows 电脑和三星手机上联合验证。iPhone 测试使用开发版。
+Beta 6 发布包已在下表的 Windows 电脑和三星折叠屏手机上联合验证，覆盖 Shine 通过前台 Wi-Fi 和开发者 USB 解密，以及 `age` 在手机折叠外屏上的扫码解密。Mac 和 iPhone 是项目平时使用的其他测试设备（iPhone 测试使用开发版）。
 
 | 平台 | 测试设备 |
 | --- | --- |

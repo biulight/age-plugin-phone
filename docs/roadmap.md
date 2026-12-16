@@ -1,28 +1,40 @@
 # Roadmap
 
-The priority after [Beta 5](releases/v0.1.0-beta.5.md) is everyday decryption
-with Shine on Windows and Lumekey in the foreground on Android. The
-[Beta 6 candidate](releases/v0.1.0-beta.6.md) still needs
-[signed-package checks](release-signing.md#device-checks-by-release-scope)
-on Windows x64 and Samsung. See [current support](manual/support.md) for
-released behavior.
+[Beta 6](releases/v0.1.0-beta.6.md) shipped on December 16, 2026 as a
+limited technical prerelease. The priority remains everyday decryption
+with Shine on Windows x64 and Lumekey in the foreground on Android.
+See [current support](manual/support.md) and the
+[upgrade guide](manual/guides/recovery.md).
 
-## Shipped in Beta 5
+## Shipped in Beta 6
 
-- Lumekey adopted the Aurora Key design, light and dark themes, English and
-  Simplified Chinese, and a guided React and TypeScript interface. The desktop
-  command and mobile identifiers stayed the same.
-- The phone separates Wi-Fi readiness, the active request and the last outcome.
-  The desktop distinguishes discovery, connection and response failures.
-  [Pairing instructions](manual/guides/transports.md) explain which device starts
-  first. Both sides still require full fingerprint comparison and confirmation.
-- The signed Windows and Android packages were tested together with age on
-  one Windows x64 PC and one Samsung phone. The retained pairing opened
-  historical phone, p256tag and p256tagv2 files. Tests covered independent
-  recovery, fresh verification after cancellation, disconnect and timeout,
-  and revocation of a separate disposable pairing.
-- An isolated iPhone development build passed foreground Wi-Fi retry checks.
-  Public iOS distribution remains out of scope.
+The [release packages](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6)
+were tested together on one Windows 11 x64 PC with TPM 2.0 and one
+Samsung SM-F9660 with StrongBox. Testing used synthetic files and an
+isolated caller environment with the released Windows executable.
+
+- **Upgrade and recovery.** Installing Android build 1002 over Beta 5
+  (1001) preserved the identity and pairing. With the original public stub,
+  `age` opened retained and new `phone`, `p256tag` and `p256tagv2` files
+  over foreground Wi-Fi. After the upgrade, `age` and `rage` also opened
+  the files with an independent recovery key while the phone was offline.
+  Phone-assisted decryption with `rage` was outside this check.
+- **Shine 2.14.2.** Foreground Wi-Fi recovered after returning to the app
+  and reconnecting to the same network. Cancellation, disconnection and
+  timeout produced no plaintext. Developer USB distinguished cancellation
+  from cable loss on the phone. Each successful retry required fresh
+  native verification.
+- **Pairing and cleanup.** Two temporary Wi-Fi pairings used full fingerprint
+  comparison. Cancelling revocation preserved access. Confirmed revocation
+  and exact desktop cleanup removed only the temporary pairings. A one-digit
+  fingerprint mismatch blocked cleanup. The original pairing still worked.
+  Separate Windows native tests from the release commit covered TPM key
+  handling and cleanup. Shared desktop IDs and state paths were tested
+  with fixtures.
+- **QR decryption.** With the Samsung folded, `age` decrypted `phone` files
+  with the Windows viewfinder off, visible and hidden. Cancellation and
+  natural expiry produced no plaintext. Fresh requests succeeded after both.
+  This check covered an existing pairing on one camera.
 
 ## Tagged recipient compatibility
 
@@ -35,23 +47,18 @@ See the [protocol](protocol.md) and [version guide](manual/reference/releases.md
 
 ### Foreground Wi-Fi and recovery
 
-The signed Beta 5 packages passed a foreground Wi-Fi check with Shine 2.14.1
-on one Windows x64 PC and one Samsung phone. The isolated caller used the
-verified plugin and a synthetic `phone` file. Cancellation, disconnection and
-timeout produced no plaintext. Each retry required fresh phone verification
-and returned the expected content. Independent recovery also passed.
-
-On the same Samsung phone, an isolated Android build resumed signed discovery
-after foreground return and a same-network reconnect. Losing Wi-Fi during
-verification dismissed the prompt. Shine waited for its response timeout and
-received no plaintext. A new request succeeded after fresh verification.
-
-- Repeat the Shine check with the next candidate. Verify the actual plugin
-  path, prompt dismissal, retry without restarting or pairing again, and
-  recovery with the phone unavailable.
-- Check discovery after idle periods. Repeat foreground return and same-network
-  reconnect on the candidate. Test roaming and changes of subnet separately.
-  Local readiness alone cannot establish network reachability.
+- **P0 · Replay after restart remains unverified on the signed APK.**
+  Wi-Fi loss during verification dismissed the prompt and Shine returned
+  no plaintext. After an app process restart, no old prompt appeared and a
+  new request succeeded with fresh verification. The device check skipped
+  resubmitting the consumed request. JVM tests cover duplicate rejection
+  after reopening the store. Verify rejection on hardware and keep late
+  callbacks from affecting a new request.
+- Exercise persistent Android socket failures on hardware. JVM tests cover
+  withdrawal of readiness and listener rebinding with bounded backoff.
+  Only the listener may retry automatically. Keep requests single-use.
+- Test roaming and changes of subnet separately. Local readiness alone
+  cannot establish network reachability.
 - Keep [Bonjour diagnostics and the macOS identity test](bonjour-diagnostics.md) separate from the
   Windows and Android broadcast path. On macOS and iOS, follow up on
   incomplete cold starts, first-run permission handling and live desktop
@@ -64,71 +71,36 @@ received no plaintext. A new request succeeded after fresh verification.
   and network with a build signed for [UDP broadcast reception](development.md#foreground-wi-fi-on-ios).
   Test both Wi-Fi pairing and paired discovery. If a miss recurs, compare
   broadcast and unicast probes with phone-side receive and send counts.
-- Check Android discovery recovery on hardware. JVM tests cover persistent
-  socket failures, withdrawal of readiness and rebinding. Retry only listener
-  setup with bounded backoff.
-- Check rejection of consumed requests after interruption and process restart.
-  Reject late callbacks from earlier operations. Never resend an unwrap,
-  switch transports mid-request or cache authorization.
 
 ### Feedback on both devices
 
-- Verify current and last request feedback on devices with Developer USB on
-  Android and QR on both platforms. Identify the transport and distinguish
-  displaying a QR response from sending one. Only the desktop can confirm
-  decryption.
-- Keep failures before request verification out of the last request result.
-  Check that retry instructions match the connection used.
+- Check response delivery timeouts separately from verification timeouts.
+  Verify the exact phone messages and retry guidance on each transport,
+  including QR on iOS. Keep failures before verification out of the last
+  request result. Only the desktop can confirm decryption.
 - Preserve retry instructions in Shine with diagnostics off. Check that
   enabling progress messages leaves standard output clean on failure.
   A closed connection alone cannot establish that the user cancelled.
 
 ### QR response scanning on small screens
 
-Keep Android's 120-byte chunks at 250 ms and the default single-frame
-iOS response. Both layouts use the available short side and retain four
-white modules around the code. The desktop tries a second decoder on
-the original image, then expands contrast near white on a miss.
+The [Windows and macOS viewfinder](development.md#desktop-qr-preview)
+remains off by default. Repeat the folded-screen checks with other cameras,
+screen sizes and desktop callers. Track frame detection, complete response
+collection and successful decryption separately. Compare decoders on
+[identical images](development.md#desktop-qr-response-comparison).
 
-In the initial stationary tests, the Windows NUC decrypted the expected
-file on all three attempts with each phone (folded Samsung and iPhone).
-The MacBook collected three complete responses from each phone in
-receive-only tests. After review, the NUC completed only two of three
-folded Samsung requests with the camera fixed and phone position adjusted.
-With distance and angle held steady, two of three further requests
-completed within one second of first detection. Only frame 3 appeared in
-the incomplete run's snapshots. A closer static test read all 445
-samples with gamma 4 across one long idle and two short restarts.
-At the same closer position, the NUC collected all three fresh rotating
-responses and each decryption matched the expected file. Median time from the
-first valid frame to completion was 596 ms. See
-[device results and limitations](qr-response-validation.md) for timings,
-early failures and experimental builds.
-
-Repeat on other cameras. Use the
-[synthetic comparison](development.md#desktop-qr-response-comparison)
-to compare decoders on identical pixels. Track complete responses
-separately from successful decryptions.
-
-The development build includes an [opt-in Windows and macOS viewfinder](development.md#desktop-qr-preview)
-with a fixed guide and frame counts. The [borderless window](qr-response-validation.md#borderless-window)
-passed two visible scans and one hidden scan on the NUC with the folded
-Samsung, plus a cancellation check. A synthetic test verifies that expanding
-the compact window above the taskbar keeps the preview in view.
-The [MacBook receive-only checks](qr-response-validation.md#receive-only-comparison)
-collected three responses each from the iPhone and folded Samsung.
-In a separate [end-to-end iPhone check](qr-response-validation.md#end-to-end-iphone-check),
-the Mac paired over QR and decrypted the expected data three times,
-including a fresh retry after cancellation and a scan with the preview
-hidden. Desktop cancellation produced no plaintext.
-Check positioning with other screen sizes and desktop callers before
-considering a default change.
+Keep [earlier camera measurements](qr-response-validation.md),
+[MacBook receive-only checks](qr-response-validation.md#receive-only-comparison)
+and the [iPhone development test](qr-response-validation.md#end-to-end-iphone-check)
+separate from the signed Windows and Android results.
 
 ## Next
 
 ### Platform checks
 
-Verify the default iOS bundle and iPad scene transitions, and investigate macOS
+Verify iOS file protection while locked on a physical device, the default
+iOS bundle and iPad scene transitions. Investigate macOS
 replay-store contention as described [below](#platform-issues-to-investigate).
 
 ### Embedding in Tauri apps
