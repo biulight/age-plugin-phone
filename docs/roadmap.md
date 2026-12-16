@@ -1,8 +1,11 @@
 # Roadmap
 
 The priority after [Beta 5](releases/v0.1.0-beta.5.md) is everyday decryption
-with Shine on Windows and Lumekey in the foreground on Android. Beta 6 is a
-planning target. See [current support](manual/support.md) for released behavior.
+with Shine on Windows and Lumekey in the foreground on Android. The
+[Beta 6 candidate](releases/v0.1.0-beta.6.md) still needs
+[signed-package checks](release-signing.md#device-checks-by-release-scope)
+on Windows x64 and Samsung. See [current support](manual/support.md) for
+released behavior.
 
 ## Shipped in Beta 5
 

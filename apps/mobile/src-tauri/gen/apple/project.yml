@@ -55,7 +55,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: 0.1.0
-        CFBundleVersion: "7"
+        CFBundleVersion: "8"
     entitlements:
       path: age-plugin-phone-mobile_iOS/age-plugin-phone-mobile_iOS.entitlements
     scheme:
