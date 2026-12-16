@@ -568,8 +568,24 @@ first-run permission handling, desktop route changes, multiple phones and
 Shine integration open. A release build must keep discovery errors terminal
 and preserve replay consumption on cancellation or response loss.
 
-Leave persistent preferences and setup formats unchanged. Revisit concurrent
-locator readers, directory-wide downgrade compatibility, full iOS pairing
-transcript checks, and Windows shared-key cleanup before their respective
-integration steps. Keep managed setup separate from explicit pairing. The
-[protocol](protocol.md) and [threat model](threat-model.md) continue to apply.
+The ordinary iOS pairing paths verify both signatures, the offer digest and
+all four key roles before confirmation. The [Swift checks](test-vectors/README.md#d5-scope-and-reproduction)
+use public fixtures. On one iPhone, an in-place update of the isolated app
+restored ordinary broadcast discovery. After cancelling and restarting each
+pairing flow, the operator compared and confirmed the full fingerprints
+for separate QR and Wi-Fi pairings on a Mac. Both new pairings and the prior
+Mac pairing passed signed discovery. This check covered pairing and discovery
+only. The Bonjour test still requires an existing pairing.
+
+Windows explicit pairing now requires unused state. Desktop cleanup checks
+other locators in the same private directory for a shared desktop ID or state
+file before starting or resuming removal. Keep managed setup separate from
+explicit pairing.
+
+Leave persistent preferences and setup formats unchanged. The [identity adapter](../crates/desktop/src/age_identity.rs)
+reads the locator and prepares a route before acquiring the replay lock.
+A future preference writer would need coordination with readers before route
+selection. Test downgrade with multiple pairings in one directory. An unknown
+setup journal can block opening an unrelated pairing, and an unreadable
+locator can block cleanup of another pairing. The [protocol](protocol.md)
+and [threat model](threat-model.md) continue to apply.
