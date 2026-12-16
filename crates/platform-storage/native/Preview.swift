@@ -338,5 +338,8 @@ public func previewClose() {
         current?.video.image = nil
         current?.close()
         current = nil
+        // The CLI stops pumping AppKit before it waits for pairing confirmation.
+        // Commit the removal now so the last frame cannot linger on screen.
+        CATransaction.flush()
     }
 }

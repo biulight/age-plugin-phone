@@ -102,7 +102,30 @@ struct PreviewTests {
         check(buttons.allSatisfy { $0.alphaValue == 0 && $0.isHidden })
     }
 
+    static func onScreen(_ id: CGWindowID) -> Bool {
+        let records = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]]
+        return records?.first?[kCGWindowIsOnscreen as String] as? Bool == true
+    }
+
+    static func checkCompletion(compact: Bool) {
+        check(previewOpen("Completion", "Scanning", "Hide", "Cancel") == 1)
+        let panel = NSApp.windows.first { $0.title == "Completion" && $0.isVisible }!
+        let id = CGWindowID(panel.windowNumber)
+        if compact { previewCollapse(1, "Show") }
+        pump(0.3)
+        check(onScreen(id))
+        let pixels = [UInt32](repeating: 0x00202430, count: 448 * 252)
+        pixels.withUnsafeBytes {
+            previewDraw($0.baseAddress!, 0, 0, "Response collected", 3, 3, 1)
+        }
+        previewClose()
+        // Pairing may block on stdin here. Do not service another AppKit event.
+        check(!panel.isVisible && !onScreen(id))
+    }
+
     static func main() {
+        checkCompletion(compact: false)
+        checkCompletion(compact: true)
         checkPointerControls()
         for escape in [true, false] {
             check(previewOpen("Test", "Scanning", "Hide", "Cancel") == 1)

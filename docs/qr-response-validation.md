@@ -7,6 +7,16 @@ sizes. Earlier experiments with other settings are recorded separately.
 
 ## macOS viewfinder on the MacBook
 
+### Closing the viewfinder before confirmation
+
+After a pairing scan, the CLI can block on fingerprint input without
+processing another AppKit event. In a synthetic completion test on one Mac,
+AppKit reported the window hidden while the window server still reported
+it on screen more than 800 ms later. Flushing the pending display transaction
+at close removed the window by the first check in both expanded and compact
+modes. The [regression](../scripts/test-macos-preview.swift) checks the
+test window's ID without capturing the screen or opening a camera.
+
 ### End-to-end iPhone check
 
 On one Apple Silicon MacBook, `age` 1.4.0 used a local Release build of
