@@ -340,12 +340,13 @@ pub fn interfaces() -> io::Result<Vec<Interface>> {
             }
         }
     }
-    let mut raw = ptr::null_mut();
+    let mut table_ptr = ptr::null_mut();
     // SAFETY: out-pointer is writable. Check success before reading rows.
-    if unsafe { GetUnicastIpAddressTable(AF_INET, &raw mut raw) } != 0 || raw.is_null() {
+    if unsafe { GetUnicastIpAddressTable(AF_INET, &raw mut table_ptr) } != 0 || table_ptr.is_null()
+    {
         return Err(invalid());
     }
-    let table = Table(raw);
+    let table = Table(table_ptr);
     let count = unsafe { (*table.0).NumEntries } as usize;
     if count > 4096 {
         return Err(invalid());
