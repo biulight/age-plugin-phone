@@ -11,7 +11,7 @@ Before changing devices, upgrading, or deleting state, verify that an **independ
 
 | Situation | Impact on existing files | What to do |
 | --- | --- | --- |
-| **Upgrade Beta 3 or Beta 4 → Beta 5** | Existing `phone`, `p256tag`, and `p256tagv2` files stay readable | Update desktop first, then install the signed APK over the existing app ([steps below](#upgrade-in-place)). |
+| **Upgrade from Beta 3, 4 or 5 to Beta 6** | Existing `phone`, `p256tag`, and `p256tagv2` files stay readable | Update desktop first, then install the signed APK over the existing app ([steps below](#upgrade-in-place)). |
 | **Phone lost, reset, or Lumekey uninstalled** | You cannot rely on access to the original phone key | Decrypt with your **independent recovery key**, then re-encrypt for a new pairing. Reinstalling Lumekey cannot restore old keys. |
 | **Computer lost, wiped, or replaced** | Old `phone` (`age1phone1…`) files need the independent recovery key; old `tag` (`age1tag1…`) files may remain accessible after pairing a new computer to the same surviving phone identity | Decrypt retained `phone` files with your recovery key and re-encrypt for the new pairing. |
 | **Second phone paired to the same computer** | Still depends on that single computer's hardware key | Does **not** replace an independent offline recovery key. |
@@ -24,14 +24,14 @@ If a future update requires re-pairing, test independent recovery and recover re
 
 ## Upgrade without replacing the pairing {#upgrade-in-place}
 
-When upgrading from Beta 4 or Beta 3 to Beta 5, keep your protocol v2 pairing, desktop state, public identity stub, phone keys, and tag address. You can keep using your existing files without re-encrypting them.
+When upgrading from Beta 3, 4 or 5 to Beta 6, keep your protocol v2 pairing, desktop state, public identity stub, phone keys, and tag address. You can keep using your existing files without re-encrypting them.
 
-1. Disconnect the phone and open a retained test file with your independent recovery key. If that fails, stop before updating.
-2. Verify the [Beta 5 packages](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5) against their checksums and signature records. Keep the Windows private test root out of the system trust store.
-3. Update the desktop plugin first. In the shell where you run `age`, confirm `age-plugin-phone --version` reports `0.1.0-beta.5`.
-4. Install the signed Android APK over the existing app. Stop if Android reports a signing conflict or Lumekey asks you to create a replacement identity—do not uninstall or clear app data.
-5. Check **Settings → About Lumekey** for `0.1.0-beta.5`. Under **Devices**, open the original computer and verify the full pairing fingerprint. If the pairing is missing, stop: running `setup` again cannot recover old paired `phone` files.
-6. Open a retained file with the original stub and a fresh phone verification (for Wi-Fi, wait for **Ready for requests** first). Then disconnect the phone and verify independent recovery on the same file.
+1. Disconnect the phone and open each retained test file with your independent recovery key. Stop if any file fails.
+2. Download and verify the [Beta 6 release packages](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6) against their checksums and signature records (check the Android APK, and if using the Windows ZIP, both the archive and extracted EXE; see exact commands in the [Windows](../installation/windows.md) or [macOS](../installation/macos.md) guide). Keep the Windows private test root out of the system trust store.
+3. Update the desktop plugin first—replace the executable that `age` or Shine actually runs (run `Get-Command age-plugin-phone -All` in PowerShell or `which -a age-plugin-phone` on macOS to check for multiple copies). Run that executable with `--version` and confirm `age-plugin-phone 0.1.0-beta.6`.
+4. Install the verified Beta 6 Android APK over the existing app without uninstalling or clearing app data. Android checks that the signing certificate matches (you can also compare `certificate_sha256` between your previous release’s and Beta 6’s Android signature records beforehand, e.g., [Beta 5](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5)). If Android reports a signing conflict or Lumekey asks for a new identity, stop and preserve both devices’ state.
+5. Check **Settings → About Lumekey** for `0.1.0-beta.6`. Under **Devices**, open the original computer and compare all 64 characters of the pairing fingerprint. Stop if the pairing is missing or the fingerprint differs. Running `setup` again cannot recover old paired `phone` files.
+6. Use the original stub to open your retained files, then encrypt and open a new test file that also includes the recovery recipient. Verify each request on the phone (for Wi-Fi, wait for **Ready for requests** first). Disconnect the phone, open the same files with your independent recovery key, and compare the results.
 
 `cargo uninstall age-plugin-phone` removes only the executable, not pairing state. Never restore replay files from an older backup snapshot, copy pairing state via a device migration tool, or delete files inside the config folder to force a request through.
 
@@ -56,7 +56,7 @@ Cleanup deletes only the exact incomplete attempt after you verify and enter the
 These actions are destructive—verify your independent recovery key first.
 
 1. In Lumekey, open **Devices**, select the computer, and copy down its full 64-character **Pairing fingerprint** (names and abbreviated fingerprints in the list are insufficient).
-2. Tap **Revoke pairing** and confirm in the phone's native dialog.
+2. Tap **Revoke pairing**. Compare all 64 characters again in the native dialog. Confirm only if every character matches. Cancelling leaves the pairing in place.
 3. Only after revoking on the phone, remove the local state on your computer:
 
 ```sh
@@ -74,7 +74,9 @@ age-plugin-phone remove-orphaned-desktop-state --locator "<absolute-locator-path
 Never use wildcards or guess by computer name. Prefer stub-based cleanup whenever possible. On macOS, deleting local key references does not prove every copied reference on the same Mac was destroyed—phone-side revocation is authoritative.
 
 <details>
-<summary>macOS advanced cleanup notes (<code>setup</code> vs custom <code>pair</code> paths)</summary>
+<summary>Advanced cleanup notes (shared state conflicts and macOS custom <code>pair</code> paths)</summary>
+
+On Windows and macOS, cleanup stops if another pairing in the same private directory shares the desktop ID, desktop state path, or replay state path. Preserve both pairings’ files and any cleanup journal—do not delete conflicting files manually—and check [troubleshooting](../troubleshooting.md) before proceeding.
 
 On macOS, cleanup of a pairing at `setup`-managed paths can proceed after full fingerprint confirmation in some cases of missing or partial key metadata or unavailable replay state. For custom `pair` paths, starting cleanup requires valid key metadata and a matching replay store. If state is busy, shared with another pairing, or of uncertain ownership, stop and preserve the files and cleanup journal. Interrupted explicit pairing uses the same `setup --resume` and `setup --cleanup` commands described above.
 

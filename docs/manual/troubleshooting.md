@@ -36,6 +36,8 @@ Run `age-plugin-phone status` and recheck [platform prerequisites](support.md) a
 
 Run `adb devices -l` locally. Resolve `unauthorized` on your phone, and select the device explicitly (`--adb-serial` / `AGE_PLUGIN_PHONE_ADB_SERIAL`) if several devices are connected. Start desktop `setup` **before** tapping **Developer USB pairing → Connect to computer** (tapping the phone button first can cause a USB connection failure). iOS cannot use Developer USB. Do not include device serial numbers in issue reports.
 
+If you cancelled verification and the cable is still connected, start a new decryption on the computer. If the phone shows **Connection lost**, check the cable and ADB authorization first. Reconnecting still requires a new request from the computer and fresh phone verification.
+
 ## Wi-Fi
 
 On **Home**, the heading shows whether Lumekey can accept a request right now, while **Last request** records the previous attempt—seeing **Ready for requests** and **Request cancelled** at the same time is normal.
@@ -43,6 +45,7 @@ On **Home**, the heading shows whether Lumekey can accept a request right now, w
 | What you see | What to do |
 | --- | --- |
 | **Request cancelled**, **Connection lost**, or **Verification timed out** | Wait for **Ready for requests**, then start a new decryption in `age` (or your app, such as Shine). The phone must ask again. |
+| **Response delivery timed out** | The phone timed out while sending the response. Check the computer’s result. If decryption failed, wait for readiness and start a new request with fresh verification. |
 | **Waiting for Wi-Fi** or **Resuming Wi-Fi** | Keep Lumekey open, reconnect to the local network, and wait for readiness. Listening resumes without resending your old request. |
 | **Response sent** | Check the result on your computer before using the output—the phone cannot confirm whether file decryption succeeded. |
 | `no complete phone response received over Wi-Fi` | Check **Last request** on Lumekey. From a closed connection alone, the computer cannot tell whether you cancelled. |
@@ -101,6 +104,14 @@ To undo the allowance, preview then remove the exact rule:
 Removal should report `Present=False`. A stored rule does not guarantee that active firewall or network policy permits traffic—ask your network administrator if outbound UDP 47141 / TCP 47140 is blocked. A discovery timeout alone does not prove a firewall fault. If you move the EXE or switch network interfaces, remove the old rule using its original path and interface before adding a new one.
 
 </details>
+
+## QR
+
+- **Difficulty aiming a small screen at the webcam**: Enable the [optional desktop viewfinder](guides/transports.md#qr-viewfinder) (`AGE_PLUGIN_PHONE_QR_PREVIEW=1`) and keep the entire response code and its white border inside the frame.
+- **Phone shows "Enlarge window for QR"**: Exit split-screen or pop-up view, or unfold/expand the Lumekey window so the full QR code can render.
+- **Phone cannot scan the desktop request code**: Widen the terminal window or zoom out slightly so the request QR code does not wrap across lines, and confirm Lumekey has camera permission in Android settings.
+- **Computer does not scan the phone response**: Check camera permission for the exact caller (Terminal or GUI app) and make sure no other app holds exclusive camera access. Even if the preview window fails to open, background scanning can still continue.
+- **Countdown ends, you see "Request timed out", or you cancel**: Start a new decryption on the computer, scan the new request, compare the full **request fingerprint**, and verify again.
 
 ## Setup stops or private state is unavailable
 

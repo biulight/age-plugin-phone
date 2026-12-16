@@ -5,7 +5,7 @@ your phone with **Lumekey** while keeping the long-term decryption key off
 your computer. It works with standard `age` clients and compatible applications without relying on
 any third-party service.
 
-> **Limited technical beta (`0.1.0-beta.5`, December 13, 2026):** Use synthetic
+> **Limited technical beta (`0.1.0-beta.6`, December 16, 2026):** Use synthetic
 > or disposable data only, and always include an independently verified recovery
 > recipient when encrypting. Do not use this beta to protect real secrets.
 
@@ -32,16 +32,16 @@ any third-party service.
   [Upgrade, revoke, and recover](https://biulight.github.io/age-plugin-phone/guides/recovery) ·
   [Versions and known limitations](https://biulight.github.io/age-plugin-phone/reference/releases)
 - **Downloads:**
-  [Beta 5 release packages (Windows x64 ZIP & Android ARM64 APK)](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5) ·
-  [Desktop CLI on crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.5)
+  [Beta 6 release packages (Windows x64 ZIP & Android ARM64 APK)](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6) ·
+  [Desktop CLI on crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.6)
 
-**Platform boundaries:** Beta 5 provides a test-signed Windows x64 ZIP,
+**Platform boundaries:** Beta 6 provides a test-signed Windows x64 ZIP,
 Windows/macOS source installation, and a signed Android ARM64 APK. macOS remains
 experimental, iOS has no public distribution, Linux desktop hardware setup is
 unsupported, and BLE is not implemented. Published packages do not certify every
 hardware combination.
 
-**Upgrading from Beta 4?** [Verify recovery and update in place](https://biulight.github.io/age-plugin-phone/guides/recovery).
+**Upgrading from Beta 5?** [Verify recovery and update in place](https://biulight.github.io/age-plugin-phone/guides/recovery).
 Update `age-plugin-phone` first, then install the signed APK over the existing app.
 Check **Settings → About Lumekey** and the original pairing under **Devices**.
 Keep your identity, public stub and pairing to open existing `phone`, `p256tag`

@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## 0.1.0-beta.6 - [Unreleased]
+## [0.1.0-beta.6] - 2026-12-16
 
 - Android resumes foreground Wi-Fi discovery after persistent socket errors.
   Lumekey distinguishes verification and delivery timeouts and gives separate
@@ -16,6 +16,9 @@ All notable changes to this project are documented here.
   confirmation and explains how to restore local network access.
 - Added opt-in Bonjour experiments for development. Broadcast remains the
   default discovery method.
+- Published the [signed packages](https://github.com/biulight/age-plugin-phone/actions/runs/49794213125)
+  and [four crates](https://github.com/biulight/age-plugin-phone/actions/runs/49838551134)
+  from [`61091b4`](https://github.com/biulight/age-plugin-phone/commit/61091b4daf0f0e2e6991655d54ff6a1005763ea2).
 
 See the [Beta 6 upgrade instructions](docs/releases/v0.1.0-beta.6.md).
 
@@ -213,7 +216,8 @@ First test-signed developer prerelease.
 - This prerelease is for synthetic or disposable data with a separately verified independent
   recovery recipient. It is not a public-Alpha or production-secret claim.
 
-[Unreleased]: https://github.com/biulight/age-plugin-phone/compare/v0.1.0-beta.5...HEAD
+[Unreleased]: https://github.com/biulight/age-plugin-phone/compare/v0.1.0-beta.6...HEAD
+[0.1.0-beta.6]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6
 [0.1.0-beta.5]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5
 [0.1.0-beta.4]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.4
 [0.1.0-beta.3]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.3

@@ -11,7 +11,7 @@ sidebar_position: 4
 
 | 情况 | 对已有文件的影响 | 怎么处理 |
 | --- | --- | --- |
-| **从 Beta 3 / Beta 4 升级到 Beta 5** | 原有 `phone`、`p256tag`、`p256tagv2` 文件仍可直接打开 | 先更新桌面插件，再用已签名 APK 原地覆盖安装（见[下方步骤](#upgrade-in-place)）。 |
+| **从 Beta 3、4 或 5 升级到 Beta 6** | 原有 `phone`、`p256tag`、`p256tagv2` 文件仍可直接打开 | 先更新桌面插件，再用已签名 APK 原地覆盖安装（见[下方步骤](#upgrade-in-place)）。 |
 | **手机丢失、恢复出厂或卸载 Lumekey** | 可能无法再使用原手机密钥 | 用**独立恢复密钥**解密旧文件，再为新配对重新加密。重装应用无法找回旧密钥。 |
 | **电脑丢失、重装系统或换新电脑** | 旧 `phone`（`age1phone1…`）文件需要用独立恢复密钥打开；旧 `tag`（`age1tag1…`）文件在用新电脑重新配对仍可用的原手机身份后，可能仍可打开 | 用独立恢复密钥解密需保留的 `phone` 文件，并为新配对重新加密。 |
 | **在同一电脑上配对第二部手机** | 仍依赖这台电脑的硬件密钥 | **不能**替代独立的离线恢复密钥。 |
@@ -24,14 +24,14 @@ Beta 仍处于技术测试阶段，不承诺自动迁移或降级支持。更换
 
 ## 升级时保留配对 {#upgrade-in-place}
 
-从 Beta 4 或 Beta 3 升级到 Beta 5 时，请保留协议 v2 配对、电脑上的状态、公开身份存根、手机密钥和 tag 地址，已有文件无需重新加密。
+从 Beta 3、4 或 5 升级到 Beta 6 时，请保留协议 v2 配对、电脑上的状态、公开身份存根、手机密钥和 tag 地址，已有文件无需重新加密。
 
-1. 断开手机连接，用独立恢复密钥打开保留的测试文件。若无法打开，请暂停升级。
-2. 对照 [Beta 5 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5)的校验文件和签名记录核对安装包。不要将 Windows 私有测试根证书加入系统信任库。
-3. 先更新桌面插件。在平时运行 `age` 的终端里执行 `age-plugin-phone --version`，确认版本为 `0.1.0-beta.5`。
-4. 用已签名的 Android APK 覆盖安装。若 Android 提示签名冲突，或 Lumekey 要求重新创建身份，请立即停止——不要卸载应用或清除数据。
-5. 在**设置 → 关于 Lumekey**中确认版本为 `0.1.0-beta.5`。进入**设备**，打开原电脑详情并核对完整配对指纹。如果原配对不见了请停下，重新运行 `setup` 无法恢复原配对的 `phone` 文件。
-6. 用原存根打开保留的文件，在手机上完成本次验证（使用 Wi-Fi 时先等首页显示**等待验证请求**）。随后断开手机连接，再用独立恢复密钥打开同一文件。
+1. 断开手机连接，用独立恢复密钥逐个打开需要保留的测试文件。任一文件打不开都请暂停升级。
+2. 从 [Beta 6 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6)下载安装包，并对照校验文件和签名记录核对（核对 Android APK；使用 Windows ZIP 时同时核对压缩包和解压后的 EXE；具体校验命令见 [Windows](../installation/windows.md) 或 [macOS](../installation/macos.md) 安装页）。切勿将 Windows 私有测试根证书加入系统信任库。
+3. 先更新桌面插件，替换掉 `age` 或 Shine 实际调用的可执行文件（Windows PowerShell 可运行 `Get-Command age-plugin-phone -All`，macOS 可运行 `which -a age-plugin-phone` 检查是否装有多份）。对实际调用的插件运行 `--version`，确认输出为 `age-plugin-phone 0.1.0-beta.6`。
+4. 用校验过的 Beta 6 Android APK 直接覆盖安装到现有应用上，不要卸载或清除应用数据。Android 会自动校验签名证书是否一致（也可以在安装前比对上一版与 Beta 6 的 Android 签名记录中的 `certificate_sha256`，例如 [Beta 5](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5)）。若 Android 提示签名冲突或 Lumekey 要求重新创建身份，请立即停止并保留两端状态。
+5. 在**设置 → 关于 Lumekey**中确认版本为 `0.1.0-beta.6`。进入**设备**，打开原电脑详情并逐位核对全部 64 位配对指纹。原配对缺失或指纹不符时请停下。重新运行 `setup` 无法恢复原配对的 `phone` 文件。
+6. 用原存根打开保留的文件，再加密并打开一份同时包含独立恢复收件人的新测试文件，每次都要在手机上重新验证（使用 Wi-Fi 时先等首页显示**等待验证请求**）。再断开手机连接，用独立恢复密钥打开这些文件并比对结果。
 
 `cargo uninstall age-plugin-phone` 只删除可执行文件，不会删除配对状态。切勿从旧备份快照恢复重放文件、用设备迁移工具复制配对状态，或手动删除配置目录里的文件来试图让请求继续。
 
@@ -56,7 +56,7 @@ age-plugin-phone setup --cleanup
 以下操作不可逆，请先验证独立恢复密钥可用。
 
 1. 在 Lumekey 打开**设备**，点进目标电脑详情，记下完整的 64 位**配对指纹**（不要仅凭电脑名称或列表中的指纹缩写判断）。
-2. 点**撤销配对**，并在手机原生对话框中确认。
+2. 点**撤销配对**，在手机原生对话框中再次逐位核对全部 64 位指纹，完全一致才确认。点**取消**会保留配对。
 3. 手机侧撤销成功后，再在电脑上移除本地配对状态：
 
 ```sh
@@ -74,7 +74,9 @@ age-plugin-phone remove-orphaned-desktop-state --locator "<absolute-locator-path
 不要使用通配符，也不要按电脑名称猜测；尽量优先使用基于存根的清理。macOS 删除本地密钥引用不代表同一 Mac 上复制过的所有引用都已销毁，手机侧撤销才是最终依据。
 
 <details>
-<summary>macOS 进阶清理说明（<code>setup</code> 与自定义 <code>pair</code> 路径）</summary>
+<summary>进阶清理说明（共享状态冲突与 macOS 自定义 <code>pair</code> 路径）</summary>
+
+在 Windows 和 macOS 上，若同一私有目录下的另一条配对共用电脑 ID、电脑状态路径或重放状态路径，清理会停止。请保留两条配对的文件和清理日志，不要手动删除冲突文件，并先查看[故障排查](../troubleshooting.md)。
 
 在 macOS 上，使用 `setup` 自动管理路径的配对即使缺少部分密钥元数据或重放状态不可用，也可能在确认完整指纹后清理。若 `pair` 使用自定义状态路径，开始清理前必须能验证密钥元数据和对应的重放状态。若状态仍被占用、与其他配对共用或无法确认归属，请停止操作，保留文件和清理日志。中断的显式配对同样使用上面的 `setup --resume` 或 `setup --cleanup`。
 

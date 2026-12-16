@@ -5,21 +5,23 @@ sidebar_position: 2
 
 # Versions and known limitations
 
-This manual covers **0.1.0-beta.5**, released on December 13, 2026 for testing with disposable or synthetic data. Download the [Windows x64 ZIP and signed Android ARM64 APK](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5) with their checksums and signature records, or build the [desktop CLI from crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.5).
+This manual covers **0.1.0-beta.6**, released on December 16, 2026 for testing with disposable or synthetic data. Download the [Windows x64 ZIP and signed Android ARM64 APK](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6) with their checksums and signature records, or build the [desktop CLI from crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.6).
 
-## Beta 5 and Lumekey {#lumekey}
+## Beta 6 and Lumekey {#lumekey}
 
-The phone app is now named **Lumekey**, while the desktop CLI stays `age-plugin-phone`. Check **Settings → About Lumekey** on your phone and `age-plugin-phone --version` on your computer. Under **Settings**, you can choose English or Simplified Chinese (**Language**) and light or dark mode (**Appearance**), or follow the system setting.
+Beta 6 keeps the Lumekey app name and package identifiers, the `age-plugin-phone` command, and protocol v2. Check **Settings → About Lumekey** on your phone and `age-plugin-phone --version` on your computer. Under **Settings**, you can choose English or Simplified Chinese (**Language**) and light or dark mode (**Appearance**), or follow the system setting.
 
 - New users can [pair a computer and test recovery](../quick-start.md). For new files, use a [paired address from the computer](../guides/recipients.md).
 - For [foreground Wi-Fi](../guides/transports.md), **Ready for requests** means Lumekey can accept a new request. After a cancellation, timeout, or lost connection, wait for readiness and restart decryption on the computer. **Last request** shows the previous outcome.
+- On a small screen, try the [optional desktop viewfinder](../guides/transports.md#qr-viewfinder). If the response code closes when its countdown expires, start a new decryption on the computer and scan the new request.
 
 ## Quick upgrade summary
 
 [Verify independent recovery](../guides/recovery.md) before updating either device.
 
-| Starting version | Upgrading to Beta 5 |
+| Starting version | Upgrading to Beta 6 |
 | --- | --- |
+| Beta 5 | Update the desktop first, then install the verified Beta 6 APK over Beta 5 (build `1002` over `1001`) and keep your original identity and pairing. |
 | Beta 4 | Update the desktop first, then install the APK in place. Keep your pairing, keys, and public stub—no re-encryption needed. |
 | Beta 3 | Update both devices to open `p256tagv2`. Keep your tag address and original pairing. |
 | Beta 1, Beta 2, or earlier | Check the release notes for your version before upgrading. Upgrading in place from the published Beta 2 APK remains unverified. |
@@ -30,13 +32,18 @@ The phone app is now named **Lumekey**, while the desktop CLI stays `age-plugin-
 - The Windows ZIP uses a private test root rather than a publicly trusted certificate. Do not add that root to the Windows trust store.
 - macOS support is experimental and verified on recorded Apple Silicon hardware only. Intel/T2 Macs, other OS versions, and GUI callers remain unverified.
 - Wi-Fi is foreground-only and experimental. Bluetooth (BLE) is unavailable. Physical testing for QR/tag and multi-phone setups remains incomplete.
+- If Wi-Fi drops during verification or Lumekey restarts, the old prompt does not automatically reappear—always start a new decryption request from your computer. (Device testing of rejecting a previously consumed request re-delivered after restart remains incomplete for the signed APK.)
 - Windows and macOS do not guarantee detection of older valid desktop replay snapshots. Never restore replay state from backups as recovery.
 - Replacing a phone or computer requires independent recovery and re-encryption: a new pairing cannot open old `phone` v2 files. A surviving phone identity may open old `tag` files through a newly confirmed pairing, but lost hardware keys cannot be restored.
 
 ## Earlier beta versions
 
 <details>
-<summary>Beta 4, Beta 3, Beta 2, and pre-freeze compatibility history</summary>
+<summary>Beta 5, Beta 4, Beta 3, Beta 2, and pre-freeze compatibility history</summary>
+
+### Beta 5
+
+[Beta 5](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5) renamed the phone app to Lumekey and kept the app identifiers and pairings. Home began showing Wi-Fi readiness separately from the last request outcome.
 
 ### Beta 4
 

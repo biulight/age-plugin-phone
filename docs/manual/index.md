@@ -15,8 +15,8 @@ Use **Lumekey** on your phone and `age-plugin-phone` on your computer to approve
 3. **Approve on Lumekey**—review the request and complete a fresh biometric prompt (authorization is never cached).
 4. **Computer decrypts the file**—your long-term key stays inside your phone's secure hardware.
 
-:::warning Beta 5 is for testing only
-Use **0.1.0-beta.5** only with files you can afford to lose. Do not use it to protect real secrets. When you encrypt a test file, include both the phone recipient and a recipient for an independent recovery key, and verify that the recovery key can open the file without the phone.
+:::warning Beta 6 is for testing only
+Use **0.1.0-beta.6** only with files you can afford to lose. Do not use it to protect real secrets. When you encrypt a test file, include both the phone recipient and a recipient for an independent recovery key, and verify that the recovery key can open the file without the phone.
 :::
 
 ## Key concepts
@@ -25,7 +25,7 @@ Use **0.1.0-beta.5** only with files you can afford to lose. Do not use it to pr
 | --- | --- | --- |
 | **Recipient** (`age1phone1…` or `age1tag1…`) | Public address (safe to share or store in config) | Passed to `age -e -r` to encrypt files—no phone connection needed. Always copy the address printed by `age-plugin-phone setup` or `age-plugin-phone recipients` on your computer. |
 | **Public identity stub** (`identity-….txt`) | On your paired computer | Passed to `age -d -i` so `age` knows which paired phone to ask. Contains **no** private key and is **not** a backup of your pairing or phone key. |
-| **Independent recovery key** (`AGE-SECRET-KEY-…`) | Stored offline outside this plugin (e.g., password manager, encrypted USB, or paper backup) | A standard `age` identity included alongside the phone recipient when encrypting. Lets you open your files if your phone or computer is lost, broken, or replaced. |
+| **Independent recovery key** (`AGE-SECRET-KEY-…`) | Stored offline outside this plugin (e.g., password manager, encrypted USB, or paper backup) | Include its **public recipient** alongside the phone recipient when encrypting. Use the recovery key to open files if your phone or computer is lost, broken, or replaced. |
 
 ## Start here
 
@@ -35,7 +35,7 @@ For a first pairing, you need an Android phone and either a Windows 11 (or later
 
 1. Check [whether your computer and phone are supported](support.md).
 2. Follow the installation guide for [Windows](installation/windows.md) or [macOS](installation/macos.md).
-3. Follow [Encrypt and decrypt your first file](quick-start.md). You’ll open the same test file once with phone approval and once with the recovery key.
+3. Follow [Encrypt and decrypt your first file](quick-start.md). You’ll open the same test file once with phone approval and once with the recovery key. (If you plan to use **Shine**, complete installation and hardware checks first, then see [application integration](guides/applications.md).)
 
 ## After your first test
 

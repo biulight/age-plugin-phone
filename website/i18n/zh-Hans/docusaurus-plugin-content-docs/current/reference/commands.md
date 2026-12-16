@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # 命令与环境变量
 
-本参考适用于 **0.1.0-beta.5**。日常使用优先选择自动管理本地文件路径的 `setup`。运行 `age-plugin-phone --help` 或 `age-plugin-phone <command> --help` 查看完整用法；不带子命令执行等同于 `status`。
+本参考适用于 **0.1.0-beta.6**。日常使用优先选择自动管理本地文件路径的 `setup`。运行 `age-plugin-phone --help` 或 `age-plugin-phone <command> --help` 查看完整用法；不带子命令执行等同于 `status`。
 
 ## 常用命令
 
@@ -46,6 +46,8 @@ sidebar_position: 1
 
 `pair` 只创建新路径。在 Windows 和 macOS 上，私有电脑状态与重放状态必须是受保护配置根目录的直接子级；不能复用已有或不确定的状态。
 
+Windows 要求电脑状态、重放状态、自动生成的重放锁文件（`<replay-state>.lock`）和公开存根的路径互不相同，且均未被占用。遇到冲突请改用新路径，保留已有文件。
+
 在 macOS 上显式运行 `pair` 时，为 `--desktop-state`、`--replay-state` 和 `--identity-output` 指定三个不同的绝对路径，即使目录不同，文件名也必须各不相同。文件名只能包含小写 ASCII 字母、数字、点、下划线和连字符，并避开保留扩展名（`.cbor`、`.lock`、`.pending`）和保留前缀（`.replace-`、`.state-`）。公开存根可以放在配置根目录之外。
 
 `unwrap` 处理单个密文段，而不是整个加密文件；不要在报告中收集原始密文段或请求值。`qr-capture-probe` 仅验证扫描，不完成配对或解密；不要公开其 QR 输出。隐藏的 age 协议与清理辅助命令不是用户接口。
@@ -59,6 +61,7 @@ sidebar_position: 1
 | `AGE_PLUGIN_PHONE_TRANSPORT` | 配对保存的选择 | 覆盖标准 age 调用的连接方式；接受 `auto`、`adb`、`wifi`、`qr` 和保留的 `ble` |
 | `AGE_PLUGIN_PHONE_ADB_SERIAL` | 不显式指定设备 | 为标准 age 调用选择 Android 设备；有多台 ADB 设备时需要设置 |
 | `AGE_PLUGIN_PHONE_WIFI_ADDRESS` | 符合条件时自动发现 | 诊断用私有 IPv4 端点，包含端口；通常无需指定地址 |
+| `AGE_PLUGIN_PHONE_QR_PREVIEW` | 关闭 | 设为 `1`、`true`、`yes` 或 `on`（不区分大小写并忽略首尾空白）可开启 Windows 和 macOS 的[扫码取景框](../guides/transports.md#qr-viewfinder)，同时适用于 `age` 解密和 `setup --transport qr`。连接方式需另选 `qr` |
 | `AGE_PLUGIN_PHONE_MESSAGES` | 关闭 | 设为 `1`、`true`、`yes` 或 `on`（不区分大小写并忽略首尾空白）启用不含载荷的电脑端进度提示；关闭时仍显示 QR |
 | `AGE_PLUGIN_PHONE_CONFIG_DIR` | `%LOCALAPPDATA%\age-plugin-phone`（Windows）或 `~/Library/Application Support/age-plugin-phone`（macOS） | 绝对路径形式的替代配置根目录；配对和后续 `age` 调用必须使用相同值 |
 

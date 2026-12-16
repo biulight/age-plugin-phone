@@ -17,7 +17,7 @@ Install Rust 1.88+ and Xcode Command Line Tools with the macOS SDK and Swift com
 
 ```sh
 xcrun swiftc --version
-cargo install age-plugin-phone --version 0.1.0-beta.5 --locked
+cargo install age-plugin-phone --version '=0.1.0-beta.6' --locked
 age-plugin-phone --version
 age-plugin-phone status
 ```
@@ -39,15 +39,21 @@ secure_enclave_usability: unverified_no_key_operation_performed
 ```
 
 :::note Check the CLI version
-The `alpha` label (`common-transport-adb-alpha`) in `status` is historical. This read-only check does not create keys or open the camera, so `unverified_no_key_operation_performed` and `experimental_acceptance_incomplete` are expected. Secure Enclave operations are verified during `setup`. Run `age-plugin-phone --version` and check for `0.1.0-beta.5`.
+The `alpha` label (`common-transport-adb-alpha`) in `status` is historical. This read-only check does not create keys or open the camera, so `unverified_no_key_operation_performed` and `experimental_acceptance_incomplete` are expected. Secure Enclave operations are verified during `setup`. Run `age-plugin-phone --version` and check for `0.1.0-beta.6`.
 :::
 
 ## Prepare Android and age
 
-Download the signed Android ARM64 APK (`age-plugin-phone-0.1.0-beta.5-android-arm64.apk`), Android checksum file, and signature-verification record from [Beta 5](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5). Review the signing record and compare the following hash with the release checksum before installation:
+From the [Beta 6 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6), download:
+
+- [`age-plugin-phone-0.1.0-beta.6-android-arm64.apk`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.6/age-plugin-phone-0.1.0-beta.6-android-arm64.apk) (signed Android ARM64 APK; build `1002`)
+- [`age-plugin-phone-0.1.0-beta.6-android-SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.6/age-plugin-phone-0.1.0-beta.6-android-SHA256SUMS.txt) (checksums)
+- [`age-plugin-phone-0.1.0-beta.6-android-signature-verification.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.6/age-plugin-phone-0.1.0-beta.6-android-signature-verification.txt) (signature record)
+
+Check that `release_version` in the signature record is `0.1.0-beta.6`. In your download folder, compare the following hash with the APK entry in the checksum file. Stop if it differs.
 
 ```sh
-shasum -a 256 age-plugin-phone-0.1.0-beta.5-android-arm64.apk
+shasum -a 256 age-plugin-phone-0.1.0-beta.6-android-arm64.apk
 ```
 
 Install [age](https://github.com/FiloSottile/age#installation) 1.3 or later and check `age --version`. For Wi-Fi or QR, transfer the verified APK to your phone and skip the USB steps below. See [Choose a connection](../guides/transports.md).
@@ -70,14 +76,14 @@ Check that the phone appears as `device`. If it appears as `unauthorized`, unloc
 Install the verified APK on the phone:
 
 - **Without USB**: Transfer the verified APK to your phone and open it. Android will ask you to allow **"Install unknown apps"** for your file manager or browser—only install the APK whose SHA-256 hash you verified above.
-- **With USB (`adb`)**: Run `adb install -r age-plugin-phone-0.1.0-beta.5-android-arm64.apk`.
+- **With USB (`adb`)**: Run `adb install -r age-plugin-phone-0.1.0-beta.6-android-arm64.apk`.
 
 If an older version is already installed, install over it—if Android reports a signing conflict, stop and do not uninstall the app or clear its data.
 
 Open **Lumekey**. Tap the globe icon on the welcome screen to choose English, Simplified Chinese, or the system language (you can change this later in **Settings → Language**).
 
 - **First installation**: Set a screen lock and enroll strong biometrics in Android settings. Tap **Get started → Create identity**. When you see **Identity created**, tap **Add computer**.
-- **Upgrade**: Check **Settings → About Lumekey** for `0.1.0-beta.5` and **Devices** for your computer. If Lumekey asks you to create a new identity, stop and preserve the app data. If the pairing is present, skip setup and test the existing pairing as described in the [upgrade guide](../guides/recovery.md).
+- **Upgrade**: Check **Settings → About Lumekey** for `0.1.0-beta.6` and **Devices** for your computer. If Lumekey asks you to create a new identity, stop and preserve the app data. If the pairing is present, skip setup and test the existing pairing as described in the [upgrade guide](../guides/recovery.md).
 
 :::note macOS connection notes
 To pair an Android phone over USB on macOS, pass `--transport adb` explicitly—the default `auto` policy tries Wi-Fi discovery first and falls back to QR (not ADB) on macOS. Each decryption still requires phone verification even when ADB is authorized. There is no public iPhone package, and iPhone cannot use ADB.
