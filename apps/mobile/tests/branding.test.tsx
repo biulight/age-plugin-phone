@@ -15,10 +15,10 @@ test("the candidate advances native builds and keeps the displayed version in sy
   expect(config.version).toBe(manifest.version);
   // Tauri's default Android version code ignores the beta suffix.
   expect(Number.isInteger(config.bundle.android.versionCode)).toBe(true);
-  expect(config.bundle.android.versionCode).toBeGreaterThan(1000);
+  expect(config.bundle.android.versionCode).toBeGreaterThan(1001);
   const build = ios.bundle.iOS.bundleVersion;
   expect(build).toMatch(/^[1-9]\d*$/);
-  expect(Number(build)).toBeGreaterThan(6);
+  expect(Number(build)).toBeGreaterThan(7);
   expect(native(apple + "/project.yml").toString()).toContain(`CFBundleVersion: "${build}"`);
 });
 
@@ -38,6 +38,20 @@ test("Lumekey keeps the existing application identifiers and separates the Andro
   const project = native(apple + "/age-plugin-phone-mobile.xcodeproj/project.pbxproj").toString();
   const ids = [...project.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map(match => match[1]);
   expect(ids).toEqual([config.identifier, config.identifier]);
+});
+
+test("iOS local network usage stays in sync across builds and locales", () => {
+  const root = apple + "/age-plugin-phone-mobile_iOS/";
+  const usage = (locale: string) => native(root + locale + ".lproj/InfoPlist.strings")
+    .toString().match(/"NSLocalNetworkUsageDescription"\s*=\s*"([^"]+)";/)?.[1];
+  const english = usage("en");
+  expect(english).toContain("find Lumekey");
+  expect(usage("zh-Hans")).toContain("发现 Lumekey");
+  for (const path of ["Info.ios.plist", root + "Info.plist"]) {
+    expect(native(path).toString().match(
+      /<key>NSLocalNetworkUsageDescription<\/key>\s*<string>([^<]+)<\/string>/,
+    )?.[1]).toBe(english);
+  }
 });
 
 test("launcher vectors use the in-app ribbon, including its monochrome silhouette", () => {

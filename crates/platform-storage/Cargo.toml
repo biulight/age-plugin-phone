@@ -1,7 +1,7 @@
 [package]
 publish = ["crates-io"]
 readme = "README.md"
-include = ["src/**", "tests/**", "examples/**", "test-vectors/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE"]
+include = ["build.rs", "native/**", "src/**", "tests/**", "examples/**", "test-vectors/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE"]
 name = "age-plugin-phone-platform-storage"
 description = "Private platform filesystem boundaries for age-plugin-phone"
 edition.workspace = true
@@ -10,15 +10,38 @@ repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
 
+[features]
+macos-preview = []
+bonjour-diagnostics = [
+    "windows-sys/Win32_NetworkManagement_Dns",
+    "windows-sys/Win32_NetworkManagement_Ndis",
+    "windows-sys/Win32_Networking_WinSock",
+    "windows-sys/Win32_System_IO",
+]
+
 [target.'cfg(windows)'.dependencies]
 thiserror.workspace = true
+windows = { version = "0.61.3", default-features = false, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Dxgi_Common",
+] }
+windows-numerics = { version = "0.2.0", default-features = false }
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_NetworkManagement_IpHelper",
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
     "Win32_System_Threading",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [lints.rust]

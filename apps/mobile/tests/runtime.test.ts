@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { createRuntimeReader, type PhoneRuntimeStatus } from "../src/phone-identity/runtime";
 
-import { headline, lastRequest, pairedCount } from "../src/feedback";
+import { headline, lastRequest, pairedCount, scanNotice } from "../src/feedback";
 import type { IdentityStatusReport } from "../src/phone-identity/api";
 
 import i18n from "../src/i18n";
@@ -107,4 +107,47 @@ test("a busy socket alone does not imply an authenticated verification request",
     const currentRequest = { phase, transport: "wifi" as const, desktopLabel: "example", requestFingerprint: "a".repeat(64), deadlineUnixMs: 1 };
     expect(headline(identity, { ...handling, currentRequest })[0]).toBe(title);
   }
+});
+
+test("QR and USB retries do not depend on Wi-Fi recovery", () => {
+  for (const enabled of [false, true]) {
+    const runtime = { ...status, wifi: { ...status.wifi, enabled } };
+    const qr = lastRequest({ ...runtime, lastRequest: { transport: "qr", outcome: "request_expired", finishedAtUnix: 1 } });
+    expect(qr.title).toBe("请求已超时");
+    expect(qr.hint).toContain("新的二维码");
+    const usb = lastRequest({ ...runtime, lastRequest: { transport: "usb", outcome: "connection_lost", finishedAtUnix: 2 } });
+    expect(usb.title).toBe("连接中断");
+    expect(usb.hint).toContain("USB");
+    expect(usb.hint).toContain("ADB");
+    for (const [transport, outcome] of [["qr", "response_displayed"], ["usb", "response_sent"]] as const) {
+      const completed = lastRequest({ ...runtime, lastRequest: { transport, outcome, finishedAtUnix: 3 } });
+      expect(completed.title).toBe(transport === "qr" ? "已展示响应码" : "已发送响应");
+      expect(completed.hint).toBe("请在电脑上确认解密结果");
+    }
+  }
+});
+
+test("delivery, signed expiry and verification have different retry guidance", () => {
+  for (const transport of ["wifi", "usb"] as const) {
+    for (const [outcome, title] of [
+      ["timed_out", "验证已超时"], ["send_timed_out", "响应发送超时"],
+      ["request_expired", "请求已超时"], ["cancelled", "请求已取消"],
+    ] as const) {
+      const result = lastRequest({ ...status, lastRequest: { transport, outcome, finishedAtUnix: 1 } });
+      expect(result.title).toBe(title);
+      expect(result.hint).not.toContain("ADB");
+      expect(result.hint).toContain("重新发起");
+    }
+  }
+  const interrupted = lastRequest({ ...status, lastRequest: { transport: "usb", outcome: "interrupted", finishedAtUnix: 2 } });
+  expect(interrupted.hint).toContain("前台");
+});
+
+test("only pre-verification scan failures need a separate notice", () => {
+  const scan = { requestFingerprint: null, authenticated: false, responseDisplayed: false, errorCategory: "camera_unavailable" };
+  expect(scanNotice(scan)).toEqual({ scanError: true });
+  expect(scanNotice({ ...scan, errorCategory: "user_cancelled" })).toBe("");
+  const verified = { ...scan, requestFingerprint: "b".repeat(64) };
+  expect(scanNotice({ ...verified, errorCategory: "timeout" })).toBe("");
+  expect(scanNotice({ ...verified, authenticated: true, responseDisplayed: true, errorCategory: null })).toBe("");
 });

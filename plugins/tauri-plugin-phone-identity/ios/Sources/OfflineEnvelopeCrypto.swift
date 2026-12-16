@@ -10,17 +10,24 @@ struct VerifiedPairingOffer {
     let desktopSigningPublicKey: P256.Signing.PublicKey
     let desktopSelectionPublicKey: P256.KeyAgreement.PublicKey
     let nonce: Data
-    let encoded: Data
+    fileprivate let encoded: Data
     let digest: Data
 }
 
-struct VerifiedPairingResponse {
-    let identityId: Data
-    let recipient: String
-    let phoneSigningPublicKey: P256.Signing.PublicKey
-    let offerDigest: Data
-    let nonce: Data
-    let encoded: Data
+// Keep the exact signed bytes, local identity and displayed fingerprint together
+// through native confirmation. The store cannot combine two different attempts.
+struct VerifiedPairingTranscript {
+    let offer: VerifiedPairingOffer
+    let identity: IdentityPublicMetadata
+    let response: Data
+    let fingerprint: Data
+
+    fileprivate init(offer: VerifiedPairingOffer, identity: IdentityPublicMetadata, response: Data, fingerprint: Data) {
+        self.offer = offer
+        self.identity = identity
+        self.response = response
+        self.fingerprint = fingerprint
+    }
 }
 
 struct VerifiedUnwrapRequest {
@@ -71,30 +78,30 @@ enum OfflineEnvelopeCrypto {
         )
     }
 
-    static func createPairingResponse(
+    static func createPairingTranscript(
         offer: VerifiedPairingOffer,
         identity: IdentityPublicMetadata,
         signingKey: SecureEnclave.P256.Signing.PrivateKey
-    ) throws -> VerifiedPairingResponse {
+    ) throws -> VerifiedPairingTranscript {
         let signingPublic = try TaggedRecipientCrypto.compressedSigning(signingKey.publicKey)
         guard signingPublic == identity.signingPublicKey else { throw OfflineProtocolError.malformed }
         let nonce = try randomData(count: 32)
         let payload = try pairingResponsePayload(offer: offer, identity: identity, nonce: nonce)
         let signature = try lowSSignature(try signingKey.signature(for: domainInput(pairingSignatureDomain, payload: payload)).rawRepresentation)
         let encoded = try encodeSigned(payload, signature: signature)
-        return VerifiedPairingResponse(
-            identityId: identity.identityId,
-            recipient: identity.recipient,
-            phoneSigningPublicKey: try TaggedRecipientCrypto.signingPublicKey(signingPublic),
-            offerDigest: offer.digest,
-            nonce: nonce,
-            encoded: encoded
-        )
+        return try verifyPairingTranscript(offer: offer, identity: identity, response: encoded)
     }
 
     // Shared byte construction for the hardware path and public conformance fixtures.
     static func pairingResponsePayload(offer: VerifiedPairingOffer, identity: IdentityPublicMetadata, nonce: Data) throws -> Data {
-        guard identity.identityId.count == 16, identity.signingPublicKey.count == 33, nonce.count == 32 else {
+        let roles = [
+            try TaggedRecipientCrypto.compressedSigning(offer.desktopSigningPublicKey),
+            try RecipientEncoding.compressed(offer.desktopSelectionPublicKey),
+            identity.identityPublicKey, identity.signingPublicKey
+        ]
+        guard identity.identityId.count == 16, identity.signingPublicKey.count == 33, nonce.count == 32,
+              Set(roles).count == 4,
+              try RecipientEncoding.encode(TaggedRecipientCrypto.publicKey(identity.identityPublicKey)) == identity.recipient else {
             throw OfflineProtocolError.malformed
         }
         return try StrictCBOR.encode(.array([
@@ -103,8 +110,19 @@ enum OfflineEnvelopeCrypto {
         ]))
     }
 
-    static func pairingFingerprint(_ offer: VerifiedPairingOffer, _ response: VerifiedPairingResponse) -> Data {
-        digest(domain: fingerprintDomain, payload: offer.encoded + response.encoded)
+    static func verifyPairingTranscript(
+        offer: VerifiedPairingOffer, identity: IdentityPublicMetadata, response: Data
+    ) throws -> VerifiedPairingTranscript {
+        let (payload, signature) = try decodeSigned(response)
+        let fields = try StrictCBOR.decode(payload).exactArray(8)
+        // Only the response nonce is new. Bind every other byte to the verified
+        // offer and the committed local identity before exposing a fingerprint.
+        let expected = try pairingResponsePayload(offer: offer, identity: identity, nonce: fields[7].exactBytes(32))
+        guard payload == expected else { throw OfflineProtocolError.wrongScope }
+        try verify(key: TaggedRecipientCrypto.signingPublicKey(identity.signingPublicKey),
+                   domain: pairingSignatureDomain, payload: payload, signature: signature)
+        return VerifiedPairingTranscript(offer: offer, identity: identity, response: response,
+            fingerprint: digest(domain: fingerprintDomain, payload: offer.encoded + response))
     }
 
     static func requestScope(_ encoded: Data) throws -> (desktopId: Data, identityId: Data) {

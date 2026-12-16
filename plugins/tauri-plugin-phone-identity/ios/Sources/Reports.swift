@@ -52,15 +52,16 @@ struct WifiAutoListenStatusReport: Codable {
 }
 
 struct PhoneRuntimeStatus: Encodable {
+    enum Transport: String, Encodable { case wifi, qr }
     struct Current: Encodable {
-        let transport = "wifi"
+        let transport: Transport
         let desktopLabel: String
         let requestFingerprint: String
         var phase: String
         var deadlineUnixMs: UInt64
     }
     struct Last: Encodable {
-        let transport = "wifi"
+        let transport: Transport
         let outcome: String
         let finishedAtUnix: UInt64
     }
@@ -80,36 +81,73 @@ func displayHint(_ label: String) -> String {
     }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
+// Bound native QR display by the signed expiry even if the wall clock moves.
+struct QRResponseDeadline {
+    let end: TimeInterval
+    private let uptimeEnd: TimeInterval
+
+    init(end: TimeInterval, now: TimeInterval = Date().timeIntervalSince1970,
+         uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        self.end = end
+        uptimeEnd = uptime + min(300, max(0, end - now))
+    }
+
+    func remaining(now: TimeInterval = Date().timeIntervalSince1970,
+                   uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> TimeInterval {
+        max(0, min(end - now, uptimeEnd - uptime))
+    }
+}
+
 // Confined to the plugin state queue. Only durably consumed requests reach
 // begin(). A socket failure before verification must not replace the last result.
-struct WifiFeedback {
+struct RequestFeedback {
     private var revision: UInt64 = 0
     private var current: PhoneRuntimeStatus.Current?
     private var last: PhoneRuntimeStatus.Last?
 
-    mutating func begin(label: String, fingerprint: String, deadline: TimeInterval) {
-        current = .init(desktopLabel: displayHint(label), requestFingerprint: fingerprint,
+    mutating func begin(transport: PhoneRuntimeStatus.Transport, label: String, fingerprint: String, deadline: TimeInterval) {
+        current = .init(transport: transport, desktopLabel: displayHint(label), requestFingerprint: fingerprint,
                         phase: "verifying", deadlineUnixMs: UInt64(deadline * 1000))
     }
 
     mutating func sending(deadline: TimeInterval) {
+        guard current?.transport == .wifi else { return }
         current?.phase = "sending_response"
         current?.deadlineUnixMs = UInt64(deadline * 1000)
     }
 
-    mutating func finish(error: String?, now: TimeInterval = Date().timeIntervalSince1970) {
-        guard let request = current else { return }
+    mutating func displaying(fingerprint: String, deadline: TimeInterval) -> Bool {
+        guard current?.transport == .qr, current?.phase == "verifying",
+              current?.requestFingerprint == fingerprint else { return false }
+        current?.phase = "displaying_response"
+        current?.deadlineUnixMs = UInt64(deadline * 1000)
+        return true
+    }
+
+    var activeQRFingerprint: String? {
+        current?.transport == .qr ? current?.requestFingerprint : nil
+    }
+
+    mutating func interrupt() {
+        if let transport = current?.transport { finish(transport: transport, error: "lifecycle_cancelled") }
+    }
+
+    mutating func finish(transport: PhoneRuntimeStatus.Transport, error: String?, now: TimeInterval = Date().timeIntervalSince1970) {
+        guard let request = current, request.transport == transport else { return }
         current = nil
         let outcome: String
         switch error {
         case nil where request.phase == "sending_response": outcome = "response_sent"
+        case nil where request.phase == "displaying_response": outcome = "response_displayed"
         case "user_cancelled": outcome = "cancelled"
-        case "timeout", "expired": outcome = "timed_out"
+        case "expired": outcome = "request_expired"
+        case "timeout" where request.phase == "sending_response": outcome = "send_timed_out"
+        case "timeout": outcome = "timed_out"
         case "wifi_transport_failure": outcome = "connection_lost"
         case "lifecycle_cancelled": outcome = "interrupted"
         default: outcome = "failed"
         }
-        last = .init(outcome: outcome, finishedAtUnix: UInt64(max(0, now)))
+        last = .init(transport: transport, outcome: outcome, finishedAtUnix: UInt64(max(0, now)))
     }
 
     mutating func clear() {

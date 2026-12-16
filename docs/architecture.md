@@ -38,6 +38,12 @@ presentation models: untrusted paired-device labels, request fingerprints, expir
 success, cancellation, or error state. Hardware-key operations, raw QR contents, protocol messages,
 stanzas, and file keys stay inside the Kotlin or Swift native boundary, never Tauri command values
 or JavaScript data. Native transports send already encrypted, request-bound responses directly.
+The last result keeps only the transport, outcome and completion time in memory. It distinguishes
+a displayed QR code from a response sent over Wi-Fi or Developer USB. Only the desktop can
+confirm decryption. Discovery failures and unverified requests leave this result unchanged.
+Verification timeouts, response delivery timeouts and signed request expiry have distinct
+outcomes. The native QR response view uses the remaining signed lifetime and a monotonic
+time limit. Completing or dismissing it cannot renew the request.
 
 Android uses Keystore/StrongBox and a fresh `BiometricPrompt.CryptoObject(KeyAgreement)` for each
 identity unwrap. A separate authentication-success boolean is insufficient: authorization must bind
@@ -81,6 +87,13 @@ file operations. Mobile Rust depends on core without desktop hardware keys.
 Windows and Unix storage APIs preserve their individual semantics; record encoding,
 path layout, replay policy and guard invalidation stay in their business layers.
 `platform-storage::windows::network` is a separately named IPv4 enumeration helper.
+`platform-storage::windows::preview` wraps a thread-local Win32 window,
+its buttons and a Direct2D surface with DirectWrite labels.
+`platform-storage::macos::preview` exposes a main-thread AppKit panel
+through the desktop-only `macos-preview` feature. The scanner hands off
+the latest frame in memory. The caller pumps events in bounded batches
+while waiting for a response or rotating terminal frames. Desktop owns
+the preview frames, status text, camera and all scan decisions.
 The public vectors are packaged solely in `crates/core/test-vectors`. Desktop and
 core forbid unsafe code; platform FFI remains subject to `unsafe_op_in_unsafe_fn`.
 macOS uses a CryptoKit Secure Enclave backend in platform keys:
@@ -164,6 +177,12 @@ responses in memory, clear assemblies on failure or cancellation, and pass only 
 complete messages to strict protocol verification. Desktop rendering emits QR modules and safe
 progress metadata, never raw frame text.
 
+The [optional Windows and macOS preview](development.md#desktop-qr-preview) reads
+the same camera stream as the decoder. It downsamples the original luma
+image before any contrast adjustment and passes only the latest preview
+pixels and aggregate frame counts to the window. The UI cannot approve an
+operation. Hiding it clears pending pixels and leaves scanning active.
+
 The one-request/one-response stream envelope binds a random session ID, purpose, direction, and
 bounded length ([ADR 0016](adr/0016-common-transport-and-adb-alpha.md)). Android Developer USB
 uses an ephemeral desktop loopback listener and ADB reverse. Device state and serials only select
@@ -176,8 +195,12 @@ The owner-only foreground Wi-Fi experiment uses the same stream envelope
 keeps one unwrap-only listener while foregrounded, serializes sessions, and re-arms with bounded
 retry delays. Idle accept remains armed until its lifecycle owner closes it; leaving the foreground
 or pausing closes its exact resources. Each Android discovery responder owns a non-reference-counted
-Wi-Fi multicast reception lock, released on listener close or failed startup; the normal
-`CHANGE_WIFI_MULTICAST_STATE` permission permits reception only. iOS uses Network framework for foreground Wi-Fi. Listener
+Wi-Fi multicast reception lock, released on listener close or failed startup. Persistent discovery
+socket errors close the matching passive listener so automatic listening can restart with backoff.
+Receive and send errors are counted separately. A stable listener resets the backoff after
+30 seconds even if no connection arrives.
+An accepted session is never retried. The normal `CHANGE_WIFI_MULTICAST_STATE` permission permits
+reception only. iOS uses Network framework for foreground Wi-Fi. Listener
 availability, private IPv4 routing, and TCP success provide no authentication or approval; there is
 no Wi-Fi background wake.
 

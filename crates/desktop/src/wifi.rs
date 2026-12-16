@@ -7,6 +7,13 @@
 
 #![allow(clippy::missing_errors_doc)]
 
+#[cfg(any(
+    test,
+    feature = "bonjour-diagnostics",
+    all(target_os = "macos", feature = "macos-bonjour-session")
+))]
+pub mod bonjour;
+
 use std::{
     collections::BTreeSet,
     net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket},

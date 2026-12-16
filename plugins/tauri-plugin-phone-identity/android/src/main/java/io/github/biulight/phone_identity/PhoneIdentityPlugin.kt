@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -95,7 +96,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             field = value
             notifyRuntimeChanged()
         }
-    private var wifiBindFailures = 0
+    private val wifiRetry = WifiAutoListenRetryPolicy()
     private var wifiEvaluationGeneration = 0L
     private var wifiNetworkReady = false
     private val wifiNetworkMonitor = WifiNetworkMonitor(activity, mainHandler, ::wifiNetworkChanged)
@@ -410,18 +411,18 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
     fun runtimeStatus(invoke: Invoke) {
         val snapshot = synchronized(stateLock) {
             val active = activePhoneUnwrap ?: activeStreamResponse
-            val request = active?.takeIf {
-                it.streamFailureCategory == WIFI_TRANSPORT_FAILURE && it.deadlineUnixMs != null
-            }
+            val request = active?.deadlineUnixMs?.let { deadline ->
+                active.presentation(if (active === activeStreamResponse) "sending_response" else "verifying", deadline)
+            } ?: activeUnwrapResponse?.current
             JSObject().apply {
                 put("revision", ++runtimeRevision)
                 put("wifi", wifiAutoListenStatusReport())
                 put("currentRequest", request?.let {
                     JSObject().apply {
-                        put("transport", "wifi")
+                        put("transport", it.transport.wireName)
                         put("desktopLabel", it.desktopLabel)
                         put("requestFingerprint", it.requestFingerprint)
-                        put("phase", if (it === activeStreamResponse) "sending_response" else "verifying")
+                        put("phase", it.phase)
                         put("deadlineUnixMs", it.deadlineUnixMs)
                     }
                 })
@@ -631,7 +632,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             var discovery: WifiDiscoveryResponder? = null
             try {
                 listener = PhoneWifiListener.start()
-                discovery = WifiDiscoveryResponder.start(activity, PhoneStreamSession.Purpose.PAIRING) { query ->
+                discovery = WifiDiscoveryResponder.start(activity, PhoneStreamSession.Purpose.PAIRING, listener::close) { query ->
                     WifiDiscoveryCodec.responsePrefix(query)
                 }
                 return listener to discovery
@@ -739,7 +740,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             }
             activeQrScanner = NativeQrScannerController(
                 activity,
-                CompletedQrMessageVerifier(::preparePhoneUnwrap),
+                CompletedQrMessageVerifier { preparePhoneUnwrap(it, RequestTransport.QR) },
                 onComplete = { pending, _ ->
                     pending.invoke = invoke
                     synchronized(stateLock) {
@@ -767,11 +768,8 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                 activeUsbSession = session
             }
             request = session.receiveRequest()
-            val pending = preparePhoneUnwrap(request).also {
-                it.invoke = invoke
-                it.streamSession = session
-                it.streamFailureCategory = "usb_transport_failed"
-            }
+            val pending = preparePhoneUnwrap(request, RequestTransport.USB, session)
+            pending.invoke = invoke
             synchronized(stateLock) {
                 if (activeUsbToken != token) throw StreamTransportException()
                 queueStreamPrompt(pending)
@@ -802,6 +800,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private fun runWifiAutoUnwrap(token: UUID) {
+        var listeningSince: Long? = null
         var listener: PhoneWifiListener? = null
         var discovery: WifiDiscoveryResponder? = null
         var session: PhoneStreamSession? = null
@@ -810,14 +809,14 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             // The passive foreground listener is closed by lifecycle/cancellation. An infinite
             // accept avoids a discovery outage every time a bounded one-shot accept would expire.
             listener = PhoneWifiListener.start(acceptTimeoutMs = 0)
-            discovery = WifiDiscoveryResponder.start(activity, PhoneStreamSession.Purpose.UNWRAP) { query ->
+            discovery = WifiDiscoveryResponder.start(activity, PhoneStreamSession.Purpose.UNWRAP, listener::close) { query ->
                 wifiUnwrapDiscoveryResponse(query)
             }
             synchronized(stateLock) {
                 if (activeWifiToken != token) throw StreamTransportException()
                 activeWifiListener = listener
                 activeWifiDiscovery = discovery
-                wifiBindFailures = 0
+                listeningSince = SystemClock.elapsedRealtime()
                 wifiAutoState = WIFI_STATE_LISTENING
                 wifiAutoError = null
             }
@@ -826,6 +825,8 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                 if (activeWifiToken != token) throw StreamTransportException()
                 if (activeWifiListener === listener) activeWifiListener = null
                 activeWifiSession = session
+                // A bind alone does not prove that discovery can receive packets.
+                wifiRetry.reset()
                 wifiAutoState = WIFI_STATE_HANDLING_REQUEST
             }
             discovery.close()
@@ -835,10 +836,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             discovery = null
             listener = null
             request = session.receiveRequest()
-            val pending = preparePhoneUnwrap(request).also {
-                it.streamSession = session
-                it.streamFailureCategory = WIFI_TRANSPORT_FAILURE
-            }
+            val pending = preparePhoneUnwrap(request, RequestTransport.WIFI, session)
             synchronized(stateLock) {
                 val published = unwrapOperations.publishWifi(token, pending) {
                     queueStreamPrompt(pending)
@@ -847,6 +845,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                 activeWifiSession = null
             }
         } catch (error: Exception) {
+            val listeningMillis = listeningSince?.let { SystemClock.elapsedRealtime() - it } ?: 0L
             val retryGeneration = synchronized(stateLock) {
                 if (activeWifiToken != token) {
                     null
@@ -868,15 +867,12 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             discovery?.close()
             session?.close()
             synchronized(stateLock) {
-                if (retryGeneration != wifiEvaluationGeneration) return
-                val delay = if (session == null && error !is WifiListenerTimeoutException) {
-                    WifiAutoListenRetryPolicy.bindDelay(wifiBindFailures).also {
-                        if (wifiBindFailures < Int.MAX_VALUE) wifiBindFailures += 1
-                    }
-                } else {
-                    WIFI_SESSION_RETRY_DELAY_MILLIS
-                }
-                scheduleWifiAutoEvaluation(delay)
+                wifiRetry.scheduleAfterFailure(
+                    retryGeneration, wifiEvaluationGeneration,
+                    bindFailed = session == null && error !is WifiListenerTimeoutException,
+                    listeningMillis = listeningMillis,
+                    schedule = ::scheduleWifiAutoEvaluation,
+                )
             }
         } finally {
             request?.fill(0)
@@ -901,7 +897,12 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    private fun preparePhoneUnwrap(message: ByteArray): PendingPhoneUnwrap {
+    private fun preparePhoneUnwrap(
+        message: ByteArray,
+        transport: RequestTransport,
+        session: PhoneStreamSession? = null,
+    ): PendingPhoneUnwrap {
+        check((transport == RequestTransport.QR) == (session == null))
         val scope = OfflineEnvelopeCrypto.requestScope(message)
         var store: PairingStateStore? = null
         try {
@@ -918,6 +919,8 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             )
             TaggedRecipientCrypto.requireMatchingTag(prepared.identityPublicKey, verified.request.stanza)
             return PendingPhoneUnwrap(
+                transport = transport,
+                streamSession = session,
                 token = UUID.randomUUID(),
                 cancellation = CancellationSignal(),
                 agreement = prepared.agreement,
@@ -968,13 +971,13 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                 return
             }
             pending.timeout = Runnable {
-                finishPhoneUnwrap(pending.token, invoke, "authentication_timeout", true)
+                finishPhoneUnwrap(pending.token, invoke, pending.timeoutReason("authentication_timeout"), true)
             }
             check(mainHandler.postDelayed(pending.timeout!!, timeoutMillis))
             synchronized(stateLock) {
                 if (!unwrapOperations.isActive(pending.token)) return
                 pending.deadlineUnixMs = now + timeoutMillis
-                if (pending.streamFailureCategory == WIFI_TRANSPORT_FAILURE) notifyRuntimeChanged()
+                notifyRuntimeChanged()
             }
             prompt.authenticate(
                 cryptoObject,
@@ -1056,8 +1059,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                 pending.requestFingerprint,
                 QrFraming.fragment(response, RESPONSE_QR_CHUNK_BYTES),
             )
-            takePhoneUnwrap(pending.token)?.timeout?.let(mainHandler::removeCallbacks)
-            showUnwrapResponse(prepared, qrInvoke)
+            showUnwrapResponse(pending, prepared, qrInvoke)
         } catch (_: KeyPermanentlyInvalidatedException) {
             finishPhoneUnwrap(pending.token, invoke, "key_permanently_invalidated", false)
         } catch (_: Exception) {
@@ -1069,21 +1071,31 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    private fun showUnwrapResponse(prepared: PreparedUnwrapResponse, invoke: Invoke) {
+    private fun showUnwrapResponse(pending: PendingPhoneUnwrap, prepared: PreparedUnwrapResponse, invoke: Invoke) {
+        // The native dialog keeps the QR frames. Only its public display model reaches runtimeStatus.
+        val display = pending.presentation("displaying_response", (pending.request.request.expiresAtUnix + 1) * 1_000)
+        lateinit var controller: NativeUnwrapResponseController
+        fun finish(error: String?) {
+            synchronized(stateLock) {
+                if (activeUnwrapResponse !== controller) return
+                activeUnwrapResponse = null
+                feedback.finish(RequestTransport.QR, error)
+            }
+            invoke.resolve(phoneUnwrapReport(true, error == null, prepared.requestFingerprint, error))
+        }
+        controller = NativeUnwrapResponseController(
+            activity, prepared, display, onComplete = { finish(null) }, onFailure = ::finish,
+        )
         synchronized(stateLock) {
-            activeUnwrapResponse = NativeUnwrapResponseController(
-                activity,
-                prepared,
-                onComplete = {
-                    synchronized(stateLock) { activeUnwrapResponse = null }
-                    invoke.resolve(phoneUnwrapReport(true, true, prepared.requestFingerprint, null))
-                },
-                onFailure = { category ->
-                    synchronized(stateLock) { activeUnwrapResponse = null }
-                    invoke.resolve(phoneUnwrapReport(true, false, prepared.requestFingerprint, category))
-                },
-            )
-            activeUnwrapResponse?.start()
+            val owned = unwrapOperations.takePending(pending.token) ?: return
+            owned.timeout?.let(mainHandler::removeCallbacks)
+            activeUnwrapResponse = controller
+            notifyRuntimeChanged()
+            try {
+                controller.start()
+            } catch (_: Exception) {
+                controller.failPresentation()
+            }
         }
     }
 
@@ -1095,19 +1107,16 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         if (cancel && !pending.cancellation.isCanceled) pending.cancellation.cancel()
         pending.streamSession?.close()
         invoke?.resolve(phoneUnwrapReport(false, false, pending.requestFingerprint, error))
-        if (pending.streamFailureCategory == WIFI_TRANSPORT_FAILURE) {
+        if (pending.transport == RequestTransport.WIFI) {
             scheduleWifiAutoEvaluation(0)
         }
     }
 
-    private fun takePhoneUnwrap(token: UUID): PendingPhoneUnwrap? = synchronized(stateLock) {
-        unwrapOperations.takePending(token)
-    }
-
     private fun recordRequestResult(owned: PendingPhoneUnwrap, error: String?) {
-        if (owned.streamFailureCategory != WIFI_TRANSPORT_FAILURE) return
-        feedback.finishWifi(error, System.currentTimeMillis() / 1_000)
-        wifiAutoState = if (wifiAutoEnabled) WIFI_STATE_SUSPENDED else WIFI_STATE_DISABLED
+        feedback.finish(owned.transport, error)
+        if (owned.transport == RequestTransport.WIFI) {
+            wifiAutoState = if (wifiAutoEnabled) WIFI_STATE_SUSPENDED else WIFI_STATE_DISABLED
+        }
     }
 
     private fun startStreamResponse(
@@ -1123,7 +1132,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             now,
             PhoneStreamSession.WRITE_TIMEOUT_MS,
         )
-        val timeout = Runnable { finishStreamResponse(token, "send_timeout") }
+        val timeout = Runnable { finishStreamResponse(token, owned.timeoutReason("send_timeout")) }
         try {
             synchronized(stateLock) {
                 if (unwrapOperations.beginResponse(token) == null) {
@@ -1132,7 +1141,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 owned.timeout = timeout
                 owned.deadlineUnixMs = now + timeoutMillis
-                if (owned.streamFailureCategory == WIFI_TRANSPORT_FAILURE) notifyRuntimeChanged()
+                notifyRuntimeChanged()
             }
             if (timeoutMillis == 0L) {
                 response.fill(0)
@@ -1158,7 +1167,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         completed.streamSession?.close()
         val sent = error == null
         completed.invoke?.resolve(phoneUnwrapReport(sent, sent, completed.requestFingerprint, error))
-        if (completed.streamFailureCategory == WIFI_TRANSPORT_FAILURE) scheduleWifiAutoEvaluation(0)
+        if (completed.transport == RequestTransport.WIFI) scheduleWifiAutoEvaluation(0)
     }
 
     private fun isPhoneUnwrapActive(token: UUID): Boolean = synchronized(stateLock) {
@@ -1167,7 +1176,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun cancelPhoneUnwrap(error: String) {
         val pending = synchronized(stateLock) {
-            unwrapOperations.cancelMatching { true }
+            unwrapOperations.cancelMatching { true }?.also { recordRequestResult(it, "left_foreground") }
         } ?: return
         pending.timeout?.let(mainHandler::removeCallbacks)
         pending.streamSession?.close()
@@ -1176,10 +1185,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private fun cancelUnwrapResponse() {
-        val controller = synchronized(stateLock) {
-            activeUnwrapResponse.also { activeUnwrapResponse = null }
-        }
-        controller?.cancel()
+        synchronized(stateLock) { activeUnwrapResponse }?.cancel()
     }
 
     private fun cancelUsbSession() {
@@ -1203,7 +1209,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             wifiEvaluationGeneration += 1
             streamPairing?.takeIf { it.wifi }?.cancel(error)
             val currentPending = if (includePendingAuthorization) {
-                unwrapOperations.cancelMatching { it.streamFailureCategory == WIFI_TRANSPORT_FAILURE }
+                unwrapOperations.cancelMatching { it.transport == RequestTransport.WIFI }
             } else null
             if (currentPending != null) {
                 recordRequestResult(currentPending, error)
@@ -1241,8 +1247,8 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
     private fun wifiOperationActive(): Boolean =
         activeWifiToken != null || activeWifiListener != null || activeWifiDiscovery != null ||
             activeWifiSession != null ||
-            activePhoneUnwrap?.streamFailureCategory == WIFI_TRANSPORT_FAILURE ||
-            activeStreamResponse?.streamFailureCategory == WIFI_TRANSPORT_FAILURE
+            activePhoneUnwrap?.transport == RequestTransport.WIFI ||
+            activeStreamResponse?.transport == RequestTransport.WIFI
 
     private fun wifiForegroundChanged(foreground: Boolean) {
         synchronized(stateLock) {
@@ -1265,6 +1271,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         val active = synchronized(stateLock) {
             if (wifiNetworkReady != ready) notifyRuntimeChanged()
             wifiNetworkReady = ready
+            wifiRetry.reset()
             (wifiAutoEnabled || streamPairing?.wifi == true) && wifiForeground
         }
         if (!active) return
@@ -1341,8 +1348,8 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         var discovery: WifiDiscoveryResponder? = null
         synchronized(stateLock) {
             if (streamPairing != null || activeWifiSession != null ||
-                activePhoneUnwrap?.streamFailureCategory == WIFI_TRANSPORT_FAILURE ||
-                activeStreamResponse?.streamFailureCategory == WIFI_TRANSPORT_FAILURE
+                activePhoneUnwrap?.transport == RequestTransport.WIFI ||
+                activeStreamResponse?.transport == RequestTransport.WIFI
             ) {
                 return false
             }
@@ -1656,9 +1663,9 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
     private fun nonWifiOperationActive(): Boolean =
         active != null || activeQrScanner != null || activePairingResponse != null || streamPairing != null ||
             (activePhoneUnwrap != null &&
-                activePhoneUnwrap?.streamFailureCategory != WIFI_TRANSPORT_FAILURE) ||
+                activePhoneUnwrap?.transport != RequestTransport.WIFI) ||
             (activeStreamResponse != null &&
-                activeStreamResponse?.streamFailureCategory != WIFI_TRANSPORT_FAILURE) ||
+                activeStreamResponse?.transport != RequestTransport.WIFI) ||
             activeUnwrapResponse != null || activeUsbSession != null || activeUsbToken != null ||
             cameraPermissionPending || pairingPermissionPending || unwrapPermissionPending ||
             activeLifecycle != null || activeProvisioning
@@ -2114,10 +2121,22 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         val desktopLabel: String,
         var deadlineUnixMs: Long? = null,
         var invoke: Invoke? = null,
-        var streamSession: PhoneStreamSession? = null,
-        var streamFailureCategory: String? = null,
+        val streamSession: PhoneStreamSession?,
+        val transport: RequestTransport,
         var timeout: Runnable? = null,
-    )
+    ) {
+        val streamFailureCategory get() = when (transport) {
+            RequestTransport.WIFI -> WIFI_TRANSPORT_FAILURE
+            RequestTransport.USB -> "usb_transport_failed"
+            RequestTransport.QR -> null
+        }
+
+        fun timeoutReason(fallback: String) =
+            if (System.currentTimeMillis() / 1_000 > request.request.expiresAtUnix) "request_expired" else fallback
+
+        fun presentation(phase: String, deadline: Long) =
+            RuntimeFeedback.Current(transport, desktopLabel, requestFingerprint, phase, deadline)
+    }
 
     private class PendingLifecycle(
         val invoke: Invoke,
@@ -2132,7 +2151,6 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         private const val WIFI_STATE_LISTENING = "listening"
         private const val WIFI_STATE_HANDLING_REQUEST = "handling_request"
         private const val WIFI_STATE_SUSPENDED = "suspended"
-        private const val WIFI_SESSION_RETRY_DELAY_MILLIS = 1_000L
         private const val WIFI_SUSPENDED_RECHECK_MILLIS = 1_000L
         private const val WIFI_LOCAL_HANDOFF_ATTEMPTS = 10
         private const val WIFI_LOCAL_HANDOFF_RETRY_MILLIS = 100L

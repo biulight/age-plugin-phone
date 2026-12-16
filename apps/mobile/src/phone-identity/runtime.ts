@@ -7,8 +7,9 @@ export interface WifiAutoListenStatus {
   errorCategory: string | null;
 }
 
-type Transport = "wifi" | "usb" | "qr";
-type Outcome = "response_sent" | "cancelled" | "timed_out" | "connection_lost" | "interrupted" | "failed";
+export type Transport = "wifi" | "usb" | "qr";
+type Outcome = "response_sent" | "response_displayed" | "cancelled" | "timed_out" | "send_timed_out"
+  | "request_expired" | "connection_lost" | "interrupted" | "failed";
 
 export interface PhoneRuntimeStatus {
   revision: number;
@@ -17,7 +18,7 @@ export interface PhoneRuntimeStatus {
     transport: Transport;
     desktopLabel: string;
     requestFingerprint: string;
-    phase: "verifying" | "sending_response";
+    phase: "verifying" | "sending_response" | "displaying_response";
     deadlineUnixMs: number;
   } | null;
   lastRequest: {

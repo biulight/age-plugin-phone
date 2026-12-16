@@ -29,11 +29,18 @@ for member in workspace['members']:
     assert package['version'] == {'workspace': True}, name
     assert package['publish'] == (['crates-io'] if name in allowed else False), name
     deps = set()
-    for table in [manifest, *manifest.get('target', {}).values()]:
+    targets = manifest.get('target', {})
+    for target, table in [(None, manifest), *targets.items()]:
         for kind in ['dependencies', 'build-dependencies', 'dev-dependencies']:
             for dep, spec in table.get(kind, {}).items():
                 if dep in allowed:
-                    assert spec == {'workspace': True}, (name, dep)
+                    expected = {'workspace': True}
+                    if (name, target, kind, dep) == (
+                        'age-plugin-phone', 'cfg(target_os = "macos")',
+                        'dependencies', 'age-plugin-phone-platform-storage',
+                    ):
+                        expected['features'] = ['macos-preview']
+                    assert spec == expected, (name, target, kind, dep)
                     shared = workspace['dependencies'][dep]
                     assert shared['version'] == '=' + version, dep
                     assert set(shared) == {'version', 'path'}, dep
@@ -41,6 +48,16 @@ for member in workspace['members']:
                     deps.add(dep)
     if name in allowed:
         assert deps == allowed[name], (name, deps)
+        if name == 'age-plugin-phone':
+            # The diagnostic backend is confined to the existing platform boundary.
+            features = manifest.get('features', {})
+            assert features.get('bonjour-diagnostics') == ['age-plugin-phone-platform-storage/bonjour-diagnostics']
+            assert features.get('macos-bonjour-session') == [
+                'age-plugin-phone-platform-storage/bonjour-diagnostics', 'dep:socket2',
+            ]
+            assert 'socket2' not in manifest['dependencies']
+            assert targets['cfg(target_os = "macos")']['dependencies']['socket2']['optional']
+            assert not features.get('default')
         for field in ['license', 'repository', 'rust-version', 'edition']:
             assert package[field] == {'workspace': True}, (name, field)
         assert (root / member / 'LICENSE').read_bytes() == (root / 'LICENSE').read_bytes()
@@ -56,6 +73,10 @@ for member in workspace['members']:
                 allowed_prefixes = ('src/', 'tests/', 'test-vectors/', 'examples/', 'native/')
             else:
                 allowed_prefixes = ('src/', 'tests/', 'test-vectors/', 'examples/')
+            if name == 'age-plugin-phone-platform-storage':
+                preview = {'build.rs', 'native/Preview.swift'}
+                assert preview <= files, (name, preview - files)
+                allowed_files |= preview
             assert all(f in allowed_files or f.startswith(allowed_prefixes) for f in files), name
             required = {p.relative_to(root / member).as_posix() for directory in ['src', 'tests', 'test-vectors', 'examples'] for p in (root / member / directory).rglob('*') if p.is_file()}
             assert required <= files, (name, required - files)

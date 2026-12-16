@@ -250,9 +250,20 @@ impl DesktopKeyState {
         path: &Path,
         random: &mut (impl CryptoRng + RngCore),
     ) -> Result<Self, PairingError> {
+        Self::open_or_create_with_status(path, random).map(|(state, _)| state)
+    }
+
+    /// Report ownership from the create operation itself. A prior existence
+    /// check cannot tell rollback whether a concurrent caller created the file.
+    pub fn open_or_create_with_status(
+        path: &Path,
+        random: &mut (impl CryptoRng + RngCore),
+    ) -> Result<(Self, bool), PairingError> {
         match Self::open(path) {
-            Ok(value) => Ok(value),
-            Err(PairingError::StateMissing) => Self::create(path, random),
+            Ok(value) => Ok((value, false)),
+            Err(PairingError::StateMissing) => {
+                Self::create(path, random).map(|state| (state, true))
+            }
             Err(error) => Err(error),
         }
     }
@@ -1022,8 +1033,12 @@ mod tests {
         std::fs::create_dir(&root).unwrap();
         let key_path = root.join("desktop.key");
         let identity_path = root.join("identity.txt");
-        let first = DesktopKeyState::open_or_create(&key_path, &mut OsRng).unwrap();
-        let reopened = DesktopKeyState::open(&key_path).unwrap();
+        let (first, created) =
+            DesktopKeyState::open_or_create_with_status(&key_path, &mut OsRng).unwrap();
+        assert!(created);
+        let (reopened, created) =
+            DesktopKeyState::open_or_create_with_status(&key_path, &mut OsRng).unwrap();
+        assert!(!created);
         assert_eq!(first.desktop_id, reopened.desktop_id);
         assert_eq!(
             first.signing_key.to_bytes(),

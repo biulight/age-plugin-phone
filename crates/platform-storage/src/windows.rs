@@ -15,6 +15,9 @@ use std::{
 #[path = "windows_network.rs"]
 pub mod network;
 
+#[path = "windows_preview.rs"]
+pub mod preview;
+
 use thiserror::Error;
 use windows_sys::Win32::{
     Foundation::{

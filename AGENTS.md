@@ -5,6 +5,12 @@ This repository implements a security boundary. Favor a small, auditable design 
 Before changing protocol, key custody, pairing, transport, or mobile authentication behavior, read
 `docs/architecture.md`, `docs/protocol.md`, and `docs/threat-model.md` in full.
 
+Before changing the public user manual (`docs/manual/`, `website/`), read
+`docs/documentation-maintenance.md`. Keep English and Simplified Chinese manuals aligned, use
+relative Markdown links for internal manual cross-references, keep each locale homepage at
+`index.md` with `slug: /`, and place any manual images under
+`website/static/img/age-plugin-phone/`.
+
 ## Security invariants
 
 - Never add a fallback that stores a long-term age identity on the desktop.
@@ -35,8 +41,9 @@ verification, or native destructive-action confirmation.
 
 For security-behavior changes, add or update negative tests for cancellation, replay, wrong-device,
 timeout, and malformed messages. For documentation-only changes, check references, consistency, and
-`git diff --check`; runtime tests are not required. Complete the relevant checks and repeat or
-broaden them only for new changes, failures, or unresolved concerns.
+`git diff --check`; runtime tests are not required. When `docs/manual/` or `website/` changes, also
+run `pnpm check:locales`, `pnpm typecheck`, and `pnpm build` in `website/`. Complete the relevant
+checks and repeat or broaden them only for new changes, failures, or unresolved concerns.
 
 Before committing Rust changes, run:
 

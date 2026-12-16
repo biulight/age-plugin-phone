@@ -3,6 +3,9 @@
 #![allow(clippy::missing_errors_doc)]
 #[path = "macos_network.rs"]
 pub mod network;
+#[cfg(feature = "macos-preview")]
+#[path = "macos_preview.rs"]
+pub mod preview;
 
 use std::{
     ffi::{CString, c_void},

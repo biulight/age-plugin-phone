@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here.
 
+## 0.1.0-beta.6 - [Unreleased]
+
+- Android resumes foreground Wi-Fi discovery after persistent socket errors.
+  Lumekey distinguishes verification and delivery timeouts and gives separate
+  retry guidance for Wi-Fi, QR and Developer USB.
+- Improved small-screen QR rendering and decoding. Response codes close at
+  expiry. Windows and macOS have an optional camera viewfinder.
+- Windows now requires unused paths for explicit pairing. Windows and macOS
+  block cleanup when another pairing in the same private directory shares
+  the desktop ID or state files.
+- The iOS source build checks the full signed pairing transcript before
+  confirmation and explains how to restore local network access.
+- Added opt-in Bonjour experiments for development. Broadcast remains the
+  default discovery method.
+
+See the [Beta 6 upgrade instructions](docs/releases/v0.1.0-beta.6.md).
+
 ## [0.1.0-beta.5] - 2026-12-13
 
 - Renamed the mobile app to Lumekey. Added English and Simplified Chinese,

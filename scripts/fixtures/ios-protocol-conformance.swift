@@ -5,34 +5,84 @@ import Foundation
 struct IdentityPublicMetadata {
     let identityId: Data
     let recipient: String
+    let identityPublicKey: Data
     let signingPublicKey: Data
 }
 
+// The macOS runner may reject iOS Data Protection even on a new private file.
+// Only substitute the device attribute call. Keep the store's real file I/O.
+enum DeviceFileProtection {
+    static var failNextWrite = false
+
+    static func apply(_ protection: FileProtectionType, to url: URL) throws {
+        precondition(protection == .complete)
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        precondition(attributes[.posixPermissions] as? Int == 0o600)
+        if failNextWrite {
+            failNextWrite = false
+            throw CocoaError(.fileWriteNoPermission)
+        }
+    }
+}
+
 @main struct Harness {
-    static func checkCorruptReplayCapacity(offer: VerifiedPairingOffer, response: VerifiedPairingResponse,
-                                           signedRequest: Data, now: UInt64) throws {
+    static func checkStoredPairing(_ transcript: VerifiedPairingTranscript, signedRequest: Data, now: UInt64) throws {
+        let offer = transcript.offer
+        let identity = transcript.identity
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        // Prepare synthetic consumed state directly. This host test exercises production
-        // decoding and rejection; native protection and durable writes have device gates.
+        // Exercise the production store in a temporary host directory. Device file
+        // protection and native confirmation UI still need physical acceptance.
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let request = try OfflineEnvelopeCrypto.verifyRequest(signedRequest,
-            desktopId: offer.desktopId, identityId: response.identityId,
+            desktopId: offer.desktopId, identityId: identity.identityId,
             desktopSigningKey: offer.desktopSigningPublicKey, nowUnix: now)
         let scope = Data("age-plugin-phone/ios-pairing-state-scope/v2".utf8)
-            + Data([0]) + offer.desktopId + response.identityId
+            + Data([0]) + offer.desktopId + identity.identityId
         let file = root.appendingPathComponent(Data(SHA256.hash(data: scope)).hex + ".cbor")
+        let store = PairingStateStore(root: root)
+        var confirmation = NativeConfirmation()
+        var cancelled = false
+        let token = confirmation.begin { accepted in
+            guard accepted else { cancelled = true; return }
+            _ = try! store.create(transcript: transcript, nowUnix: now)
+        }!
+        confirmation.cancel()?()
+        confirmation.take(token)?(true)
+        precondition(cancelled && !confirmation.owns(token) && !FileManager.default.fileExists(atPath: file.path))
+
         let consumed = try StrictCBOR.encode(.array([
-            .unsigned(2), .bytes(offer.desktopId), .bytes(response.identityId),
-            .text(offer.desktopLabel), .text(response.recipient),
+            .unsigned(2), .bytes(offer.desktopId), .bytes(identity.identityId),
+            .text(offer.desktopLabel), .text(identity.recipient),
             .bytes(try TaggedRecipientCrypto.compressedSigning(offer.desktopSigningPublicKey)),
             .bytes(try RecipientEncoding.compressed(offer.desktopSelectionPublicKey)),
-            .bytes(try TaggedRecipientCrypto.compressedSigning(response.phoneSigningPublicKey)),
-            .bytes(offer.digest), .bytes(OfflineEnvelopeCrypto.pairingFingerprint(offer, response)),
+            .bytes(identity.signingPublicKey), .bytes(offer.digest), .bytes(transcript.fingerprint),
             .unsigned(now), .unsigned(now), .unsigned(1_024),
             .array([.array([.bytes(request.requestId), .bytes(request.nonce), .unsigned(request.expiresAtUnix)])])
         ]))
-        var fields = try StrictCBOR.decode(consumed).exactArray(14)
+        let handle = try store.create(transcript: transcript, nowUnix: now)
+        let fresh = PairingStateStore(root: root)
+        let saved = try fresh.record(desktopId: offer.desktopId, identityId: identity.identityId)
+        precondition(saved.transcriptFingerprint == transcript.fingerprint)
+        precondition(saved.offerDigest == offer.digest && saved.recipient == identity.recipient)
+        let items = try fresh.summaries(identityId: identity.identityId)
+        precondition(items.count == 1 && items[0].handle == handle)
+        let first = try fresh.verifyAndConsume(signedRequest, nowUnix: now)
+        precondition(first.request.digest == request.digest)
+        let persisted = try Data(contentsOf: file)
+        precondition(persisted == consumed)
+        var fields = try StrictCBOR.decode(persisted).exactArray(14)
+        let reopened = PairingStateStore(root: root)
+        do {
+            _ = try reopened.create(transcript: transcript, nowUnix: now)
+            preconditionFailure("duplicate confirmation replaced a pairing")
+        } catch PairingStoreError.exists {}
+        do {
+            _ = try reopened.verifyAndConsume(signedRequest, nowUnix: request.expiresAtUnix + 1)
+            preconditionFailure("expired request reached replay consumption")
+        } catch OfflineProtocolError.expired {}
+        let unchanged = try Data(contentsOf: file)
+        precondition(unchanged == consumed)
         // A retry must be fresh on both axes. Reopen the store for every
         // attempt, including collisions on just one field of a consumed entry.
         var otherId = request.requestId
@@ -64,7 +114,31 @@ struct IdentityPublicMetadata {
             let after = try Data(contentsOf: file)
             precondition(after == corrupt, "corrupt record was replaced")
         }
-        print("Swift corrupt replay capacity rejected with stored bytes preserved")
+        // Protection runs after rename. Neither operation may report success
+        // on failure, nor may reopening forget an already consumed request.
+        let faultRoot = root.appendingPathComponent("protection-failure", isDirectory: true)
+        try FileManager.default.createDirectory(at: faultRoot, withIntermediateDirectories: true)
+        let faultStore = PairingStateStore(root: faultRoot)
+        _ = try faultStore.create(transcript: transcript, nowUnix: now)
+        DeviceFileProtection.failNextWrite = true
+        do {
+            let newRoot = root.appendingPathComponent("new-pairing", isDirectory: true)
+            try FileManager.default.createDirectory(at: newRoot, withIntermediateDirectories: true)
+            _ = try PairingStateStore(root: newRoot).create(transcript: transcript, nowUnix: now)
+            preconditionFailure("pairing succeeded despite protection failure")
+        } catch PairingStoreError.storage {}
+        precondition(!DeviceFileProtection.failNextWrite)
+        DeviceFileProtection.failNextWrite = true
+        do {
+            _ = try faultStore.verifyAndConsume(signedRequest, nowUnix: now)
+            preconditionFailure("request returned despite protection failure")
+        } catch PairingStoreError.storage {}
+        precondition(!DeviceFileProtection.failNextWrite)
+        do {
+            _ = try PairingStateStore(root: faultRoot).verifyAndConsume(signedRequest, nowUnix: now)
+            preconditionFailure("replayed request accepted after protection failure")
+        } catch PairingStoreError.replay {}
+        print("Swift pairing store round trip, protection failure, duplicate confirmation, expiry and replay checks passed")
     }
 
     static func main() throws {
@@ -97,16 +171,60 @@ struct IdentityPublicMetadata {
         let identityText = try RecipientEncoding.encode(identity.publicKey)
         precondition(identityText == pairing["recipient"] as! String)
         let metadata = IdentityPublicMetadata(identityId: hex(pairing["identity_id_hex"] as! String),
-            recipient: pairing["recipient"] as! String, signingPublicKey: try TaggedRecipientCrypto.compressedSigning(phoneSigning))
+            recipient: identityText, identityPublicKey: try RecipientEncoding.compressed(identity.publicKey),
+            signingPublicKey: try TaggedRecipientCrypto.compressedSigning(phoneSigning))
         let pairingBytes = b64(pairing["signed_response_base64"] as! String)
         let pairingPayload = try signature(pairingBytes, key: phoneSigning, domain: "age-plugin-phone/pairing-response-signature/v2")
         equal(try OfflineEnvelopeCrypto.pairingResponsePayload(offer: offer, identity: metadata,
             nonce: hex(pairing["response_nonce_hex"] as! String)), pairingPayload, "pairing response bytes")
-        let paired = VerifiedPairingResponse(identityId: metadata.identityId, recipient: metadata.recipient,
-            phoneSigningPublicKey: phoneSigning, offerDigest: offer.digest, nonce: hex(pairing["response_nonce_hex"] as! String), encoded: pairingBytes)
-        equal(OfflineEnvelopeCrypto.pairingFingerprint(offer, paired), b64(pairing["fingerprint_base64"] as! String), "transcript fingerprint")
+        // The offer fixture already covers equal desktop roles. Exercise all other
+        // collisions with valid points and matching canonical identity recipients.
+        let desktopSigning = try TaggedRecipientCrypto.compressedSigning(offer.desktopSigningPublicKey)
+        let desktopSelection = try RecipientEncoding.compressed(offer.desktopSelectionPublicKey)
+        let collisions = [
+            (desktopSigning, metadata.signingPublicKey), (desktopSelection, metadata.signingPublicKey),
+            (metadata.identityPublicKey, desktopSigning), (metadata.identityPublicKey, desktopSelection),
+            (metadata.identityPublicKey, metadata.identityPublicKey)
+        ]
+        for (agreement, signing) in collisions {
+            let conflicting = IdentityPublicMetadata(identityId: metadata.identityId,
+                recipient: try RecipientEncoding.encode(TaggedRecipientCrypto.publicKey(agreement)),
+                identityPublicKey: agreement, signingPublicKey: signing)
+            do {
+                _ = try OfflineEnvelopeCrypto.pairingResponsePayload(offer: offer, identity: conflicting,
+                    nonce: hex(pairing["response_nonce_hex"] as! String))
+                preconditionFailure("pairing response accepted overlapping long-term key roles")
+            } catch OfflineProtocolError.malformed {}
+        }
+        let otherKey = try P256.KeyAgreement.PrivateKey(rawRepresentation: scalar(9)).publicKey
+        let otherBytes = try RecipientEncoding.compressed(otherKey)
+        for other in [
+            IdentityPublicMetadata(identityId: Data(repeating: 0, count: 16), recipient: identityText,
+                identityPublicKey: metadata.identityPublicKey, signingPublicKey: metadata.signingPublicKey),
+            IdentityPublicMetadata(identityId: metadata.identityId, recipient: identityText,
+                identityPublicKey: otherBytes, signingPublicKey: metadata.signingPublicKey),
+            IdentityPublicMetadata(identityId: metadata.identityId, recipient: identityText,
+                identityPublicKey: metadata.identityPublicKey, signingPublicKey: otherBytes)
+        ] {
+            do {
+                _ = try OfflineEnvelopeCrypto.verifyPairingTranscript(offer: offer, identity: other, response: pairingBytes)
+                preconditionFailure("accepted a response for different phone metadata")
+            } catch {}
+        }
+        let otherSignature = try OfflineEnvelopeCrypto.lowSSignature(
+            P256.Signing.PrivateKey(rawRepresentation: scalar(9)).signature(
+                for: Data("age-plugin-phone/pairing-response-signature/v2".utf8) + Data([0]) + pairingPayload
+            ).rawRepresentation)
+        let wrongSigner = try OfflineEnvelopeCrypto.encodeSigned(pairingPayload, signature: otherSignature)
+        do {
+            _ = try OfflineEnvelopeCrypto.verifyPairingTranscript(offer: offer, identity: metadata, response: wrongSigner)
+            preconditionFailure("accepted another phone's signature over the expected payload")
+        } catch OfflineProtocolError.signature {}
+        let paired = try OfflineEnvelopeCrypto.verifyPairingTranscript(offer: offer, identity: metadata, response: pairingBytes)
+        equal(paired.fingerprint, b64(pairing["fingerprint_base64"] as! String), "transcript fingerprint")
+        equal(paired.response, pairingBytes, "verified pairing response")
         let offline = try json("offline-envelope-v2.json")
-        try checkCorruptReplayCapacity(offer: offer, response: paired,
+        try checkStoredPairing(paired,
             signedRequest: b64(offline["signed_request_base64"] as! String),
             now: (offline["now_unix"] as! NSNumber).uint64Value)
 
@@ -140,8 +258,7 @@ struct IdentityPublicMetadata {
                 session: P256.KeyAgreement.PrivateKey(rawRepresentation: scalar(vector["phone_session_scalar"] as! Int)),
                 responseNonce: hex(vector["response_nonce_hex"] as! String)), responsePayload, "response AEAD and payload " + name)
         }
-        // Only offers/requests are received by this phone implementation. Desktop response
-        // rejection runs in Rust/Kotlin; Swift outgoing responses are compared byte-for-byte above.
+        // The phone also verifies its own signed pairing response before confirmation.
         let negatives = try json("protocol-rejections-v2.json")
         var count = 0
         let rejectionCases = negatives["cases"] as! [[String: Any]]
@@ -164,19 +281,22 @@ struct IdentityPublicMetadata {
             let domain = Data(("age-plugin-phone/" + domains[target]! + "-signature/v2").utf8) + Data([0])
             let sig = try P256.Signing.ECDSASignature(rawRepresentation: normalized)
             precondition(key.isValidSignature(sig, for: domain + payload), name)
-            guard target == "offer" || target == "request" else { continue }
+            guard target != "response" else { continue }
             precondition(test["accept"] as! Bool == false)
             var rejected = false
             do {
                 let bytes = b64(test["encoded_base64"] as! String)
                 if target == "offer" { _ = try OfflineEnvelopeCrypto.verifyPairingOffer(bytes) }
+                else if target == "pairing_response" {
+                    _ = try OfflineEnvelopeCrypto.verifyPairingTranscript(offer: offer, identity: metadata, response: bytes)
+                }
                 else { _ = try OfflineEnvelopeCrypto.verifyRequest(bytes, desktopId: offer.desktopId,
                     identityId: metadata.identityId, desktopSigningKey: offer.desktopSigningPublicKey, nowUnix: 1_000_000) }
             } catch { rejected = true }
             precondition(rejected, test["name"] as! String)
             count += 1
         }
-        precondition(count == 18)
-        print("Swift production pairing, four envelope fixtures and \(count) inbound rejection cases passed")
+        precondition(count == 27)
+        print("Swift production pairing, four envelope fixtures and \(count) rejection cases passed")
     }
 }

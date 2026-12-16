@@ -1,3 +1,3 @@
 "NSCameraUsageDescription" = "Scan QR codes for pairing and one-time age decryption requests.";
 "NSFaceIDUsageDescription" = "Verify your identity to authorize this one age file-key unwrap.";
-"NSLocalNetworkUsageDescription" = "Discover a paired computer and exchange authenticated pairing or decryption messages while the app is open.";
+"NSLocalNetworkUsageDescription" = "While the app is open, computers on your local network can find Lumekey for Wi-Fi pairing and decryption. You approve each decryption on this device.";

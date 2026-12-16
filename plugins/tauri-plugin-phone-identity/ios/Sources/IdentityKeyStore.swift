@@ -30,6 +30,12 @@ struct IdentityPublicMetadata: Codable {
     let state: String
 }
 
+enum DeviceFileProtection {
+    static func apply(_ protection: FileProtectionType, to url: URL) throws {
+        try FileManager.default.setAttributes([.protectionKey: protection], ofItemAtPath: url.path)
+    }
+}
+
 final class IdentityKeyStore {
     static let shared = IdentityKeyStore(namespace: "production-v1")
     private let namespace: String
@@ -261,7 +267,7 @@ final class IdentityKeyStore {
             if createOnly && errno == EEXIST { throw IdentityStoreError.alreadyExists }
             throw IdentityStoreError.storage
         }
-        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: metadataURL.path)
+        try DeviceFileProtection.apply(.complete, to: metadataURL)
         var values = URLResourceValues(); values.isExcludedFromBackup = true
         var url = metadataURL; try url.setResourceValues(values)
         try syncDirectory(); installed = true

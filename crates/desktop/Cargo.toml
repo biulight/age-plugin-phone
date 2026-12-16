@@ -10,6 +10,12 @@ repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
 
+[features]
+# Isolated, discovery-only development builds. Never selected by a transport.
+bonjour-diagnostics = ["age-plugin-phone-platform-storage/bonjour-diagnostics"]
+# Separate opt-in for existing pairings in the macOS identity-v1 development build.
+macos-bonjour-session = ["age-plugin-phone-platform-storage/bonjour-diagnostics", "dep:socket2"]
+
 [dependencies]
 age-plugin-phone-platform-storage.workspace = true
 age-core.workspace = true
@@ -24,12 +30,18 @@ p256.workspace = true
 qrcode.workspace = true
 rand_core.workspace = true
 rqrr.workspace = true
+rxing.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 zeroize.workspace = true
 
+[dev-dependencies]
+rand_chacha.workspace = true
+
 [target.'cfg(target_os = "macos")'.dependencies]
+socket2 = { version = "0.6.5", features = ["all"], optional = true }
+age-plugin-phone-platform-storage = { workspace = true, features = ["macos-preview"] }
 age-plugin-phone-platform-keys.workspace = true
 sha2.workspace = true
 nokhwa = { workspace = true, features = ["input-avfoundation"] }

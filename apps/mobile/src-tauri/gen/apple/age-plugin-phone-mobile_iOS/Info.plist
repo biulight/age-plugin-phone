@@ -19,7 +19,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>0.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>7</string>
+	<string>8</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -52,6 +52,6 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Authorize one cryptographically bound age file-key unwrap.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Discover a paired desktop and exchange authenticated pairing or unwrap messages while the app is in the foreground.</string>
+	<string>While the app is open, computers on your local network can find Lumekey for Wi-Fi pairing and decryption. You approve each decryption on this device.</string>
 </dict>
 </plist>

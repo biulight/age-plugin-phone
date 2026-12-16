@@ -163,31 +163,80 @@ pub(crate) fn open_pairing_locator_for_cleanup(
     Ok((path, record))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
+fn is_locator_name(name: &std::ffi::OsStr) -> bool {
+    #[cfg(windows)]
+    let name = name.to_ascii_lowercase();
+    let Some(stem) = name.to_str().and_then(|s| s.strip_suffix(".cbor")) else {
+        return false;
+    };
+    let is_id = |s: &str| {
+        s.len() == 32
+            && s.bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    };
+    match stem.split_once('-') {
+        Some((identity, desktop)) => is_id(identity) && is_id(desktop),
+        None => is_id(stem),
+    }
+}
+
+/// An unused explicit output must not claim a journal, lifecycle lock or locator name.
+#[cfg(windows)]
+#[must_use]
+pub fn reserved_pairing_output(path: &Path) -> bool {
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+        return true;
+    };
+    // Compare basenames, since two spellings of the parent can alias the same directory.
+    name.to_str()
+        .is_none_or(|s| s.ends_with([' ', '.']) || s.contains(':'))
+        || is_locator_name(name)
+        || [
+            crate::setup::journal_path(parent),
+            cleanup_journal::journal_path(parent),
+            cleanup_journal::journal_lock_path(parent),
+        ]
+        .iter()
+        .any(|reserved| {
+            reserved
+                .file_name()
+                .is_some_and(|other| name.eq_ignore_ascii_case(other))
+        })
+}
+
+#[cfg(any(windows, target_os = "macos"))]
 pub(crate) fn ensure_exclusive_cleanup_target(
     root: &Path,
     locator_path: &Path,
+    desktop_id: Id,
     desktop_state: &Path,
     replay_state: &Path,
 ) -> Result<(), LocatorError> {
+    #[cfg(target_os = "macos")]
     let directory = age_plugin_phone_platform_storage::macos::Directory::open(root)
         .map_err(|_| LocatorError::Invalid)?;
-    for name in directory
+    #[cfg(target_os = "macos")]
+    let names = directory
         .child_names(4096)
-        .map_err(|_| LocatorError::Invalid)?
-    {
-        let Some(stem) = name.to_str().and_then(|name| name.strip_suffix(".cbor")) else {
-            continue;
-        };
-        let parts: Vec<_> = stem.split('-').collect();
-        if !(parts.len() == 1 || parts.len() == 2)
-            || !parts.iter().all(|part| {
-                part.len() == 32
-                    && part
-                        .bytes()
-                        .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
-            })
+        .map_err(|_| LocatorError::Invalid)?;
+    #[cfg(windows)]
+    let names = {
+        let mut names = Vec::new();
+        for entry in
+            std::fs::read_dir(checked_directory(root)?).map_err(|_| LocatorError::Storage)?
         {
+            if names.len() >= 4096 {
+                return Err(LocatorError::Invalid);
+            }
+            names.push(PathBuf::from(
+                entry.map_err(|_| LocatorError::Storage)?.file_name(),
+            ));
+        }
+        names
+    };
+    for name in names {
+        if !is_locator_name(name.as_os_str()) {
             continue;
         }
         let path = root.join(&name);
@@ -195,13 +244,21 @@ pub(crate) fn ensure_exclusive_cleanup_target(
             continue;
         }
         let (_, other) = open_pairing_locator_for_cleanup(root, &path)?;
-        if other.locator.desktop_state == desktop_state
-            || other.locator.replay_state == replay_state
+        // Windows names the TPM key set by desktop ID, independent of the
+        // metadata filename. Check both file roles as well as the key owner.
+        if other.desktop_id == desktop_id
+            || [&other.locator.desktop_state, &other.locator.replay_state]
+                .into_iter()
+                .any(|path| path == desktop_state || path == replay_state)
         {
             return Err(LocatorError::Invalid);
         }
     }
-    directory.validate().map_err(|_| LocatorError::Invalid)
+    #[cfg(target_os = "macos")]
+    directory.validate().map_err(|_| LocatorError::Invalid)?;
+    #[cfg(windows)]
+    checked_directory(root)?;
+    Ok(())
 }
 
 fn open_pairing_locator_record(
@@ -526,6 +583,65 @@ fn hex(bytes: &[u8]) -> String {
             write!(value, "{byte:02x}").expect("writing to String cannot fail");
             value
         })
+}
+
+#[cfg(all(test, any(windows, target_os = "macos")))]
+#[test]
+fn cleanup_requires_exclusive_desktop_id_and_files() {
+    let root = std::env::temp_dir().canonicalize().unwrap().join(format!(
+        "phone-locator-exclusive-{}-{}",
+        std::process::id(),
+        rand_core::RngCore::next_u64(&mut rand_core::OsRng)
+    ));
+    let root = prepare_config_root(&root).unwrap();
+    let target = PairingLocatorRecord {
+        desktop_id: [1; 16],
+        identity_id: [2; 16],
+        transcript_fingerprint: [3; 32],
+        locator: PairingLocator {
+            desktop_state: root.join("desktop.state"),
+            replay_state: root.join("replay.state"),
+            transport: TransportChoice::Auto,
+        },
+    };
+    let own = locator_path_for_record(&root, &target);
+    let check = || {
+        ensure_exclusive_cleanup_target(
+            &root,
+            &own,
+            target.desktop_id,
+            &target.locator.desktop_state,
+            &target.locator.replay_state,
+        )
+    };
+    create_private_file(&own, &encode_record(&target).unwrap()).unwrap();
+    let mut other = target.clone();
+    other.identity_id = [4; 16];
+    other.locator.desktop_state = root.join("second.state");
+    other.locator.replay_state = root.join("second-replay.state");
+    // A copied metadata file can still refer to the same hardware key set.
+    let legacy = legacy_locator_path_for_record(&root, &other);
+    create_private_file(&legacy, &encode_legacy_record(&other).unwrap()).unwrap();
+    assert_eq!(check(), Err(LocatorError::Invalid));
+    std::fs::remove_file(&legacy).unwrap();
+    other.desktop_id = [5; 16];
+    let path = locator_path_for_record(&root, &other);
+    create_private_file(&path, &encode_record(&other).unwrap()).unwrap();
+    check().unwrap();
+    std::fs::remove_file(&path).unwrap();
+    for state in [&target.locator.desktop_state, &target.locator.replay_state] {
+        let mut conflict = other.clone();
+        conflict.locator.replay_state = state.clone();
+        create_private_file(&path, &encode_record(&conflict).unwrap()).unwrap();
+        assert_eq!(check(), Err(LocatorError::Invalid));
+        std::fs::remove_file(&path).unwrap();
+    }
+    create_private_file(&path, b"invalid").unwrap();
+    assert_eq!(check(), Err(LocatorError::Invalid));
+    std::fs::remove_file(&path).unwrap();
+    std::fs::remove_file(&own).unwrap();
+    check().unwrap();
+    std::fs::remove_dir(&root).unwrap();
 }
 
 #[cfg(all(test, unix))]
