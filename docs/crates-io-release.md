@@ -75,12 +75,23 @@ Both modes require `biulight/age-plugin-phone`, `refs/heads/main`, a protected
 workflow dispatch SHA and actual clean checkout, and `expected_version` equal to
 the workspace/mobile versions and all exact internal constraints. No tags,
 `codex/alpha.*` branches, forks, PR events, `workflow_run` or
-`pull_request_target` are accepted. The full **push CI run for that exact SHA**
-must be completed with conclusion `success`: the gate checks the numeric workflow
-identity resolved from `ci.yml`, its active path, both repository identities,
-head branch/SHA, event and whole-run conclusion. It chooses the newest run for
-that SHA, so an older successful run/job cannot hide a later failure or rerun.
-The current CI still includes all platforms, mobile builds and interoperability.
+`pull_request_target` are accepted. The latest `main` push run for this exact SHA
+must succeed. A green documentation-only run is sufficient for documentation
+changes at merge time but cannot authorize a release.
+
+The [release gate](../scripts/release/gates.py) checks the active `ci.yml`
+workflow ID and path, both repositories, event, branch, commit and completed
+run conclusion. It requires successful jobs from that run for classification,
+all three Rust and acceptance-tooling platforms, mobile, iOS, reproducible
+inputs, release automation, both client pairs, their aggregate and `CI Gate`.
+Update `FULL_CI_JOBS` alongside any job or matrix name changes.
+
+If the push ran only documentation checks, use **Actions → CI → Run workflow**
+on `main` with `expected_commit` set to the full candidate SHA. This runs both
+sets of checks without deploying the site. The newest such full run after
+the push takes precedence. An incomplete, cancelled or failed run blocks
+release. A manual run cannot substitute for a missing or failed push.
+Signing, promotion, crates.io preflight and publication share this check.
 
 The workflow-wide `crates-io-release` concurrency group serializes all versions,
 all modes and the entire four-package chain, with `cancel-in-progress: false`.
@@ -93,7 +104,7 @@ Environment are external security boundaries, not something this script creates.
 An authorized repository/crate administrator must configure these items; this
 implementation does not change remote settings:
 
-1. Protect `main` in **biulight/age-plugin-phone**. Require the full CI checks,
+1. Protect `main` in **biulight/age-plugin-phone**. Require [CI Gate](documentation-maintenance.md#ci-and-branch-protection),
    restrict direct pushes/bypasses and review changes to the release workflow/scripts.
    For the current sole-maintainer setup, do not require another person's PR
    approval; inspect the diff and CI results yourself before merging.
@@ -151,7 +162,7 @@ through the official repository's GitHub API on that date:
 
 ## Dispatch a preflight
 
-After the candidate is merged into protected `main` and its full push CI passes,
+After the candidate is merged into protected `main` and its [full CI](#workflow-and-trust-boundary) passes,
 use Actions → **Publish crates.io packages** → Run workflow, select **main**,
 and enter its exact SHA and current version. Leave `mode=preflight` (the default).
 The preflight job has only read permissions, no Environment, no OIDC permission

@@ -1,22 +1,29 @@
 name: Documentation
 
 on:
-  pull_request:
-    paths: ['docs/manual/**', 'website/**', '.github/workflows/docs.yml']
-  push:
-    branches: [main]
-    paths: ['docs/manual/**', 'website/**', '.github/workflows/docs.yml']
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Deploy when running on main
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: docs-${{ github.ref }}
+  group: docs-${{ (inputs.publish || github.event_name == 'pull_request') && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   build:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,12 +44,12 @@ jobs:
       - run: pnpm build
         working-directory: website
       - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: inputs.publish && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: website/build
 
       - name: Upload server deployment artifact
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.SERVER_DEPLOY_ENABLED == 'true'
+        if: inputs.publish && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.SERVER_DEPLOY_ENABLED == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: docs-server
@@ -51,7 +58,7 @@ jobs:
           retention-days: 1
 
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: inputs.publish && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -65,7 +72,7 @@ jobs:
         id: deployment
 
   deploy-server:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.SERVER_DEPLOY_ENABLED == 'true'
+    if: inputs.publish && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.SERVER_DEPLOY_ENABLED == 'true'
     needs: build
     runs-on: ubuntu-latest
     environment:

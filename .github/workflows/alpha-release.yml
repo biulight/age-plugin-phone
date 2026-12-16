@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       expected_commit:
-        description: Full protected main SHA with successful push CI
+        description: Full protected main SHA with successful full CI
         required: true
         type: string
       acceptance_only:

@@ -13,6 +13,18 @@ CI_PATH = '.github/workflows/ci.yml'
 RELEASE_PATH = '.github/workflows/crates-release.yml'
 SIGNING_PATH = '.github/workflows/alpha-release.yml'
 
+# Exact GitHub job names, including each matrix cell. A green docs run also
+# has a CI Gate but cannot supply this evidence.
+FULL_CI_JOBS = {
+    f'{job} ({os_name}-latest)' for job in ('rust', 'acceptance-tooling')
+    for os_name in ('ubuntu', 'windows', 'macos')
+} | {
+    'changes', 'mobile', 'ios', 'reproducible-inputs', 'release-automation',
+    'age 1.3.1 and rage 0.12.1 interoperability',
+    'age 1.4.0 and rage 0.13.0 interoperability',
+    'released-client-interoperability', 'CI Gate',
+}
+
 
 class Stop(Exception):
     """Only fixed, credential-free diagnostic codes cross the logging boundary."""
@@ -73,14 +85,36 @@ def validate_run(run, workflow, sha, event, path):
 
 def ci_gate(api, sha):
     workflow = api.get('/actions/workflows/ci.yml')
-    runs = api.pages('/actions/workflows/ci.yml/runs?head_sha=' + sha + '&branch=main&event=push', 'workflow_runs')
-    require(bool(runs), 'ci-missing')
-    # Latest run for this exact SHA: an old success cannot hide a newer failure/rerun.
-    run = api.get('/actions/runs/' + str(max(runs, key=lambda r: r['id'])['id']))
-    validate_run(run, workflow, sha, 'push', CI_PATH)
-    require(run['status'] == 'completed' and run['conclusion'] == 'success', 'ci-not-successful')
+    path = '/actions/workflows/ci.yml/runs?head_sha=' + sha + '&branch=main&event='
+
+    def latest(event):
+        runs = api.pages(path + event, 'workflow_runs')
+        return max((r['id'] for r in runs), default=0)
+
+    def successful(run_id, event):
+        run = api.get(f'/actions/runs/{run_id}')
+        validate_run(run, workflow, sha, event, CI_PATH)
+        require(run['id'] == run_id and run['status'] == 'completed'
+                and run['conclusion'] == 'success', 'ci-not-successful')
+        return run
+
+    # A manual full run can supplement a green docs push, never mask a failed push.
+    push = latest('push')
+    require(push, 'ci-missing')
+    run = successful(push, 'push')
+    manual = latest('workflow_dispatch')
+    if manual > push:
+        run = successful(manual, 'workflow_dispatch')
+
+    jobs = api.pages(f"/actions/runs/{run['id']}/jobs?filter=latest", 'jobs')
+    evidence = [job for job in jobs if job['name'] in FULL_CI_JOBS]
+    require({job['name'] for job in evidence} == FULL_CI_JOBS
+            and len(evidence) == len(FULL_CI_JOBS)
+            and all(job.get('run_id') == run['id'] and job.get('head_sha') == sha
+                    and job['status'] == 'completed' and job['conclusion'] == 'success'
+                    for job in evidence), 'ci-incomplete')
     return {'run_id': run['id'], 'attempt': run['run_attempt'], 'workflow_id': workflow['id'],
-            'head_sha': sha, 'event': 'push', 'conclusion': 'success'}
+            'head_sha': sha, 'event': run['event'], 'conclusion': 'success'}
 
 
 def candidate_gate(sha, actual, version, expected_version, context, protected):

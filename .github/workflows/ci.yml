@@ -2,6 +2,12 @@ name: CI
 
 on:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        description: Full current main SHA to verify for release
+        required: true
+        type: string
   push:
     branches: [main, 'codex/alpha.*', 'codex/beta.*']
 
@@ -9,7 +15,33 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      scope: ${{ steps.classify.outputs.scope }}
+      site: ${{ steps.classify.outputs.site }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: classify
+        run: python3 scripts/ci_scope.py
+
+  documentation:
+    needs: changes
+    if: needs.changes.outputs.scope != 'full'
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    with:
+      publish: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.site == 'true' }}
+
   acceptance-tooling:
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs'
     # Synthetic fixtures only; never run phone acceptance drivers here.
     strategy:
       fail-fast: false
@@ -44,6 +76,8 @@ jobs:
           if-no-files-found: warn
 
   rust:
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs'
     strategy:
       fail-fast: false
       matrix:
@@ -153,6 +187,8 @@ jobs:
           path: ${{ runner.temp }}/phone-registry-full/install/bin/age-plugin-phone
 
   mobile:
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -208,6 +244,8 @@ jobs:
         run: ./gradlew :tauri-plugin-phone-identity:testDebugUnitTest --no-daemon
 
   ios:
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -245,6 +283,8 @@ jobs:
         run: bun run tauri ios build --debug --target aarch64-sim --no-sign --ci
 
   reproducible-inputs:
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -257,6 +297,8 @@ jobs:
           scripts/check-release-version.sh
 
   release-automation:
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -268,12 +310,15 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: python3 -m unittest discover -s scripts/release -p 'test_*.py' -v
+      - name: Exercise change classification and CI Gate
+        run: python3 -B scripts/test_ci_scope.py
       - name: Statically lint GitHub Actions workflows
         uses: docker://rhysd/actionlint:1.7.9
 
   client-matrix:
     name: age ${{ matrix.age }} and rage ${{ matrix.rage }} interoperability
-    needs: rust
+    needs: [changes, rust]
+    if: needs.changes.outputs.scope != 'docs'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -334,11 +379,26 @@ jobs:
             cargo test --locked -p age-plugin-phone-core --test p256tag native_client -- --ignored
 
   released-client-interoperability:
-    needs: client-matrix
-    if: ${{ always() }}
+    needs: [changes, client-matrix]
+    if: always() && needs.changes.outputs.scope != 'docs'
     runs-on: ubuntu-latest
     steps:
       - name: Require all client versions to pass
         env:
           MATRIX_RESULT: ${{ needs.client-matrix.result }}
         run: test "$MATRIX_RESULT" = success
+
+  gate:
+    name: CI Gate
+    if: always()
+    needs: [changes, documentation, acceptance-tooling, rust, mobile, ios,
+            reproducible-inputs, release-automation, client-matrix, released-client-interoperability]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require the selected checks to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 scripts/ci_scope.py verify
