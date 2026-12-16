@@ -10,7 +10,7 @@ def main():
     version = subprocess.check_output(['scripts/check-release-version.sh'], text=True).strip()
     ci = dispatch_gate(GitHub(), os.environ['EXPECTED_COMMIT'], sha, version,
                        os.environ.get('RELEASE_VERSION', version))
-    print(f"Verified main push CI {ci['run_id']} attempt {ci['attempt']} for {sha}")
+    print(f"Verified full main {ci['event']} CI {ci['run_id']} attempt {ci['attempt']} for {sha}")
 
 
 if __name__ == '__main__':

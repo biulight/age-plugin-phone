@@ -9,8 +9,10 @@ The workflow uses two protected GitHub environments. `alpha-release` contains th
 configuration and is used only by the Windows and Android signing jobs. `alpha-release-publish`
 has the same required-reviewer protection but **no signing secrets or variables**; it is used only
 to promote a physically verified candidate. Configure both environments before dispatching a
-candidate. Both signing modes require a protected `main` dispatch and successful
-push CI for the exact checkout.
+candidate. Both signing modes require a protected `main` dispatch and
+[successful full CI for the exact checkout](crates-io-release.md#workflow-and-trust-boundary).
+If the successful push checked only documentation, dispatch **CI** on `main`
+with that full `expected_commit` and wait for all platform checks before signing.
 
 ## Signed Android acceptance build
 
@@ -238,7 +240,7 @@ GitHub prerelease and all four crates. Keep `main` at that commit until publicat
 finishes. Do not carry over artifacts or device results from another build.
 
 1. Prepare the version and user-facing `docs/releases/vVERSION.md` on `dev`.
-   Merge into protected `main` and wait for the full push CI workflow to succeed.
+   Merge into protected `main` and verify full CI for that commit.
    Record the resulting `main` SHA. Run the [registry preflight](crates-io-release.md#dispatch-a-preflight)
    with that SHA and version before publication.
 2. On `main`, manually dispatch `Publish test-signed prerelease`, supplying the
@@ -252,7 +254,7 @@ finishes. Do not carry over artifacts or device results from another build.
    certificate identities, label the Windows package test-signed, and complete the applicable
    [device checks](#device-checks-by-release-scope) against those exact packages.
 5. Only after the physical regression passes, approve `alpha-release-publish`. That job has only
-   `contents: write` and `actions: read`. It rechecks the candidate commit, full push CI,
+   `contents: write` and `actions: read`. It rechecks the candidate commit, full CI,
    version, run/attempt agreement, APK/ZIP hashes, certificate fingerprints,
    ZIP integrity, the executable hash and the Windows in-memory private-root-only
    trust record. It then creates the annotated `vVERSION` tag,

@@ -204,14 +204,60 @@ class Gates(unittest.TestCase):
             with self.assertRaises(gates.Stop):
                 gates.candidate_gate(SHA, SHA, VERSION, VERSION, dict(self.context, **{key: value}), True)
 
-    def api(self, run):
+    def jobs(self, run):
+        return [dict(name=name, run_id=run['id'], head_sha=SHA, status='completed', conclusion='success')
+                for name in gates.FULL_CI_JOBS]
+
+    def api(self, run, *, manual=None, jobs=None):
         class API:
             def get(_, path):
-                return self.workflow if path.endswith('ci.yml') else run
+                if path.endswith('ci.yml'):
+                    return self.workflow
+                if manual and path == f"/actions/runs/{manual['id']}":
+                    return manual
+                return run
 
             def pages(_, path, key):
+                if key == 'jobs':
+                    newest = max(run['id'], manual['id'] if manual else 0)
+                    self.assertEqual(path, f'/actions/runs/{newest}/jobs?filter=latest')
+                    return self.jobs(run) if jobs is None else jobs
+                if path.endswith('&event=workflow_dispatch'):
+                    return [manual] if manual else []
                 return [self.run, run]
         return API()
+
+    def test_full_job_evidence(self):
+        for name in gates.FULL_CI_JOBS:
+            jobs = self.jobs(self.run)
+            item = next(job for job in jobs if job['name'] == name)
+            for key, value in [('conclusion', 'skipped'), ('conclusion', 'failure'),
+                               ('conclusion', 'cancelled'), ('status', 'queued'),
+                               ('head_sha', 'b' * 40), ('run_id', 2)]:
+                with self.subTest(job=name, key=key, value=value), patch.dict(item, {key: value}), \
+                        self.assertRaisesRegex(gates.Stop, 'ci-incomplete'):
+                    gates.ci_gate(self.api(self.run, jobs=jobs), SHA)
+            for altered in [jobs + [item], [j for j in jobs if j != item]]:
+                with self.assertRaisesRegex(gates.Stop, 'ci-incomplete'):
+                    gates.ci_gate(self.api(self.run, jobs=altered), SHA)
+
+    def test_docs_push_requires_newer_full_main_run(self):
+        docs = [j for j in self.jobs(self.run) if j['name'] in ('CI Gate', 'changes')]
+        docs.append(dict(docs[0], name='documentation / build'))
+        with self.assertRaisesRegex(gates.Stop, 'ci-incomplete'):
+            gates.ci_gate(self.api(self.run, jobs=docs), SHA)
+        manual = dict(self.run, id=2, event='workflow_dispatch', run_attempt=2)
+        jobs = self.jobs(manual)
+        result = gates.ci_gate(self.api(self.run, manual=manual, jobs=jobs), SHA)
+        self.assertEqual((result['run_id'], result['event'], result['attempt']), (2, 'workflow_dispatch', 2))
+        for key, value in [('event', 'pull_request'), ('head_sha', 'b' * 40), ('head_branch', 'dev'),
+                           ('status', 'in_progress'), ('conclusion', 'cancelled'), ('workflow_id', 0)]:
+            with self.subTest(key=key), patch.dict(manual, {key: value}), self.assertRaises(gates.Stop):
+                gates.ci_gate(self.api(self.run, manual=manual, jobs=jobs), SHA)
+        with self.assertRaisesRegex(gates.Stop, 'ci-incomplete'):
+            gates.ci_gate(self.api(self.run, manual=manual, jobs=docs), SHA)
+        with self.assertRaisesRegex(gates.Stop, 'ci-not-successful'):
+            gates.ci_gate(self.api(dict(self.run, conclusion='failure'), manual=manual, jobs=jobs), SHA)
 
     def test_entire_ci_success_and_wrong_sources(self):
         self.assertEqual(gates.ci_gate(self.api(self.run), SHA)['run_id'], 1)
@@ -241,15 +287,18 @@ class Gates(unittest.TestCase):
         with patch.dict(os.environ, env, clear=True), \
                 patch('subprocess.check_output', side_effect=lambda cmd, **kw: SHA if cmd[0] == 'git' else VERSION), \
                 patch.object(gates.GitHub, 'get', side_effect=responses.__getitem__), \
-                patch.object(gates.GitHub, 'pages', return_value=[self.run]) as pages:
+                patch.object(gates.GitHub, 'pages', side_effect=self.api(self.run).pages) as pages:
             check_signing.main()
-            self.assertIn('head_sha=' + SHA + '&branch=main&event=push', pages.call_args.args[0])
+            self.assertIn('head_sha=' + SHA + '&branch=main&event=push', pages.call_args_list[0].args[0])
             for key, value in [('GITHUB_REF', 'refs/heads/codex/beta.4-candidate'),
                                ('EXPECTED_COMMIT', 'b' * 40), ('RELEASE_VERSION', '1.0.0')]:
                 with patch.dict(os.environ, {key: value}), self.assertRaises(gates.Stop):
                     check_signing.main()
             with patch.dict(responses['/branches/main']['commit'], sha='b' * 40), \
                     self.assertRaisesRegex(gates.Stop, 'main-moved'):
+                check_signing.main()
+            with patch.object(gates.GitHub, 'pages', side_effect=self.api(self.run, jobs=[]).pages), \
+                    self.assertRaisesRegex(gates.Stop, 'ci-incomplete'):
                 check_signing.main()
             self.run['conclusion'] = 'failure'
             with self.assertRaisesRegex(gates.Stop, 'ci-not-successful'):

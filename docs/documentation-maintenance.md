@@ -40,11 +40,41 @@ The site uses `/age-plugin-phone/` for English and `/age-plugin-phone/zh-Hans/`
 for Chinese. Builds reject broken internal links. Inspect both homepages, a quick
 start, the command reference, language switching and mobile navigation.
 
+## CI and branch protection
+
+[CI](../.github/workflows/ci.yml) checks pull requests and pushes to `main`
+and the existing candidate branches. [Change classification](../scripts/ci_scope.py)
+uses the full Git diff, including deletions and both paths of a rename.
+
+- The lightweight path accepts only `README.md`, `SECURITY.md`, `CHANGELOG.md`,
+  `docs/roadmap.md`, manual pages and category metadata, localized pages and
+  translations, and supported images under `website/static/img/age-plugin-phone/`.
+  It checks the changed repository Markdown for whitespace errors and runs
+  locale parity, TypeScript and both site builds.
+- Other paths require full CI. A mixed change also builds the documentation.
+  Protocol baselines, files packaged with the Windows ZIP or crates, workflow
+  definitions, scripts and lockfiles must stay outside the lightweight path.
+  An unavailable or empty diff selects both sets of checks.
+- `CI Gate` runs after the selected checks. Missing results, unexpected skips,
+  failures and cancellations block it. Check the classifier and gate locally
+  with `python3 -B scripts/test_ci_scope.py` and lint workflows with `actionlint`.
+
+When migrating branch protection, first run a full PR with the new workflow
+under the existing requirements. Verify `CI Gate` is reported by GitHub Actions
+and that a failed required task blocks it. After separate approval, replace the
+individual required job names with `CI Gate` from GitHub Actions and keep the
+up-to-date branch requirement. Until then a docs-only PR may wait for the old
+matrix names. Verify a docs-only PR after the switch. Review changes to the
+workflow and classifier as part of the protected build process.
+
 ## Publication
 
-The Documentation workflow builds pull requests and publishes `main` through
-GitHub Pages. Enable Pages with **GitHub Actions** as its build source before the
-first deployment. A manual dispatch from another branch builds but never deploys.
+CI calls the [Documentation workflow](../.github/workflows/docs.yml) once when
+documentation checks are needed. Only a `main` push changing the manual, website
+or documentation workflow requests automatic publication. Manual Documentation
+runs on `main` deploy by default. Clear `publish` for validation only. Runs on
+other branches, pull requests and manual full CI runs never deploy.
+Enable Pages with **GitHub Actions** as its build source before the first deployment.
 The intended URLs are `https://biulight.github.io/age-plugin-phone/` and its
 `zh-Hans/` counterpart. Verify the deployed URLs before changing the blog portal
 from repository-manual links to hosted links. Do not claim a site is live from a
