@@ -38,6 +38,15 @@ jobs:
       id-token: write
     with:
       publish: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.site == 'true' }}
+    secrets:
+      SERVER_SSH_KEY: >-
+        ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+            needs.changes.outputs.site == 'true' && vars.SERVER_DEPLOY_ENABLED == 'true' &&
+            secrets.SERVER_SSH_KEY || '' }}
+      SERVER_KNOWN_HOSTS: >-
+        ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+            needs.changes.outputs.site == 'true' && vars.SERVER_DEPLOY_ENABLED == 'true' &&
+            secrets.SERVER_KNOWN_HOSTS || '' }}
 
   acceptance-tooling:
     needs: changes
