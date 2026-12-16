@@ -27,7 +27,7 @@ Additional D5 consumers:
 | --- | --- | --- |
 | [phone-v2-envelope.json](../../crates/core/test-vectors/phone-v2-envelope.json) | Complete paired phone-v2 stanza, private selector, signed request/digest and signed encrypted response/file key | Rust `protocol_conformance`; Kotlin `OfflineEnvelopeCryptoTest`; Swift production conformance harness |
 | [public-identity-stub-v2.json](../../crates/core/test-vectors/public-identity-stub-v2.json) | Canonical CBOR, uppercase plugin identity, identity-file text and derived phone/tag recipients, linked to the existing pairing transcript | Desktop `public_stub_vector` example checks its production serializer/parser; independent Python schema/Bech32 checker |
-| [protocol-rejections-v2.json](../../crates/core/test-vectors/protocol-rejections-v2.json) | 39 named reject cases: version/suite/type, extra/trailing/nonminimal fields, high-S, reused roles, wrong bindings, malformed supported stanza and response ciphertext tampering | Rust/Kotlin: all 39; Swift: the 18 inbound offer/request cases |
+| [protocol-rejections-v2.json](../../crates/core/test-vectors/protocol-rejections-v2.json) | 39 cases covering version/suite/type, extra/trailing/nonminimal fields, high-S, reused roles, wrong bindings, malformed supported stanza and response ciphertext tampering | Rust and Kotlin check all 39. Swift checks 27 cases covering offers, pairing responses and unwrap requests. |
 
 The offline-envelope fixture's v2 refers to the envelope, not its embedded stanza. Rust also has
 `v2_two_argument_stanza_round_trips_canonically`, and now consumes the complete
@@ -47,14 +47,14 @@ test integers beyond host-language ranges; they are not allowed on the protocol 
 
 ## D5 scope and reproduction
 
-The Swift phone receives pairing offers and unwrap requests; it generates pairing responses and
-unwrap responses. Its harness compiles the actual production files, checks all fixed signatures,
-offer/request digests and full pairing fingerprint, opens legacy/phone-v2/tag stanzas using the
-production post-ECDH primitives, and compares generated response payload/ciphertext bytes to all
-three envelope fixtures. It does not introduce an unused mobile desktop-response decoder.
-Rust/Kotlin check response rejection and opening; Swift checks its outbound construction against
-those independently consumed bytes. Hardware wrappers still obtain native identity agreement and
-Secure Enclave signatures; no production software-key fallback or cached authorization is added.
+The Swift phone verifies the signed offer and its own signed pairing response before
+presenting the fingerprint. The [production conformance harness](../../scripts/fixtures/ios-protocol-conformance.swift)
+checks the full fingerprint, all six pairs of long-term key roles, the offer digest and
+the binding to the local phone identity. It also checks the request digest, opens legacy,
+phone-v2 and both tagged stanzas with the production post-ECDH primitives, and compares
+the generated response payload and ciphertext against all four envelope fixtures.
+Rust and Kotlin cover unwrap response rejection and opening. The Swift harness uses
+public fixtures. Hardware signing and fresh native verification require device tests.
 
 Run from the repository root:
 

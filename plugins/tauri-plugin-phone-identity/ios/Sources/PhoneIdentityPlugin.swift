@@ -274,9 +274,9 @@ final class PhoneIdentityPlugin: Plugin {
                     var message = pair.0; defer { message.resetBytes(in: 0..<message.count) }
                     do {
                         let offer = try OfflineEnvelopeCrypto.verifyPairingOffer(message)
-                        let response = try OfflineEnvelopeCrypto.createPairingResponse(offer: offer, identity: metadata, signingKey: self.identity.signingKey())
-                        let fingerprint = OfflineEnvelopeCrypto.pairingFingerprint(offer, response).hex
-                        let frames = try QRFraming.fragment(response.encoded)
+                        let transcript = try OfflineEnvelopeCrypto.createPairingTranscript(offer: offer, identity: metadata, signingKey: self.identity.signingKey())
+                        let fingerprint = transcript.fingerprint.hex
+                        let frames = try QRFraming.fragment(transcript.response)
                         DispatchQueue.main.async {
                             let language = PresentationLanguage.current
                             self.presentResponse(
@@ -285,7 +285,7 @@ final class PhoneIdentityPlugin: Plugin {
                             ) { accepted in
                                 guard accepted == .completed else { self.finishPairing(invoke, label: offer.desktopLabel, fingerprint: fingerprint, error: "user_cancelled"); return }
                                 do {
-                                    _ = try self.pairings.create(offer: offer, response: response, nowUnix: try ProtocolBounds.unixTime())
+                                    _ = try self.pairings.create(transcript: transcript, nowUnix: try ProtocolBounds.unixTime())
                                     self.finishPairing(invoke, label: offer.desktopLabel, fingerprint: fingerprint, error: nil)
                                 } catch { self.finishPairing(invoke, label: offer.desktopLabel, fingerprint: fingerprint, error: self.errorCategory(error)) }
                             }
@@ -634,9 +634,9 @@ final class PhoneIdentityPlugin: Plugin {
             do {
                 guard self.wifiPairingIsActive(token) else { session.close(); return }
                 let offer = try OfflineEnvelopeCrypto.verifyPairingOffer(message)
-                let response = try OfflineEnvelopeCrypto.createPairingResponse(offer: offer, identity: metadata, signingKey: self.identity.signingKey())
-                let fingerprint = OfflineEnvelopeCrypto.pairingFingerprint(offer, response).hex
-                session.sendResponse(response.encoded) { result in
+                let transcript = try OfflineEnvelopeCrypto.createPairingTranscript(offer: offer, identity: metadata, signingKey: self.identity.signingKey())
+                let fingerprint = transcript.fingerprint.hex
+                session.sendResponse(transcript.response) { result in
                     switch result {
                     case .failure(let error): self.finishWifiPairing(token, error: self.errorCategory(error))
                     case .success:
@@ -663,7 +663,7 @@ final class PhoneIdentityPlugin: Plugin {
                             }
                             guard self.wifiPairingIsActive(token) else { return }
                             do {
-                                _ = try self.pairings.create(offer: offer, response: response, nowUnix: try ProtocolBounds.unixTime())
+                                _ = try self.pairings.create(transcript: transcript, nowUnix: try ProtocolBounds.unixTime())
                                 self.finishWifiPairing(token, label: offer.desktopLabel, fingerprint: fingerprint, error: nil)
                             } catch { self.finishWifiPairing(token, error: self.errorCategory(error)) }
                         }

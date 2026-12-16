@@ -13,6 +13,7 @@ import Foundation
 struct IdentityPublicMetadata {
     let identityId: Data
     let recipient: String
+    let identityPublicKey: Data
     let signingPublicKey: Data
 }
 

@@ -55,21 +55,17 @@ final class PairingStateStore {
         var mutableRoot = root; try? mutableRoot.setResourceValues(values)
     }
 
-    func create(offer: VerifiedPairingOffer, response: VerifiedPairingResponse, nowUnix: UInt64) throws -> String {
+    func create(transcript: VerifiedPairingTranscript, nowUnix: UInt64) throws -> String {
         try queue.sync {
-            let desktopSigning = try TaggedRecipientCrypto.compressedSigning(offer.desktopSigningPublicKey)
-            let desktopSelection = try RecipientEncoding.compressed(offer.desktopSelectionPublicKey)
-            let phoneSigning = try TaggedRecipientCrypto.compressedSigning(response.phoneSigningPublicKey)
-            guard response.offerDigest == offer.digest,
-                  desktopSigning.count == 33, desktopSelection.count == 33, phoneSigning.count == 33 else {
-                throw PairingStoreError.malformed
-            }
+            let offer = transcript.offer
+            let identity = transcript.identity
             let record = PairingRecord(
-                desktopId: offer.desktopId, identityId: response.identityId,
-                desktopLabel: offer.desktopLabel, recipient: response.recipient,
-                desktopSigningPublicKey: desktopSigning, desktopSelectionPublicKey: desktopSelection,
-                phoneSigningPublicKey: phoneSigning, offerDigest: offer.digest,
-                transcriptFingerprint: OfflineEnvelopeCrypto.pairingFingerprint(offer, response)
+                desktopId: offer.desktopId, identityId: identity.identityId,
+                desktopLabel: offer.desktopLabel, recipient: identity.recipient,
+                desktopSigningPublicKey: try TaggedRecipientCrypto.compressedSigning(offer.desktopSigningPublicKey),
+                desktopSelectionPublicKey: try RecipientEncoding.compressed(offer.desktopSelectionPublicKey),
+                phoneSigningPublicKey: identity.signingPublicKey, offerDigest: offer.digest,
+                transcriptFingerprint: transcript.fingerprint
             )
             let url = stateURL(desktopId: record.desktopId, identityId: record.identityId)
             return try withLock(for: url) {
