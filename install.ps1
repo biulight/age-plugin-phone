@@ -83,8 +83,23 @@
         return $hashes
     }
 
+    function Get-PhoneSha256([string]$path) {
+        # Use the same streaming API on Windows PowerShell 5.1 and PowerShell 7.
+        $sha256 = [Security.Cryptography.SHA256]::Create()
+        try {
+            $stream = [IO.File]::OpenRead($path)
+            try {
+                return [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '').ToLowerInvariant()
+            } finally {
+                $stream.Dispose()
+            }
+        } finally {
+            $sha256.Dispose()
+        }
+    }
+
     function Confirm-PhoneHash($path, $expected) {
-        if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $expected) {
+        if ((Get-PhoneSha256 $path) -cne $expected) {
             throw "SHA-256 mismatch for $([IO.Path]::GetFileName($path))."
         }
     }
@@ -119,7 +134,7 @@
         if ([IO.File]::GetAttributes($target) -band [IO.FileAttributes]::ReparsePoint) {
             throw 'Refusing to replace a linked executable.'
         }
-        if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -eq $hashes[$exe]) { return }
+        if ((Get-PhoneSha256 $target) -ceq $hashes[$exe]) { return }
 
         # Stage and back up on the same volume. Never delete the working copy first.
         $backup = "$target.$([Guid]::NewGuid()).bak"

@@ -195,6 +195,16 @@ class Installer(unittest.TestCase):
         self.package(STABLE)
         self.install(embedded=STABLE)
 
+    def test_upgrade_and_integrity_without_get_filehash(self):
+        # Windows PowerShell 5.1 may not resolve Get-FileHash in the caller's session.
+        (self.root / 'run.ps1').write_text("function Get-FileHash { throw 'Get-FileHash unavailable' }\n" + WRAPPER)
+        self.existing()
+        self.install()
+        self.install(fail_replace=True)  # An identical executable must not be replaced.
+        self.archive.write_bytes(b'corrupt archive')
+        self.install(error='SHA-256 mismatch')
+        self.assertFalse((self.root / 'executed').exists())
+
     def test_override_conflict_and_path_precedence(self):
         self.directory = self.root / "Custom 'bin' [1]"
         other = self.root / 'other'
