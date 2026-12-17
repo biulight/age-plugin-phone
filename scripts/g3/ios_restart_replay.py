@@ -176,20 +176,23 @@ def expect_close(peer, timeout):
         return "reset"
 
 
-def replay(phone, frame, fresh, expiry, deadline):
+def replay(phone, frame, fresh, expiry, deadline, *, delivery=None):
     outer = bytearray(frame[:28])
     if fresh:
         outer[8:24] = secrets.token_bytes(16)
         require(outer[8:24] != frame[8:24], "session-collision")
     # Each attempt sends exactly once, preserving the signed body even in the fresh frame.
-    with socket.create_connection((phone, PORT), timeout=5) as peer:
+    with socket.create_connection((phone, PORT), timeout=min(5, remaining(expiry, deadline))) as peer:
         left = remaining(expiry, deadline)
         peer.settimeout(min(5, left))
         sent = utc()
         peer.sendall(outer)
+        peer.settimeout(min(5, remaining(expiry, deadline)))
         peer.sendall(memoryview(frame)[28:])
         outcome = expect_close(peer, min(10, remaining(expiry, deadline)))
         remaining(expiry, deadline)
+    if delivery is not None:
+        delivery(outer[8:24])
     return {"mode": "fresh" if fresh else "identical", "sent_utc": sent,
             "seconds_remaining_at_send": left, "peer_result": outcome}
 
@@ -244,15 +247,27 @@ def bind_inputs(args):
     return {k: file_hash(getattr(args, k)) for k in ("plugin", "ipa", "age", "ciphertext", "identity")}
 
 
-@contextlib.contextmanager
 def cancelled_request(args, report):
+    def cancel(peer, expiry, deadline):
+        digest = report["request_digest"]
+        observe(report, "cancel", f"Verify phone prompt {digest[:16]}, then cancel it.")
+        report["cancel_peer"] = expect_close(peer, min(10, remaining(expiry, deadline)))
+
+    return interrupted_request(args, report, decrypt, cancel)
+
+
+@contextlib.contextmanager
+def interrupted_request(args, report, launch, interrupt, *, check_source=None):
+    """Hold one locally generated test request in memory through the restart check."""
     frame = None
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+            if sys.platform == "win32":
+                listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
             listener.bind((args.local, PORT))
             listener.listen(1)
             listener.settimeout(20)
-            with decrypt(args, args.local) as child:
+            with launch(args, args.local) as child:
                 client, addr = listener.accept()
                 with client:
                     listener.close()
@@ -260,16 +275,23 @@ def cancelled_request(args, report):
                     frame = capture(client)
                     expiry, digest = request_info(frame, args.mode)
                     deadline = time.monotonic() + (expiry - time.time())
+                    if check_source is not None:
+                        check_source(child, digest)
                     remaining(expiry, deadline)
                     report.update(request_digest=digest, expires_unix=expiry)
                     with socket.create_connection((args.phone, PORT), timeout=5) as peer:
                         peer.sendall(frame)
-                        observe(report, "cancel", f"Verify phone prompt {digest[:16]}, then cancel it.")
-                        report["cancel_peer"] = expect_close(peer, min(10, remaining(expiry, deadline)))
+                        observed_deadline = interrupt(peer, expiry, deadline)
+                        if observed_deadline is not None:
+                            deadline = min(deadline, observed_deadline)
                         remaining(expiry, deadline)
-                    require(child.poll() is None, "desktop-ended-before-cancel-confirmation")
-                data, _ = child.communicate(timeout=10)
-                require(child.returncode != 0 and not data, "cancelled-decrypt-produced-output")
+                    require(child.poll() is None, "desktop-ended-before-interruption-confirmation")
+                data, diagnostics = child.communicate(timeout=10)
+                if check_source is not None:
+                    check_source(child, digest, diagnostics)
+                    del diagnostics
+                    report["plugin_fingerprint_matched"] = True
+                require(child.returncode != 0 and not data, "interrupted-decrypt-produced-output")
         yield frame, expiry, deadline
     finally:
         if frame is not None:

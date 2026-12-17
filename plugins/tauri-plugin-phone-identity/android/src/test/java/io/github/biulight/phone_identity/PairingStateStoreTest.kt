@@ -42,6 +42,8 @@ class PairingStateStoreTest {
         }
         OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), store, now())
         store.close()
+        val stateFile = stateFiles(root).single()
+        val consumed = stateFile.readBytes()
 
         val reopened = PairingStateStore.openAt(
             root,
@@ -50,13 +52,54 @@ class PairingStateStoreTest {
             JvmDurableFileOperations,
         )
         assertArrayEquals(record.offerDigest, reopened.pairingRecord().offerDigest)
-        assertCategory(PairingStateStore.Category.REPLAY) {
-            OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), reopened, now())
+        // A verification timeout leaves the signed request valid. Repeated deliveries must
+        // hit the durable replay check, including the final valid Unix second.
+        for (at in listOf(now(), now() + 60, expires())) {
+            assertCategory(PairingStateStore.Category.REPLAY) {
+                OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), reopened, at)
+            }
+            assertArrayEquals(consumed, stateFile.readBytes())
         }
+        assertThrows(OfflineEnvelopeCrypto.ProtocolException::class.java) {
+            OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), reopened, expires() + 1)
+        }
+        assertArrayEquals(consumed, stateFile.readBytes())
         reopened.deleteState()
         reopened.close()
         assertCategory(PairingStateStore.Category.MISSING) {
             PairingStateStore.openAt(root, record.desktopId, record.identityId, JvmDurableFileOperations)
+        }
+    }
+
+    @Test
+    fun localReplayNoticeBindsTheSignedBytesAndDeliveryAndExpires() {
+        val root = temporary.newFolder()
+        val record = record()
+        val message = request()
+        val frameId = ByteArray(16) { it.toByte() }
+        PairingStateStore.createAt(root, record, now(), 2, JvmDurableFileOperations).use {
+            OfflineEnvelopeCrypto.verifyRequestAndConsume(message, it, now())
+        }
+        PairingStateStore.openAt(root, record.desktopId, record.identityId, JvmDurableFileOperations).use { store ->
+            val replay = assertThrows(PairingStateStore.PairingStateException::class.java) {
+                OfflineEnvelopeCrypto.verifyRequestAndConsume(message, store, now() + 60)
+            }
+            val notice = requireNotNull(WifiReplayNotice.fromFailure(replay, frameId, message, 100L))
+            assertEquals("0691309e29", notice.code)
+            assertEquals(1L, notice.remainingMillis(20_099L))
+            assertEquals(0L, notice.remainingMillis(20_100L))
+            org.junit.Assert.assertNotEquals(
+                notice.code, WifiReplayNotice.fromFailure(replay, ByteArray(16), message, 100L)?.code,
+            )
+            org.junit.Assert.assertNotEquals(
+                notice.code, WifiReplayNotice.fromFailure(replay, frameId, message + 1, 100L)?.code,
+            )
+            for (error in listOf(OfflineEnvelopeCrypto.ProtocolException(), StreamTransportException()) +
+                PairingStateStore.Category.values().filter { it != PairingStateStore.Category.REPLAY }
+                    .map { PairingStateStore.PairingStateException(it) }
+            ) {
+                assertEquals(null, WifiReplayNotice.fromFailure(error, frameId, message, 100L))
+            }
         }
     }
 

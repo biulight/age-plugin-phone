@@ -181,6 +181,13 @@ a fresh prompt on retry and independent recovery. When pairing or cleanup change
 exercise the full fingerprint comparison and exact-target cleanup on a disposable pairing.
 The [Windows/Android harness](../scripts/p1/README.md) covers a subset of these checks.
 
+From Beta 7, block publication until the [signed Android restart checks](../scripts/g3/android-restart.md)
+cover cancellation, verification timeout and Wi-Fi loss on this frozen candidate.
+Review the candidate plugin fingerprint match, both phone-local rejection
+observations per still-valid request and the fresh decrypt controls. Host
+fixtures, a closed connection alone and a process restart without
+resubmission leave this gate open.
+
 For tagged recipients, coordinate compatible desktop and mobile builds. Check the
 default `phone` path, legacy `p256tag` and any newly supported format with the
 appropriate age and rage clients. Before broadening tag support, verify fresh

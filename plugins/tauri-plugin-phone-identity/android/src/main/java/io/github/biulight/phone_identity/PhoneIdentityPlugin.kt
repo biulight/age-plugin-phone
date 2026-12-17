@@ -61,6 +61,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         runCatching { trigger("runtimeChanged", JSObject()) }
     }
     private val feedback = RuntimeFeedback(::notifyRuntimeChanged)
+    private val replayBanner = WifiReplayBanner(activity, mainHandler)
     private var runtimeRevision = 0L
     private val pairingDoctorLock = Any()
     private var active: PendingAgreement? = null
@@ -823,6 +824,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             session = listener.acceptUnwrap()
             synchronized(stateLock) {
                 if (activeWifiToken != token) throw StreamTransportException()
+                replayBanner.clear()
                 if (activeWifiListener === listener) activeWifiListener = null
                 activeWifiSession = session
                 // A bind alone does not prove that discovery can receive packets.
@@ -865,8 +867,13 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             }
             listener?.close()
             discovery?.close()
-            session?.close()
+            val notice = session?.closeFailedWifiUnwrap(error, request, SystemClock.elapsedRealtime())
             synchronized(stateLock) {
+                if (notice != null && retryGeneration == wifiEvaluationGeneration && wifiForeground && wifiAutoEnabled) {
+                    replayBanner.show(notice) {
+                        synchronized(stateLock) { wifiForeground && wifiAutoEnabled && activeWifiSession == null }
+                    }
+                }
                 wifiRetry.scheduleAfterFailure(
                     retryGeneration, wifiEvaluationGeneration,
                     bindFailed = session == null && error !is WifiListenerTimeoutException,
@@ -1206,6 +1213,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         var session: PhoneStreamSession? = null
         var cancelled = false
         synchronized(stateLock) {
+            replayBanner.clear()
             wifiEvaluationGeneration += 1
             streamPairing?.takeIf { it.wifi }?.cancel(error)
             val currentPending = if (includePendingAuthorization) {
@@ -1347,6 +1355,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         var listener: PhoneWifiListener? = null
         var discovery: WifiDiscoveryResponder? = null
         synchronized(stateLock) {
+            replayBanner.clear()
             if (streamPairing != null || activeWifiSession != null ||
                 activePhoneUnwrap?.transport == RequestTransport.WIFI ||
                 activeStreamResponse?.transport == RequestTransport.WIFI

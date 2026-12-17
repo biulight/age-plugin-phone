@@ -1,7 +1,9 @@
 # Windows and Android device checks
 
-Use PowerShell 7.2+ and the EXE and APK from the same signed release candidate.
-Verify signatures, the extracted executable hash and the installed APK before testing.
+Use PowerShell 7.2+ and the EXE and APK from the same release candidate.
+From Beta 7, verify the unsigned Windows EXE against the frozen candidate and
+check the Android signature and installed APK. Run the separate
+[Android restart checks](../g3/android-restart.md) for all three interruption cases.
 Complete pairing with a full fingerprint comparison and use only disposable files.
 Supply a valid matching identity and a valid nonmatching identity with available private
 state. For tag mode, another pairing to the same phone key also matches.

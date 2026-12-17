@@ -236,6 +236,21 @@ class StreamTransportTest {
     }
 
     @Test
+    fun wifiRejectionClosesWithoutWritingForEveryFailure() {
+        val body = byteArrayOf(1)
+        for (category in PairingStateStore.Category.values()) {
+            val output = ByteArrayOutputStream()
+            val session = unwrapSession(output)
+            val error = PairingStateStore.PairingStateException(category)
+            val notice = session.closeFailedWifiUnwrap(error, body, 100L)
+            assertEquals(category == PairingStateStore.Category.REPLAY, notice != null)
+            assertEquals(null, session.closeFailedWifiUnwrap(error, body, 101L))
+            assertThrows(IllegalStateException::class.java) { session.receiveRequest() }
+            assertEquals(0, output.size())
+        }
+    }
+
+    @Test
     fun observedPeerLossPreventsWriteEvenWhenCallbackIsStillQueued() {
         val output = ByteArrayOutputStream()
         val session = unwrapSession(output)

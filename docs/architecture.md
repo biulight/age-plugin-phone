@@ -41,6 +41,10 @@ or JavaScript data. Native transports send already encrypted, request-bound resp
 The last result keeps only the transport, outcome and completion time in memory. It distinguishes
 a displayed QR code from a response sent over Wi-Fi or Developer USB. Only the desktop can
 confirm decryption. Discovery failures and unverified requests leave this result unchanged.
+For a verified Wi-Fi request rejected as a replay, Android closes the stream
+as for other failures before showing a temporary native banner. Its short
+code correlates the request and frame for [owner observation](../scripts/g3/android-restart.md).
+It grants no authority and stays out of the WebView, last result, logs and wire protocol.
 Verification timeouts, response delivery timeouts and signed request expiry have distinct
 outcomes. The native QR response view uses the remaining signed lifetime and a monotonic
 time limit. Completing or dismissing it cannot renew the request.

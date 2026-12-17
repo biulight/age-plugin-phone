@@ -78,7 +78,7 @@ class WireTests(unittest.TestCase):
         peer.__enter__.return_value = peer
         peer.recv.return_value = b""
         with patch.object(socket, "create_connection", return_value=peer), \
-                patch.object(time, "time", side_effect=[100, 101, 111]), \
+                patch.object(time, "time", side_effect=[100, 100, 100, 101, 111]), \
                 patch.object(time, "monotonic", return_value=10):
             with self.assertRaisesRegex(probe.ProbeFailure, "expiry-or-clock"):
                 probe.replay("unused", frame, False, 110, 20)
