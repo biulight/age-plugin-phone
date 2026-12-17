@@ -9,7 +9,7 @@ sidebar_position: 2
 
 | 平台 | 当前状态 | 要求与限制 |
 | --- | --- | --- |
-| **Windows** | Beta 测试 | Windows 11（或更新版本）x64 系统，配备 TPM 2.0 与 Microsoft Platform Crypto Provider。可使用测试签名 ZIP 或从源码安装；不支持 Windows Server，也不回退到软件密钥。 |
+| **Windows** | Beta 测试 | Windows 11（或更新版本）x64 系统，配备 TPM 2.0 与 Microsoft Platform Crypto Provider。Beta 6 使用测试签名 ZIP。Beta 7 使用未签名 ZIP，可选 PowerShell 安装脚本。两个版本都支持源码安装。不支持 Windows Server，也不回退到软件密钥。 |
 | **macOS** | 实验性 | 配备 Secure Enclave 的 Apple Silicon Mac，需从源码安装。最低部署目标为 macOS 14，实测配置见下表。Intel/T2 Mac 尚未验证。 |
 | **Android** | Beta 测试 | 已签名的 ARM64 APK。需要设备具备 StrongBox（P-256）安全硬件并开启强生物识别（指纹或安全面容解锁）。仅满足 Android 系统版本不代表一定具备 StrongBox。 |
 | **iOS** | 暂未公开分发 | 仅限内部开发测试（iOS 17+，使用 Secure Enclave 与 Face ID/Touch ID）。暂无 App Store 或 TestFlight 安装包，不支持开发者 USB。 |
@@ -31,7 +31,7 @@ sidebar_position: 2
 
 ## 项目实测设备
 
-Beta 6 发布包已在下表的 Windows 电脑和三星折叠屏手机上联合验证，覆盖 Shine 通过前台 Wi-Fi 和开发者 USB 解密，以及 `age` 在手机折叠外屏上的扫码解密。Mac 和 iPhone 是项目平时使用的其他测试设备（iPhone 测试使用开发版）。
+Beta 6 发布包已在下表的 Windows 电脑和三星折叠屏手机上联合验证，覆盖 Shine 通过前台 Wi-Fi 和开发者 USB 解密，以及 `age` 在手机折叠外屏上的扫码解密。Mac 和 iPhone 是项目平时使用的其他测试设备（iPhone 测试使用开发版）。 这些结果仅适用于 Beta 6。选用其他版本前请查看[版本说明](reference/releases.md#beta-7)。
 
 | 平台 | 测试设备 |
 | --- | --- |

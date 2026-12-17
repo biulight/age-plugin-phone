@@ -13,6 +13,8 @@ sidebar_position: 2
 
 ## 安装与检查
 
+下方示例使用 **Beta 6**。安装 **Beta 7** 前请等待 crates.io 上的 CLI 和[发布页](https://github.com/biulight/age-plugin-phone/releases)上的配套签名 APK。将 Cargo 命令、APK 文件名和版本检查中的版本号换为 `0.1.0-beta.7`。构建 `1003` 使用 `age-plugin-phone-0.1.0-beta.7-android-arm64.apk`、`SHA256SUMS.txt` 和 `android-signature-verification.txt`。用 `shasum -a 256` 核对 APK 与签名记录的摘要，升级前再将 `certificate_sha256` 与旧版可信 Android 记录比对。Beta 7 不提供 macOS 预编译包或安装脚本。
+
 安装 Rust 1.88+，以及包含 macOS SDK 和 Swift 编译器的 Xcode Command Line Tools。然后在终端执行：
 
 ```sh
@@ -43,6 +45,8 @@ secure_enclave_usability: unverified_no_key_operation_performed
 :::
 
 ## 准备 Android 和 age
+
+Beta 7 请使用上文列出的文件和校验方法。下列三个下载文件仅用于 Beta 6。
 
 从 [Beta 6 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6)下载以下三个文件：
 

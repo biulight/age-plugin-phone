@@ -24,6 +24,7 @@ import publish_release as publish
 from test_candidate import SHA, CI, VERSION, windows_archive, windows_fixture
 
 ROOT = Path(__file__).resolve().parents[2]
+MANUALS = (ROOT / 'docs/manual', ROOT / 'website/i18n/zh-Hans/docusaurus-plugin-content-docs/current')
 SIGNATURE = f'Number of signers: 1\nSigner #1 certificate SHA-256 digest: {ANDROID_SIGNER}\n'
 BADGING = (f"package: name='io.github.biulight.age_plugin_phone' versionCode='1003' versionName='{VERSION}' "
            "compileSdkVersion='36'\nnative-code: 'arm64-v8a'\n")
@@ -110,6 +111,86 @@ class API:
             raise AssertionError(path)
 
 
+class CheckoutInputs(unittest.TestCase):
+    def test_real_candidate_inputs_agree_before_staging(self):
+        # The pipeline fixtures below synthesize manifests and notes. Exercise
+        # the actual release inputs as well, without contacting the registry.
+        with contextlib.chdir(ROOT):
+            version = candidate.manifest_version()
+            lock = tomllib.loads(Path('Cargo.lock').read_text(encoding='utf-8'))
+            local = [(pkg['name'], pkg['version']) for pkg in lock['package'] if 'source' not in pkg]
+            members = ('age-plugin-phone', 'age-plugin-phone-core', 'age-plugin-phone-platform-keys',
+                       'age-plugin-phone-platform-storage', 'age-plugin-phone-mobile', 'tauri-plugin-phone-identity')
+            self.assertCountEqual(local, [(name, version) for name in members])
+            code = candidate.android_code()
+            self.assertGreater(code, 1002)
+            notes = build.notes(version)
+            self.assertTrue(notes.startswith(f'# v{version} '))
+            for name in (*candidate.payloads(version)['windows'], *candidate.android_files(version),
+                         candidate.EVIDENCE, candidate.SUMS):
+                self.assertIn(f'`{name}`', notes)
+            self.assertIn(f"$releaseVersion = '{version}'".encode(), build.installer(version))
+
+    def test_beta7_upgrade_instructions_match_build_inputs(self):
+        with contextlib.chdir(ROOT):
+            version = candidate.manifest_version()
+            if version != '0.1.0-beta.7':
+                self.skipTest('Beta 7 candidate only')
+            code = str(candidate.android_code())
+            notes = build.notes(version)
+        # Check the roles of both numbers, not a mention elsewhere in the notes.
+        self.assertEqual(re.findall(r'Install build \*\*(\d+)\*\* over\s+\*\*(\d+)\*\*', notes),
+                         [(code, '1002')])
+        self.assertEqual(re.findall(r'`age-plugin-phone ([^`\s]+)`', notes), [version])
+        self.assertIn('other five downloads and the EXE inside the ZIP', ' '.join(notes.split()))
+        signing = (ROOT / 'docs/release-signing.md').read_text(encoding='utf-8')
+        self.assertEqual(re.findall(r'Before signing, check build\s+`(\d+)`', signing), [code])
+
+        apk, _ = candidate.android_files(version)
+        archive, installer = candidate.payloads(version)['windows']
+        url = f'https://github.com/{gates.REPOSITORY}/releases/download/v{version}/{installer}'
+        for root in MANUALS:
+            with self.subTest(manual=root):
+                windows = (root / 'installation/windows.md').read_text(encoding='utf-8')
+                self.assertEqual(re.findall(r"Invoke-WebRequest .*?-Uri '([^']+)'", windows), [url])
+                self.assertEqual(re.findall(r"AGE_PLUGIN_PHONE_VERSION = '([^']+)'", windows), [version])
+                for name in (archive, apk):
+                    self.assertIn(f'Get-FileHash .\\{name} -Algorithm SHA256', windows)
+                self.assertIn(f'`adb install -r .\\{apk}`', windows)
+                records = [line for line in windows.splitlines() if '`version_code`' in line]
+                self.assertEqual(len(records), 1)
+                for field, value in [('release_version', version), ('version_code', code),
+                                     ('signature_verification', 'passed')]:
+                    self.assertEqual(re.findall(rf'`{field}`[^`]*`([^`]+)`', records[0]), [value])
+                mac = (root / 'installation/macos.md').read_text(encoding='utf-8').split('```')[0]
+                self.assertIn(f'`{apk}`', mac)
+                self.assertEqual(re.findall(r'`(\d+)`', mac), [code])
+                recovery = (root / 'guides/recovery.md').read_text(encoding='utf-8')
+                upgrade = recovery.partition('{#beta-7-upgrade}')[2].partition('\n### ')[0]
+                self.assertIn(f'`age-plugin-phone {version}`', upgrade)
+                releases = (root / 'reference/releases.md').read_text(encoding='utf-8')
+                summary = ' '.join(line for line in releases.splitlines() if '#beta-7-upgrade' in line)
+                for section in (upgrade, summary):
+                    self.assertEqual(re.findall(r'`(\d+)`', section), [code, '1002'])
+
+    def test_windows_lookup_precedes_separate_verified_invocation(self):
+        quickstart = ROOT / 'docs/windows-beta-quickstart.md'
+        for page in [quickstart, *(root / 'installation/windows.md' for root in MANUALS)]:
+            with self.subTest(page=page):
+                text = page.read_text(encoding='utf-8')
+                blocks = re.findall(r'^```powershell\n(.*?)^```', text, re.M | re.S)
+                lookup = ('where.exe age-plugin-phone\nGet-Command age-plugin-phone.exe -All\n'
+                          'Get-Command age-plugin-phone -All\n')
+                self.assertIn(lookup, blocks)
+                invocation = blocks[blocks.index(lookup) + 1:]
+                self.assertTrue(invocation)
+                self.assertRegex(invocation[0], r'^\$pluginExe = .+\n& \$pluginExe --version\n& \$pluginExe status\n$')
+                self.assertNotRegex(''.join(blocks), r'(?im)^\s*age-plugin-phone(?:\.exe)?\s+(--version|status)\b')
+        preamble = quickstart.read_text(encoding='utf-8').partition('## Prerequisites')[0]
+        self.assertRegex(' '.join(preamble.split()), r'only the original stub.*only the independent recovery identity'
+                         r'.*before updating either device.*desktop first.*Skip pairing')
+
+
 class Pipeline(unittest.TestCase):
     def setUp(self):
         root = self.enterContext(tempfile.TemporaryDirectory())
@@ -125,7 +206,8 @@ class Pipeline(unittest.TestCase):
         self.enterContext(patch('subprocess.check_output', return_value=SHA))
         self.enterContext(patch('binary.ReleaseAPI', return_value=self.api))
         Path('docs/releases').mkdir(parents=True)
-        Path(f'docs/releases/v{VERSION}.md').write_text('Candidate notes')
+        notes = Path(f'docs/releases/v{VERSION}.md')
+        notes.write_bytes((ROOT / notes).read_bytes())
         self.template = (ROOT / 'install.ps1').read_bytes().replace(b'\r\n', b'\n')
         Path('install.ps1').write_bytes(self.template.replace(b'\n', b'\r\n'))
         self.apk = Path('apps/mobile/src-tauri/gen/android/app/build/outputs/apk/arm64/release/app.apk')
@@ -172,6 +254,7 @@ class Pipeline(unittest.TestCase):
         self.step('publish')
         public = self.api.current
         self.assertEqual((public['draft'], public['prerelease'], public['make_latest']), (False, True, 'false'))
+        self.assertTrue(public['body'].startswith(build.notes(VERSION) + '\n\n'))
         self.assertEqual(len(public['assets']), 6)
         installer = Path('candidate/install.ps1').read_bytes()
         self.assertEqual(installer, self.template.replace(build.VERSION_TOKEN, VERSION.encode('ascii')))
@@ -212,6 +295,20 @@ class Pipeline(unittest.TestCase):
         Path('install.ps1').unlink()
         with self.assertRaisesRegex(Stop, 'installer-missing'):
             self.step('metadata')
+
+    def test_beta6_build_number_or_invalid_notes_stop_candidate_preparation(self):
+        config = Path('apps/mobile/src-tauri/tauri.conf.json')
+        original = config.read_bytes()
+        for code in (1001, 1002, True, '1003'):
+            config.write_text(json.dumps(dict(version=VERSION, bundle=dict(android=dict(versionCode=code)))))
+            with self.subTest(code=code), self.assertRaisesRegex(Stop, 'android-(build-not-newer|version-code)'):
+                self.step('metadata')
+        config.write_bytes(original)
+        for body in ('  ', '<!-- age-plugin-phone-forged -->'):
+            Path(f'docs/releases/v{VERSION}.md').write_text(body)
+            with self.assertRaisesRegex(Stop, 'invalid-release-notes'):
+                self.step('metadata')
+        self.assertFalse(self.api.writes)
 
     def test_mixed_build_attempt_and_substituted_source(self):
         self.sources()

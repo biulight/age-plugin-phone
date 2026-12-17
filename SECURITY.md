@@ -2,8 +2,9 @@
 
 ## Supported versions
 
-The current [Beta 6 release](docs/releases/v0.1.0-beta.6.md) is for owner-only testing with
-synthetic or disposable data and independent recovery. It targets frozen protocol v2, suite 1.
+The [Beta 6 release](docs/releases/v0.1.0-beta.6.md) and
+[Beta 7 candidate](docs/releases/v0.1.0-beta.7.md) are for owner-only testing with
+synthetic or disposable data and independent recovery. Both target frozen protocol v2, suite 1.
 For supported platforms and upgrade limitations, see the [version guide](docs/manual/reference/releases.md).
 Beta 1 and Beta 2 predate the freeze. Beta 3 was the first release targeting that baseline.
 For [`p256tagv2`](docs/protocol.md#additive-p-256-tag-revision-beta-4), both the desktop

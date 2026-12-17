@@ -5,7 +5,15 @@ sidebar_position: 2
 
 # Versions and known limitations
 
-This manual covers **0.1.0-beta.6**, released on December 16, 2026 for testing with disposable or synthetic data. Download the [Windows x64 ZIP and signed Android ARM64 APK](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6) with their checksums and signature records, or build the [desktop CLI from crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.6).
+Use only disposable or synthetic data. Check the [official releases](https://github.com/biulight/age-plugin-phone/releases) for the exact version before following its instructions. Beta 7 instructions apply once the matching downloads are published.
+
+## Beta 7 · Windows and Android {#beta-7}
+
+- Choose the [unsigned Windows ZIP or versioned PowerShell installer](../installation/windows.md#beta-7). Use `SHA256SUMS.txt` for the ZIP, extracted EXE, installer, signed APK, signature record and `release-evidence.json`. The Android signing identity remains unchanged.
+- [Upgrade from Beta 6](../guides/recovery.md#beta-7-upgrade) with the desktop first, then Android build `1003` over `1002`. Preserve the original keys, stub and pairing.
+- Lumekey identifies whether the countdown is for verification or delivery. Check the computer for the result. [Shine 2.14.2](../guides/applications.md) may hide retry guidance. macOS remains source-only.
+
+The [Beta 6 downloads](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6) from December 16, 2026 use separate platform checksums and signing records. The [Beta 6 CLI](https://crates.io/crates/age-plugin-phone/0.1.0-beta.6) is also available from crates.io.
 
 ## Beta 6 and Lumekey {#lumekey}
 
@@ -15,7 +23,7 @@ Beta 6 keeps the Lumekey app name and package identifiers, the `age-plugin-phone
 - For [foreground Wi-Fi](../guides/transports.md), **Ready for requests** means Lumekey can accept a new request. After a cancellation, timeout, or lost connection, wait for readiness and restart decryption on the computer. **Last request** shows the previous outcome.
 - On a small screen, try the [optional desktop viewfinder](../guides/transports.md#qr-viewfinder). If the response code closes when its countdown expires, start a new decryption on the computer and scan the new request.
 
-## Quick upgrade summary
+## Upgrading to Beta 6
 
 [Verify independent recovery](../guides/recovery.md) before updating either device.
 
@@ -29,7 +37,7 @@ Beta 6 keeps the Lumekey app name and package identifiers, the `age-plugin-phone
 ## Current limitations
 
 - Every decryption requires fresh native phone verification. No cached authorization or unattended mode exists.
-- The Windows ZIP uses a private test root rather than a publicly trusted certificate. Do not add that root to the Windows trust store.
+- The Beta 6 Windows ZIP uses a private test root. Keep it out of the trust store. Beta 7 has no Windows signature. Keep SmartScreen enabled.
 - macOS support is experimental and verified on recorded Apple Silicon hardware only. Intel/T2 Macs, other OS versions, and GUI callers remain unverified.
 - Wi-Fi is foreground-only and experimental. Bluetooth (BLE) is unavailable. Physical testing for QR/tag and multi-phone setups remains incomplete.
 - If Wi-Fi drops during verification or Lumekey restarts, the old prompt does not automatically reappear—always start a new decryption request from your computer. (Device testing of rejecting a previously consumed request re-delivered after restart remains incomplete for the signed APK.)

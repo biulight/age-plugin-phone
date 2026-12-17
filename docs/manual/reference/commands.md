@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Commands and environment variables
 
-Use this reference with **0.1.0-beta.6**. For everyday use, prefer `setup` (which manages local file paths automatically). Run `age-plugin-phone --help` or `age-plugin-phone <command> --help` for full CLI usage. Running `age-plugin-phone` without a subcommand is equivalent to `status`.
+Use this reference with **0.1.0-beta.6** and **0.1.0-beta.7**. For everyday use, prefer `setup` (which manages local file paths automatically). Run `age-plugin-phone --help` or `age-plugin-phone <command> --help` for full CLI usage. Running `age-plugin-phone` without a subcommand is equivalent to `status`.
 
 ## Everyday commands
 
@@ -64,6 +64,8 @@ Set these in the process that launches `age`. `setup` and explicit diagnostic co
 | `AGE_PLUGIN_PHONE_QR_PREVIEW` | Off | `1`, `true`, `yes`, or `on` (case-insensitive, surrounding whitespace ignored) enables the [QR viewfinder](../guides/transports.md#qr-viewfinder) on Windows and macOS for both `age` decryption and `setup --transport qr`. Select the `qr` transport separately |
 | `AGE_PLUGIN_PHONE_MESSAGES` | Off | Enables payload-free desktop progress hints for `1`, `true`, `yes`, or `on` (case-insensitive, surrounding whitespace ignored); QR is still visible when off |
 | `AGE_PLUGIN_PHONE_CONFIG_DIR` | `%LOCALAPPDATA%\age-plugin-phone` (Windows) or `~/Library/Application Support/age-plugin-phone` (macOS) | Absolute alternate configuration root; use the same value for pairing and subsequent `age` calls |
+
+Only the [Windows installer](../installation/windows.md#beta-7) reads `AGE_PLUGIN_PHONE_INSTALL_DIR` and `AGE_PLUGIN_PHONE_VERSION`. It defaults to its own published version. Explicit versions accept an optional `v` and support `0.1.0-beta.N` from 7, `0.1.0-rc.N` from 1, and `0.1.0`. Reserve `latest` for the stable release. It does not select betas or RCs.
 
 Managed `setup` writes public identity stubs (`identity-<hex>.txt`) and private pairing files under the configuration root above.
 

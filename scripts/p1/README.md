@@ -41,6 +41,30 @@ and device selection, then use a new report path. Preserve the pairing and repla
 state. See [device checks by release scope](../../docs/release-signing.md#device-checks-by-release-scope)
 for the manual checks outside this script.
 
+## Upgrade samples
+
+The minimal harness creates fresh disposable files. Its result cannot cover
+the [retained files from Beta 6](../../docs/release-signing.md#prepare-independent-upgrade-samples).
+Use the following read-only check from the repository root with Python 3.11+
+on each unarmored synthetic file. Use the exact format from the matrix.
+
+```powershell
+python -B scripts/p1/check_upgrade_file.py phone-p256-v2 .\old-phone-13.age
+```
+
+Record the printed ciphertext SHA-256 in the private baseline. On every
+subsequent check supply that same digest as the final argument.
+
+```powershell
+python -B scripts/p1/check_upgrade_file.py phone-p256-v2 .\old-phone-13.age '<original ciphertext SHA-256>'
+```
+
+Stop on a nonzero exit. This checks the header's recipient types and
+whole-file digest only. It ignores non-recipient `-grease` stanzas.
+It cannot authenticate a header, check which keys match or demonstrate
+decryption. Never pass a key or stub to this tool. Complete each phone
+and recovery read separately. Keep all private material and outputs local.
+
 ## Beta 7 recovery and feedback
 
 Check Wi-Fi after 30 minutes and two hours idle, repeated foreground transitions,

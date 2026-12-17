@@ -200,6 +200,73 @@ claims. Test each advertised integration through that caller. Limit release note
 the verified scope and document user-facing restrictions. See the
 [roadmap](roadmap.md#before-expanding-support) for wider rollout criteria.
 
+### Beta 7 candidate checklist
+
+Prepare the [versioned notes](releases/v0.1.0-beta.7.md), rendered installer
+and six-file inventory from the same checkout. Before signing, check build
+`1003` against prior signed builds, including acceptance-only builds. The
+local comparison with Beta 6 (`1002`) cannot establish that the number is
+unused. Resolve any conflict in source before freezing the candidate.
+
+Use one frozen artifact throughout. Record the commit, CI run and attempt,
+binary run and build attempt, frozen artifact ID and outer SHA-256, evidence
+SHA-256, EXE and APK hashes and signer fingerprint. Record the client,
+platform, route, expected result and observation per case. Mark unavailable
+checks explicitly. Keep observations private and separate from the six assets.
+
+#### Prepare independent upgrade samples
+
+Use different unarmored synthetic files for every cell below. Generate the
+retained set **before** replacing either endpoint. Generate the new set only
+after the in-place upgrade. Include exactly one phone recipient of the
+specified format and one independent classic X25519 recovery recipient.
+Use an existing test recovery key or generate one in a private directory
+with `age-keygen -pq=false -o recovery.txt`. Keep it outside the evidence.
+The tag address is the same for both tag revisions.
+Check the actual stanza type. A matching tag takes precedence over a paired
+phone stanza, so a mixed file cannot establish paired `phone` compatibility.
+
+| Only phone stanza | Client pair (age / rage) | Retain from Beta 6 | Create with Beta 7 |
+| --- | --- | --- | --- |
+| `phone-p256-v2` | 1.3.1 / 0.12.1 | `old-phone-13` | `new-phone-13` |
+| `phone-p256-v2` | 1.4.0 / 0.13.0 | `old-phone-14` | `new-phone-14` |
+| `p256tag` | 1.3.1 / 0.12.1 | `old-tag` | `new-tag` |
+| `p256tagv2` | 1.4.0 / 0.13.0 | `old-tag-v2` | `new-tag-v2` |
+
+For each file record the sample ID, writer and version, stanza type,
+ciphertext SHA-256 and synthetic original's SHA-256. Record the original
+public stub's SHA-256 and compare it again after each endpoint update.
+Use the [offline sample check](../scripts/p1/README.md#upgrade-samples)
+on each input and compare with the original digest before each later read.
+Never regenerate a retained file or reuse a successful result across cells.
+
+#### Run the checks in order
+
+For every phone-assisted read use the row's age client with **only** the
+original stub and require a fresh phone prompt. For recovery disconnect
+the phone and run both clients in the row separately with **only** the
+independent identity. Use fresh output paths, require successful exit and
+compare each output with the original bytes. Record each result separately.
+Recovery with rage does not establish phone-assisted rage support.
+
+| Stage | Required observations |
+| --- | --- |
+| Beta 6 baseline | On the original Windows TPM pairing and signed Android build 1002, check the identity, device list, full pairing fingerprint and public stub. Open each retained file with the phone, then independently with the phone disconnected. Stop on any failure. |
+| Windows only | Check manual ZIP and [installer](#windows-installer) paths, including clean install, upgrade, custom path, conflicts, interrupted download, bad digest and locked EXE. Use the [offline download mapping](../scripts/release/README.md) before publication. Verify the previous EXE survives failure and configuration remains intact. |
+| Transition | With Beta 7 on Windows and Beta 6 still on Android, check the live EXE path and hash in age and Shine. Open retained files through the original pairing. Record this transitional check separately. |
+| Android in place | Verify package, ARM64, build and the single signer against the installed APK and pinned certificate. Install over Beta 6. Compare the original identity, devices, all 64 fingerprint characters and unchanged stub. Never uninstall, clear data, re-pair or restore a replay snapshot to make a check pass. |
+| Both endpoints | Open retained and newly encrypted files with the original pairing and fresh verification for each. Disconnect the phone and repeat independent recovery for every file. Compare bytes with the disposable originals. |
+| Failure and recovery | Complete [restart rejection](../scripts/g3/android-restart.md) for cancellation, timeout and Wi-Fi loss. Repeat [foreground recovery and Shine](../scripts/p1/README.md#beta-7-recovery-and-feedback) with the frozen packages over Wi-Fi and Developer USB. Confirm failed operations release no plaintext, old callbacks cannot finish a replacement and retries require fresh approval. |
+
+Block approval on missing required observations or mismatched evidence.
+Check Shine text, file groups and Hybrid with progress off and on.
+Shine 2.14.2 can suppress file and Hybrid retry guidance in the
+[offline check](../scripts/p1/README.md#beta-7-recovery-and-feedback).
+That result leaves the caller check open. Record AP roaming and subnet
+changes separately from same-network reconnects. Do not claim untested
+coverage. After publication, recheck the public installer and package URLs
+against the approved digests before proceeding to the four crates.
+
 ## Windows ZIP contents
 
 The ZIP contains the unsigned executable, `LICENSE`, `vVERSION.md`, the Windows quick start

@@ -11,6 +11,8 @@ Start with read-only checks and preserve your pairing state. **Do not manually d
 
 Check `age-plugin-phone --version` in the exact shell or app environment calling `age`. The executable must stay named `age-plugin-phone` (`age-plugin-phone.exe` on Windows). Reopen your terminal after updating `PATH`, and check GUI callers separately. Confirm the public identity stub is passed with `-i`, not `-R`.
 
+For the [Beta 7 installer](installation/windows.md#beta-7), check `where.exe age-plugin-phone` and `Get-Command age-plugin-phone -All` in a new PowerShell window. Check for earlier wrappers and system PATH entries. The installer leaves PATH unchanged. If verification or replacement failed, keep any reported backup, close running plugins and check the previous executable before retrying. Use the portable ZIP if scripts are blocked. Do not lower Windows security settings.
+
 ## Lost track of your stub path or recipient address
 
 By default, `setup` saves your public identity stub (`identity-<hex>.txt`) inside:
@@ -38,12 +40,15 @@ Run `adb devices -l` locally. Resolve `unauthorized` on your phone, and select t
 
 If you cancelled verification and the cable is still connected, start a new decryption on the computer. If the phone shows **Connection lost**, check the cable and ADB authorization first. Reconnecting still requires a new request from the computer and fresh phone verification.
 
+If Developer USB reports a reverse port conflict or uncertain cleanup, check the intended device locally with `adb -s SERIAL reverse --list`. Replace `SERIAL` with its serial number. Stop if you cannot identify the owner of `tcp:47139`. Do not clear all reverse rules. After resolving the conflict, start a new decryption.
+
 ## Wi-Fi
 
 On **Home**, the heading shows whether Lumekey can accept a request right now, while **Last request** records the previous attempt—seeing **Ready for requests** and **Request cancelled** at the same time is normal.
 
 | What you see | What to do |
 | --- | --- |
+| **Request expired** (Beta 7) | Check both clocks. Start a new request and verify promptly. A verification or delivery countdown reaching zero does not confirm the outcome. |
 | **Request cancelled**, **Connection lost**, or **Verification timed out** | Wait for **Ready for requests**, then start a new decryption in `age` (or your app, such as Shine). The phone must ask again. |
 | **Response delivery timed out** | The phone timed out while sending the response. Check the computer’s result. If decryption failed, wait for readiness and start a new request with fresh verification. |
 | **Waiting for Wi-Fi** or **Resuming Wi-Fi** | Keep Lumekey open, reconnect to the local network, and wait for readiness. Listening resumes without resending your old request. |
@@ -69,10 +74,10 @@ Discovery replies come **from** UDP port 47141 to an ephemeral desktop port. If 
 <details>
 <summary>Windows firewall helper (<code>windows-wifi-firewall.ps1</code>)</summary>
 
-On Windows, use the reviewed `windows-wifi-firewall.ps1` helper from your Windows ZIP (beside the executable) or its matching source checkout.
+Get `windows-wifi-firewall.ps1` from the verified ZIP or matching source checkout and review it first. The PowerShell installer copies only the EXE. Select the path of the executable you actually use.
 
 - **Windows 11 Private vs. Public Wi-Fi profile**: Windows 11 defaults new Wi-Fi networks to **Public**, and this helper intentionally refuses `Public` and `Domain` profiles. If `Get-NetConnectionProfile` shows `NetworkCategory : Public` on your **trusted home/private Wi-Fi**, switch that network to **Private** in Windows (*Settings → Network & internet → Wi-Fi → network properties*) first. Never switch untrusted public Wi-Fi to Private.
-- **PowerShell script execution**: If Windows blocks running the local `.ps1` file due to execution policy, check that the ZIP hash matched the release checksum and run it via `powershell -ExecutionPolicy Bypass -File <helper-path> ...`.
+- **PowerShell script execution** — If policy blocks the helper, keep the policy in place and ask the network administrator to review the required rule.
 
 In PowerShell, select the exact installed executable and physical network interface (`InterfaceAlias`, such as `Wi-Fi` or `Ethernet`):
 

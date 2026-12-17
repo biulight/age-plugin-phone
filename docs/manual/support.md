@@ -9,7 +9,7 @@ Before installing, check whether your computer and phone combination is supporte
 
 | Platform | Status | Requirements and limits |
 | --- | --- | --- |
-| **Windows** | Beta | Windows 11 (or later) x64 with TPM 2.0 and Microsoft Platform Crypto Provider. Install from the test-signed ZIP or build from source. Windows Server and software-key fallbacks are not supported. |
+| **Windows** | Beta | Windows 11 (or later) x64 with TPM 2.0 and Microsoft Platform Crypto Provider. Beta 6 has a test-signed ZIP. Beta 7 uses an unsigned ZIP with an optional PowerShell installer. Both support source builds. Windows Server and software-key fallbacks are not supported. |
 | **macOS** | Experimental | Apple Silicon Mac with Secure Enclave, built from source. The minimum deployment target is macOS 14. See the tested configuration below. Intel/T2 Macs are unverified. |
 | **Android** | Beta | Signed ARM64 APK. Requires StrongBox (P-256) security hardware and strong biometrics (fingerprint or secure face unlock). A recent Android version alone does not guarantee StrongBox support. |
 | **iOS** | Not publicly available | Internal development testing only (iOS 17+ with Secure Enclave and Face ID/Touch ID). No App Store or TestFlight distribution; Developer USB is unavailable. |
@@ -31,7 +31,7 @@ Before installing, check whether your computer and phone combination is supporte
 
 ## Devices tested by the project
 
-The Beta 6 release packages were tested together on the Windows PC and Samsung foldable phone below, covering Shine over foreground Wi-Fi and Developer USB as well as `age` decryption over QR on the phone’s folded outer screen. The Mac and iPhone are part of the wider test inventory (iPhone tests used a development build).
+The Beta 6 release packages were tested together on the Windows PC and Samsung foldable phone below, covering Shine over foreground Wi-Fi and Developer USB as well as `age` decryption over QR on the phone’s folded outer screen. The Mac and iPhone are part of the wider test inventory (iPhone tests used a development build). These results apply to Beta 6. Check the [version guide](reference/releases.md#beta-7) before choosing a different package.
 
 | Platform | Test device |
 | --- | --- |

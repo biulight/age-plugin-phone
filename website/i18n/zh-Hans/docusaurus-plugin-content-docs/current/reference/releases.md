@@ -5,7 +5,15 @@ sidebar_position: 2
 
 # 版本与已知限制
 
-本手册适用于 2026 年 12 月 16 日发布的 **0.1.0-beta.6**，仅供使用合成或可丢弃的数据测试。可从[发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6)下载 Windows x64 ZIP、已签名的 Android ARM64 APK 及对应的校验文件和签名记录，也可仅从 [crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.6) 安装桌面插件。
+只使用可丢弃或合成的测试数据。先在[官方发布页](https://github.com/biulight/age-plugin-phone/releases)确认准确版本。Beta 7 的说明仅在配套文件发布后适用。
+
+## Beta 7 · Windows 和 Android {#beta-7}
+
+- 选择[未签名的 Windows ZIP 或固定版本的 PowerShell 安装脚本](../installation/windows.md#beta-7)。用 `SHA256SUMS.txt` 核对 ZIP、解压出的 EXE、安装脚本、签名 APK、签名记录和 `release-evidence.json`。Android 沿用原签名身份。
+- [从 Beta 6 升级](../guides/recovery.md#beta-7-upgrade)时先更新桌面插件，再用 Android 构建 `1003` 覆盖安装 `1002`。保留原密钥、存根和配对。
+- Lumekey 会区分验证倒计时和响应发送倒计时。请在电脑端确认结果。[Shine 2.14.2](../guides/applications.md) 可能省略重试提示。macOS 仍需从源码安装。
+
+2026 年 12 月 16 日发布的 [Beta 6 安装包](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6)按平台分别提供校验文件和签名记录。也可从 crates.io 安装 [Beta 6 CLI](https://crates.io/crates/age-plugin-phone/0.1.0-beta.6)。
 
 ## Beta 6 与 Lumekey {#lumekey}
 
@@ -15,7 +23,7 @@ Beta 6 沿用 Lumekey 的应用名称与包名标识、电脑端命令 `age-plug
 - 使用[前台 Wi-Fi](../guides/transports.md) 时，**等待验证请求**表示手机能接收新请求。取消、超时或连接中断后，等首页恢复这一状态，再在电脑上重新发起解密。**上次请求**显示前一次的结果。
 - 用小屏幕扫码时，可以开启[电脑取景框](../guides/transports.md#qr-viewfinder)；若手机上的响应码倒计时到期自动关闭，请在电脑上重新发起解密并扫描新请求。
 
-## 升级速查表
+## 升级到 Beta 6
 
 更新任一设备前，请先[验证独立恢复](../guides/recovery.md)。
 
@@ -29,7 +37,7 @@ Beta 6 沿用 Lumekey 的应用名称与包名标识、电脑端命令 `age-plug
 ## 当前已知限制
 
 - 每次解密都需要新的手机原生验证，没有缓存授权或无人值守模式。
-- Windows ZIP 使用私有测试根证书，不是公开可信签名，切勿将该根证书加入系统信任库。
+- Beta 6 的 Windows ZIP 使用私有测试根证书，切勿将它加入系统信任库。Beta 7 的 Windows 程序未签名，请保持 SmartScreen 开启。
 - macOS 支持仍为实验性，仅在项目实测的 Apple Silicon 硬件上验证；Intel/T2 Mac、其他系统版本和图形调用程序尚未验证。
 - Wi-Fi 仅支持前台且仍属实验性。蓝牙（BLE）不可用。二维码/tag 与多手机场景的真机覆盖仍不完整。
 - 验证期间若断网或重启 Lumekey，旧请求不会自动重新弹出，重试时务必从电脑发起新的解密请求（重启后对已处理旧请求的重放拦截尚未在该签名 APK 上完成真机复测）。
