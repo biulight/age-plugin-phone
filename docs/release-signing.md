@@ -11,8 +11,11 @@ has the same required-reviewer protection but **no signing secrets or variables*
 to promote a physically verified candidate. Configure both environments before dispatching a
 candidate. Both signing modes require a protected `main` dispatch and
 [successful full CI for the exact checkout](crates-io-release.md#workflow-and-trust-boundary).
-If the successful push checked only documentation, dispatch **CI** on `main`
-with that full `expected_commit` and wait for all platform checks before signing.
+Require every mandatory CI job to pass in **one attempt**. If the successful
+push checked only documentation or the last successful attempt reran only
+failed jobs, dispatch **CI** on `main` with that full `expected_commit`.
+Wait for all platform checks and record the CI run ID and attempt before
+signing. A missing or failed push still blocks release.
 
 ## Signed Android acceptance build
 

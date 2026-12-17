@@ -16,12 +16,13 @@ import tempfile
 import time
 import tomllib
 
+# Keep the checkout clean before importing local modules for the release gate.
 sys.dont_write_bytecode = True
 
-from gates import GitHub, Stop, dispatch_gate, prior_publications, published_release_gate, request, require
+from gates import (GitHub, Stop, dispatch_gate, prior_publications,  # noqa: E402
+                   published_release_gate, request, require)
+from registry_evidence import ORDER, check_snapshot, history  # noqa: E402
 
-ORDER = ['age-plugin-phone-platform-storage', 'age-plugin-phone-core',
-         'age-plugin-phone-platform-keys', 'age-plugin-phone']
 DIRECTORIES = ['platform-storage', 'core', 'platform-keys', 'desktop']
 ROOT = Path(__file__).resolve().parents[2]
 CARGO = ['cargo', '+1.88.0']
@@ -64,15 +65,27 @@ def save(state, out):
     (out / 'summary.md').write_text('\n'.join(lines) + '\n')
 
 
-def initial(sha, version, mode, ci, previous):
-    previous = [{k: item[k] for k in ['sha', 'version', 'order', 'packages']}
-                for item in previous if any(p['upload'] != 'not-attempted' for p in item['packages'].values())]
-    for item in previous:
-        require(item['sha'] == sha and item['version'] == version and item['order'] == ORDER,
-                'recovery-candidate-mismatch')
-    return dict(schema=1, sha=sha, version=version, mode=mode, ci=ci, order=ORDER,
+def new_report(sha, version, mode):
+    return dict(schema=2, initialized=False, sha=sha, version=version, mode=mode, ci=None, order=ORDER,
                 packages={n: dict(dry_run='pending', upload='not-attempted', visible='pending') for n in ORDER},
-                previous=previous, failure=None, smoke='pending')
+                binary_release=None, previous=[], failure=None, smoke='pending')
+
+
+def initial(sha, version, mode, ci, previous, binary_release=None):
+    state = new_report(sha, version, mode)
+    state.update(ci=ci, binary_release=binary_release, initialized=True,
+                 previous=history(previous, sha, version, binary_release))
+    require(ci is not None, 'missing-ci-gate')
+    if mode == 'publish':
+        check_snapshot(state)
+    return state
+
+
+def require_ready(state, mode):
+    require(state.get('initialized') is True and state['failure'] is None
+            and state['ci'] is not None and state['mode'] == mode, 'release-not-ready')
+    if mode == 'publish':
+        check_snapshot(state)
 
 
 class Release:
@@ -80,6 +93,7 @@ class Release:
         self.s, self.b, self.persist = state, backend, persist
 
     def check_order(self, name):
+        require_ready(self.s, 'publish')
         require(name in ORDER, 'non-publishable-package')
         require(all(self.s['packages'][n]['visible'] == 'verified' for n in ORDER[:ORDER.index(name)]),
                 'wrong-publish-order')
@@ -267,7 +281,7 @@ def main():
             require(not out.exists(), 'output-already-exists')
             version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['workspace']['package']['version']
             # Initialize a safe report before gates, even if input is malicious.
-            state = initial(command(['git', 'rev-parse', 'HEAD']).strip(), version, args.mode, None, [])
+            state = new_report(command(['git', 'rev-parse', 'HEAD']).strip(), version, args.mode)
             save(state, out)
             api = GitHub()
             state['ci'] = dispatch_gate(api, args.expected_commit or '', state['sha'], version, args.expected_version)
@@ -276,10 +290,11 @@ def main():
             command(['bash', 'scripts/check-release-version.sh', version])
             command([sys.executable, 'scripts/check-package-layout.py'])
             previous = []
+            binary_release = None
             if args.mode == 'publish':
-                published_release_gate(api, state['sha'], version)
-                previous = prior_publications(api, version, args.recovery_run_id)
-            state = initial(state['sha'], version, args.mode, state['ci'], previous)
+                binary_release = published_release_gate(api, state['sha'], version, state['ci'])
+                previous = prior_publications(api, state['sha'], version, args.recovery_run_id)
+            state = initial(state['sha'], version, args.mode, state['ci'], previous, binary_release)
         else:
             state = json.loads((out / 'result.json').read_text())
             require(state['order'] == ORDER, 'state-order-mismatch')
@@ -293,9 +308,9 @@ def main():
                     with open(summary, 'a') as file:
                         file.write((out / 'summary.md').read_text())
                 return
+            require_ready(state, 'preflight' if args.operation == 'preflight' else 'publish')
             require(command(['git', 'rev-parse', 'HEAD']).strip() == state['sha'], 'checkout-changed')
             require(not command(['git', 'status', '--porcelain']).strip(), 'dirty-checkout')
-            require(state['ci'] is not None, 'missing-ci-gate')
             backend = Production(state, out.parent / (out.name + '-work'))
             release = Release(state, backend, lambda: save(state, out))
             if args.operation in ['prepare', 'upload']:
@@ -332,7 +347,7 @@ def main():
     except Exception as error:
         # Never log external error bodies, command output, env or tracebacks.
         code = str(error) if isinstance(error, Stop) else 'unexpected-' + type(error).__name__
-        if state is not None:
+        if state is not None and not state.get('failure'):
             state['failure'] = stage + ':' + code
             save(state, out)
         print('Release stopped: ' + stage + ':' + code, file=sys.stderr)

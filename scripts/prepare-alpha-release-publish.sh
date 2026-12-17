@@ -10,8 +10,8 @@ artifacts_dir=$1
 stage_dir=$2
 release_body=$3
 version=$4
-release_channel=${version#*-}
-release_channel=${release_channel%%.*}
+# Never apply the historical test-certificate contract to a new release.
+release_channel=$(python3 -B "$(dirname "$0")/release/candidate.py" --legacy "$version")
 expected_commit=$5
 expected_run=$6
 tag="v$version"

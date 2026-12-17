@@ -65,8 +65,9 @@ be uploaded to crates.io.
 ## Workflow and trust boundary
 
 The manually dispatched `.github/workflows/crates-release.yml` publishes the four crates.
-`alpha-release.yml` retains its historical filename and publishes the supported
-numbered Alpha or Beta binary prerelease artifacts.
+`alpha-release.yml` retains its historical filename. The current workflow still
+stages Beta 6 test-signed binaries. The [Beta 7 evidence contract](../scripts/release/README.md)
+requires the new assembly workflow before the next release.
 This pipeline never increments a version, creates a tag or GitHub Release, or
 changes protocol, custody, phone authentication, CLI behavior or platform support.
 
@@ -81,16 +82,21 @@ changes at merge time but cannot authorize a release.
 
 The [release gate](../scripts/release/gates.py) checks the active `ci.yml`
 workflow ID and path, both repositories, event, branch, commit and completed
-run conclusion. It requires successful jobs from that run for classification,
+run conclusion. **One attempt of the selected CI run must contain every
+required successful job.** The gate reads jobs from that exact attempt for classification,
 all three Rust and acceptance-tooling platforms, mobile, iOS, reproducible
 inputs, release automation, both client pairs, their aggregate and `CI Gate`.
 Update `FULL_CI_JOBS` alongside any job or matrix name changes.
 
-If the push ran only documentation checks, use **Actions → CI → Run workflow**
+If the push ran only documentation checks or the latest successful attempt
+reran only failed jobs, use **Actions → CI → Run workflow**
 on `main` with `expected_commit` set to the full candidate SHA. This runs both
 sets of checks without deploying the site. The newest such full run after
 the push takes precedence. An incomplete, cancelled or failed run blocks
-release. A manual run cannot substitute for a missing or failed push.
+release. A manual run cannot substitute for a missing or failed push. A green
+partial rerun cannot borrow successful jobs from earlier attempts. Record the
+full CI run ID and attempt. If a newer complete CI run later passes, the gate
+also checks the original attempt recorded in the binary evidence.
 Signing, promotion, crates.io preflight and publication share this check.
 
 The workflow-wide `crates-io-release` concurrency group serializes all versions,
@@ -272,7 +278,7 @@ successful visibility result. A successful HTTP upload alone is insufficient.
 
 ## Failure and recovery
 
-The JSON schema records candidate SHA/version, order, CI run/attempt, per-package
+Schema 2 records initialization status, candidate SHA/version, order, CI run/attempt, per-package
 production SHA-256 and file inventory, `dry_run`, `upload`, `visible`, failure
 phase and post-install state. `crates-evidence-intent-*` artifacts are immutable
 snapshots before upload; `crates-evidence-publish-*` and Actions summary preserve
@@ -282,6 +288,18 @@ production or rehearsal archives are not artifacts. A hard runner failure may
 lose the final result, but the already-uploaded intent remains conservative proof
 that an upload could have started. Auth action post-hook errors appear in Actions
 logs after the report; review the whole job conclusion too.
+
+From Beta 7, retain the original platform and frozen Actions artifacts through
+publication and recovery. Both jobs in publish mode verify the frozen ZIP by
+artifact ID and archive digest and compare its exact files with the published
+asset sizes and SHA-256 digests. Keep the build run, build attempt, successful
+publish attempt, frozen artifact ID, ZIP digest and evidence digest together.
+Only a failed, cancelled or timed-out binary publication can resume with a
+publish-only attempt. A rebuild requires new acceptance.
+
+An incomplete or failed initialization report is for diagnosis only. After
+any failure use only `summary` on that report and preserve the first failure.
+Start recovery in a fresh dispatch. Never edit a report to mark it ready.
 
 Any error stops later uploads. An upload timeout/error triggers only read-only
 registry reconciliation. Even if it proves the upload succeeded, that run stops
@@ -295,6 +313,13 @@ runs even if the ID is omitted**, checks their workflow/repository/event/branch/
 and completion, downloads only their evidence artifacts via GitHub, validates
 the API artifact SHA-256, and compares saved candidate/package evidence. A prior
 attempt from a different SHA at this version prevents automatic continuation.
+
+Check the identity and all four package entries in every report, even when
+none recorded an upload. Preflight evidence alone is sufficient only when
+the historical publish job was explicitly skipped. For a started job, inspect
+each package's preparation and upload steps. Every successful preparation or
+possible upload requires its own intent or a covering final report. A missing
+step, ambiguous attempt, duplicate report or missing proof stops recovery.
 
 An existing version is reused only when the fresh production dry-run archive,
 saved upload intent/receipt, registry checksum, downloaded content and embedded

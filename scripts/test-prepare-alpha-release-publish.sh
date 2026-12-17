@@ -5,7 +5,7 @@ repo_root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$repo_root"
 temp_root=$(mktemp -d)
 trap 'rm -rf "$temp_root"' EXIT
-version=$(scripts/check-release-version.sh)
+version=0.1.0-beta.6
 release_channel=${version#*-}
 release_channel=${release_channel%%.*}
 commit=0123456789abcdef0123456789abcdef01234567
