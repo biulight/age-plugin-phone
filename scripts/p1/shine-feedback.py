@@ -15,9 +15,17 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 PROGRESS = b"Synthetic phone progress"
 HINTS = {
-    "wifi": b"No complete phone response over Wi-Fi. Check the phone and start a new decryption.",
-    "adb": b"No complete phone response over Developer USB. Check ADB and start a new decryption.",
+    "wifi": (b"no complete phone response received over Wi-Fi. Check the last request on the phone "
+             b"and start a new decryption when listening resumes."),
+    "adb": (b"no complete phone response received over Developer USB. Check the last request on the "
+            b"phone and the USB connection, then start a new decryption."),
 }
+# Keep middle fragments longer than the generic " decryption " in Shine's
+# own file error. Recognize shorter prefixes at a line cutoff as well.
+FRAGMENTS = {b"Wi-Fi", b"Developer USB", b"no compl"}
+SHORT_PREFIXES = tuple({hint[:n] for hint in HINTS.values() for n in range(4, 8)})
+for hint in HINTS.values():
+    FRAGMENTS.update(hint[i:i + 16] for i in range(len(hint) - 15))
 
 # A native test executable also works with age's Windows plugin lookup. Discard
 # all input and emit only fixed diagnostics, never a file key or a response.
@@ -109,11 +117,10 @@ def check_observation(route, flag, name, result, record, file_created):
     # wrong route or incomplete fixture exchange invalidates this observation.
     present = hint in stderr
     remainder = stderr.replace(hint, b"", 1)
-    fragments = (b"No complete phone response", b"Check the phone", b"Check ADB",
-                 b"start a new decryption", b"Wi-Fi", b"Developer USB")
     if (result.returncode != 1 or result.stdout or file_created or record != expected
             or stderr.count(PROGRESS) != int(flag) or (name == "age" and not present)
-            or any(part in remainder for part in fragments)):
+            or any(part in remainder for part in FRAGMENTS)
+            or any(line.rstrip().endswith(SHORT_PREFIXES) for line in remainder.splitlines())):
         sys.exit(f"Invalid observation ({route}, messages={flag}, {name}).")
     return present
 

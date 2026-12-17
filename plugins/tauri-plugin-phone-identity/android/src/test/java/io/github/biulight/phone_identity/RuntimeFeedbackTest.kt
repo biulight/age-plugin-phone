@@ -14,7 +14,7 @@ class RuntimeFeedbackTest {
             val timeouts = mutableMapOf("authentication_timeout" to "timed_out")
             if (transport != RequestTransport.QR) timeouts["send_timeout"] = "send_timed_out"
             for ((reason, outcome) in timeouts) {
-                val deadline = UnwrapDeadline(100, 100_000, 0, 30_000, reason)
+                val deadline = UnwrapDeadline(SignedRequestDeadline(100, 100_000, 0), 100_000, 0, 30_000, reason)
                 feedback.finish(transport, deadline.failureReason(reason, 100_999, 999), 100)
                 assertEquals(RuntimeFeedback.Result(transport.wireName, outcome, 100), feedback.lastRequest)
                 feedback.finish(transport, deadline.failureReason(reason, 101_000, 1_000), 101)
@@ -22,7 +22,7 @@ class RuntimeFeedbackTest {
             }
         }
         for (reason in listOf("user_cancelled", "wifi_transport_failed", "usb_transport_failed", "left_foreground")) {
-            val deadline = UnwrapDeadline(100, 100_000, 0, 60_000, "authentication_timeout")
+            val deadline = UnwrapDeadline(SignedRequestDeadline(100, 100_000, 0), 100_000, 0, 60_000, "authentication_timeout")
             assertEquals(reason, deadline.failureReason(reason, 101_000, 1_000))
         }
     }

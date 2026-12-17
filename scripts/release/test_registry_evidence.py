@@ -237,18 +237,34 @@ class FailedState(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.out = Path(temp.name) / 'results'
 
-    def invoke(self, op):
+    def invoke(self, op, status=''):
         argv = ['crates_release.py', op, '--output', str(self.out)]
         if op in ('prepare', 'upload'):
             argv += ['--package', ORDER[0]]
         if op == 'init':
             argv += ['--mode', 'publish']
         with patch('sys.argv', argv), patch('sys.stderr', new_callable=io.StringIO), \
-                patch('crates_release.command', side_effect=[SHA, '', '', '']), \
+                patch('crates_release.command', side_effect=[SHA, status, '', '']) as command, \
                 patch('crates_release.Production') as backend:
             rc = release.main()
             backend.assert_not_called()
+            if status:
+                command.assert_called_with(release.CHECKOUT_STATUS)
             return rc
+
+    def test_dirty_checkout_blocks_initialization_and_later_upload_without_logging_paths(self):
+        with patch('crates_release.dispatch_gate', return_value={'run_id': 10}), \
+                patch('crates_release.published_release_gate') as public:
+            self.assertEqual(self.invoke('init', '?? private-marker'), 1)
+            public.assert_not_called()
+        report = self.out / 'result.json'
+        self.assertEqual(json.loads(report.read_bytes())['failure'], 'init:dirty-checkout')
+        state = release.initial(SHA, VERSION, 'publish', {'run_id': 10}, [], PROOF)
+        release.save(state, self.out)
+        self.assertEqual(self.invoke('upload', ' M private-marker'), 1)
+        self.assertEqual(json.loads(report.read_bytes())['failure'], 'upload:' + ORDER[0] + ':dirty-checkout')
+        for path in self.out.iterdir():
+            self.assertNotIn(b'private-marker', path.read_bytes())
 
     def test_failed_init_stays_failed_and_summary_is_available(self):
         with patch('crates_release.dispatch_gate', return_value={'run_id': 10}), \

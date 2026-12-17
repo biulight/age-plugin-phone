@@ -291,7 +291,9 @@ def interrupted_request(args, report, launch, interrupt, *, check_source=None):
                     check_source(child, digest, diagnostics)
                     del diagnostics
                     report["plugin_fingerprint_matched"] = True
-                require(child.returncode != 0 and not data, "interrupted-decrypt-produced-output")
+                require(not data, "interrupted-decrypt-produced-output")
+                require(child.returncode == 1, "unexpected-age-exit")
+                report["original_exit_code"] = child.returncode
         yield frame, expiry, deadline
     finally:
         if frame is not None:

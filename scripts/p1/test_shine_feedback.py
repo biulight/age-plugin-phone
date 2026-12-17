@@ -1,6 +1,7 @@
 """Synthetic host regressions. Requires rustc, no installed plugin or device."""
 import os
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import sys
@@ -14,6 +15,20 @@ PROGRESS = tool["PROGRESS"]
 
 
 class CallerChecks(unittest.TestCase):
+    def test_fixture_uses_the_desktop_no_response_messages(self):
+        source = (SCRIPT.parents[2] / "crates/desktop/src/age_identity.rs").read_text(encoding="utf-8")
+        for route, variant in (("wifi", "WifiNoResponse"), ("adb", "UsbNoResponse")):
+            messages = re.findall(r'Self::' + variant + r'\s*=>\s*\{?\s*"([^"]+)"', source)
+            self.assertEqual(messages, [HINTS[route].decode()])
+
+    def test_recognizable_partial_messages_are_invalid_on_both_routes(self):
+        for route, hint in HINTS.items():
+            for length in range(4, len(hint)):
+                with self.subTest(route=route, length=length), self.assertRaises(SystemExit):
+                    self.check(b"caller: " + hint[:length] + b"\n", f"start {route} 0 acked\n".encode(), route=route)
+            with self.assertRaises(SystemExit):
+                self.check(hint[-20:])
+
     def check(self, stderr, record=b"start wifi 0 acked\n", code=1, stdout=b"", file=False,
               route="wifi", flag="0", name="file"):
         result = subprocess.CompletedProcess([], code, stdout, stderr)
@@ -21,6 +36,8 @@ class CallerChecks(unittest.TestCase):
 
     def test_only_complete_suppression_is_a_gap(self):
         self.assertFalse(self.check(b"caller failure"))
+        self.assertFalse(self.check(b"file decryption failed"))
+        self.assertTrue(self.check(b"file decryption failed: " + HINTS["wifi"]))
         self.assertTrue(self.check(HINTS["wifi"]))
         self.assertTrue(self.check(PROGRESS + HINTS["adb"], b"start adb 1 acked\n", route="adb", flag="1"))
         for message in (HINTS["adb"], HINTS["wifi"] + HINTS["adb"], b"start a new decryption",

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import tempfile
 import tomllib
 import unittest
@@ -17,6 +18,7 @@ import binary
 import build_release as build
 import candidate
 from candidate import ANDROID_SIGNER, EXE, Stop
+import check_signing
 import crates_release
 import evidence
 import gates
@@ -112,6 +114,31 @@ class API:
 
 
 class CheckoutInputs(unittest.TestCase):
+    def test_git_status_allows_ignored_outputs_but_cannot_hide_new_source(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
+            # Limit Git to the disposable fixture, including on CI and in hooks.
+            with patch.dict(os.environ, GIT_DIR=str(Path.cwd() / '.git'), GIT_WORK_TREE=str(Path.cwd())):
+                subprocess.run(['git', 'init', '--quiet'], check=True)
+                subprocess.run(['git', 'config', '--local', 'status.showUntrackedFiles', 'no'], check=True)
+                Path('.git/info/exclude').write_text('/target/\n/apps/mobile/node_modules/\n')
+                for output in ('target/release/plugin.exe', 'apps/mobile/node_modules/fixture/index.js'):
+                    Path(output).parent.mkdir(parents=True)
+                    Path(output).write_text('ignored')
+                check_signing.require_clean_checkout()
+                Path('unexpected-input.kt').write_text('untracked')
+                with self.assertRaisesRegex(Stop, '^dirty-checkout$'):
+                    check_signing.require_clean_checkout()
+
+    def test_published_cli_readme_matches_windows_distribution(self):
+        desktop = ROOT / 'crates/desktop'
+        manifest = tomllib.loads((desktop / 'Cargo.toml').read_text(encoding='utf-8'))['package']
+        self.assertIn(manifest['readme'], manifest['include'])
+        text = ' '.join((desktop / manifest['readme']).read_text(encoding='utf-8').split())
+        self.assertNotIn('test-signed', text)
+        for term in ('unsigned Windows x64 ZIP', '`install.ps1`', f'`{candidate.SUMS}`',
+                     'SHA-256', 'signed Android ARM64 APK'):
+            self.assertIn(term, text)
+
     def test_real_candidate_inputs_agree_before_staging(self):
         # The pipeline fixtures below synthesize manifests and notes. Exercise
         # the actual release inputs as well, without contacting the registry.
@@ -202,8 +229,19 @@ class Pipeline(unittest.TestCase):
         self.enterContext(patch('gates.request', side_effect=lambda url, token=None: self.api.downloads[url]))
         self.enterContext(patch('subprocess.run', side_effect=AssertionError('unexpected process')))
         self.enterContext(patch('build_release.command', side_effect=tool))
-        self.enterContext(patch('check_signing.verify', return_value=(VERSION, SHA, CI)))
-        self.enterContext(patch('subprocess.check_output', return_value=SHA))
+        self.enterContext(patch('check_signing.dispatch_gate', return_value=CI))
+        self.status = b''
+
+        def checkout(cmd, **kwargs):
+            if cmd[:3] == ['git', 'status', '--porcelain']:
+                self.assertIn('--untracked-files=normal', cmd)
+                return self.status
+            if cmd == ['git', 'rev-parse', 'HEAD']:
+                return SHA
+            if cmd == ['scripts/check-release-version.sh']:
+                return VERSION
+            self.fail('unexpected command')
+        self.enterContext(patch('subprocess.check_output', side_effect=checkout))
         self.enterContext(patch('binary.ReleaseAPI', return_value=self.api))
         Path('docs/releases').mkdir(parents=True)
         notes = Path(f'docs/releases/v{VERSION}.md')
@@ -227,6 +265,7 @@ class Pipeline(unittest.TestCase):
 
     def sources(self):
         os.environ['CANDIDATE'] = self.step('metadata')['candidate']
+        self.step('before-windows')
         Path('target/release').mkdir(parents=True)
         Path('target/release', EXE).write_bytes(windows_fixture())
         Path('platform').mkdir()
@@ -332,6 +371,27 @@ class Pipeline(unittest.TestCase):
         Path('install.ps1').write_bytes(self.template + b'# changed\n')
         with self.assertRaisesRegex(Stop, 'installer-mismatch'):
             self.step('publish')
+        self.assertFalse(self.api.writes)
+
+    def test_unchanged_head_does_not_authorize_dirty_build_or_publication(self):
+        self.freeze()
+        for status in (b' M plugins/example/UnwrapOperationState.kt', b'M  apps/mobile/build.gradle.kts',
+                       b' M crates/desktop/src/main.rs', b' M Cargo.lock', b'?? private-marker',
+                       b' D install.ps1'):
+            self.status = status
+            for operation in ('metadata', 'before-windows', 'windows', 'before-sign', 'check-key', 'android',
+                              'assemble', 'publish'):
+                with self.subTest(operation=operation, status=status), self.assertRaisesRegex(Stop, '^dirty-checkout$'):
+                    self.step(operation)
+            with patch.dict(os.environ, ACCEPTANCE_ONLY='true'), self.assertRaisesRegex(Stop, '^dirty-checkout$'):
+                self.step('before-sign')
+        self.assertFalse(self.api.writes)
+
+    def test_unavailable_git_status_stops_before_network_or_signing(self):
+        error = subprocess.CalledProcessError(128, candidate.CHECKOUT_STATUS, stderr=b'private-marker')
+        with patch('subprocess.check_output', side_effect=error), \
+                self.assertRaisesRegex(Stop, '^checkout-status-unavailable$'):
+            self.step('metadata')
         self.assertFalse(self.api.writes)
 
     def test_signing_gate_after_approval_for_both_modes(self):
@@ -546,6 +606,8 @@ class PlatformChecks(unittest.TestCase):
         for use in re.findall(r'uses: [^@]+@(\S+)', workflow):
             self.assertRegex(use, '^[0-9a-f]{40}$')
         before, android = workflow.split('\n  android:\n')
+        self.assertLess(before.index('binary.py before-windows'), before.index('cargo build --release'))
+        self.assertLess(android.index('bun install --frozen-lockfile'), android.index('binary.py before-sign'))
         android, after = android.split('\n  assemble:\n')
         self.assertNotIn('secrets.', before + after)
         self.assertIn('environment: alpha-release\n', android)

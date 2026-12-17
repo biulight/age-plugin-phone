@@ -46,8 +46,10 @@ as for other failures before showing a temporary native banner. Its short
 code correlates the request and frame for [owner observation](../scripts/g3/android-restart.md).
 It grants no authority and stays out of the WebView, last result, logs and wire protocol.
 Verification timeouts, response delivery timeouts and signed request expiry have distinct
-outcomes. The native QR response view uses the remaining signed lifetime and a monotonic
-time limit. Completing or dismissing it cannot renew the request.
+outcomes. Android anchors the signed lifetime to the monotonic clock sample taken at
+request verification. Biometric verification, stream delivery and QR display share that
+deadline. Clock changes can shorten it but cannot renew it at a stage transition.
+Verification and delivery each have a separate local timeout.
 
 Android uses Keystore/StrongBox and a fresh `BiometricPrompt.CryptoObject(KeyAgreement)` for each
 identity unwrap. A separate authentication-success boolean is insufficient: authorization must bind

@@ -99,8 +99,11 @@ for optional progress and the final error, then records the observed transport
 and progress setting. The client may terminate the plugin after the last ACK,
 so this does not attest to receipt of the closing `done` or plugin exit status.
 Exit 0 requires the complete transport-specific hint on stderr in every case.
-Exit 3 identifies suppressed hints. Incomplete exchanges, wrong routes,
-truncated retry guidance and unexpected caller exits invalidate the run.
+The fixture checks the desktop messages for incomplete Wi-Fi and USB responses.
+Exit 3 identifies missing hints with no recognizable fragment. Incomplete
+exchanges, wrong routes, recognizable truncation and unexpected caller exits
+invalidate the run. Very short or rewritten fragments can be indistinguishable
+from the caller's own text. Check the actual caller separately.
 Run `python -B scripts/p1/test_shine_feedback.py` for synthetic regressions.
 Shine 2.14.2 can suppress
 file and Hybrid diagnostics with progress off. Record this separately from

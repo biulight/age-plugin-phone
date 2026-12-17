@@ -94,8 +94,12 @@ def _drain(job, timeout=10):
 _LAUNCH = """import subprocess, sys
 if sys.stdin.buffer.read(1) != b'1':
     sys.exit(125)
-result = subprocess.run(sys.argv[1:], input=sys.stdin.buffer.read())
-sys.exit(result.returncode)
+try:
+    result = subprocess.run(sys.argv[1:], input=sys.stdin.buffer.read())
+except OSError:
+    sys.exit(125)
+# Never truncate a Windows crash status to an ordinary age rejection.
+sys.exit(result.returncode if result.returncode in (0, 1) else 125)
 """
 
 

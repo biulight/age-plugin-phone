@@ -10,6 +10,8 @@ SIGNING_PATH = '.github/workflows/alpha-release.yml'
 EVIDENCE = 'release-evidence.json'
 SUMS = 'SHA256SUMS.txt'
 EXE = 'age-plugin-phone.exe'
+# Explicit options prevent runner-local Git settings from hiding new inputs.
+CHECKOUT_STATUS = ['git', 'status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=none']
 # Public signing certificate of the published Beta 6 APK (build 1002).
 ANDROID_SIGNER = '9a3e5a00a0a363ca58bbe0abfa1bbc0e36cbdce58e314c0c0dbfa94baff1d58b'
 

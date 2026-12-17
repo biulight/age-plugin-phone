@@ -70,8 +70,9 @@ approve the interrupted request or either duplicate.
    The driver only queries ADB. For disconnect, arrange a separate owner
    action that preserves app focus. Restore Wi-Fi manually on failure.
    Only the original disconnected socket can time out with no bytes observed.
-   The interrupted desktop decrypt must still exit unsuccessfully with empty
-   stdout. Its local connection ends at the driver. This case cannot establish
+   The interrupted age process must exit with code 1 and empty stdout.
+   A crash, launcher failure or other exit code invalidates the case.
+   Its local connection ends at the driver. This case cannot establish
    how a direct age or Shine connection reports network loss.
 3. When asked, force stop only this app in Settings. Wait for the absence
    check before reopening. Never clear storage, reinstall, re-pair or reset
@@ -96,7 +97,7 @@ approve the interrupted request or either duplicate.
 
 Exit zero means `completed-awaiting-evidence-review`. Review the three schema 2 reports
 together. Match the candidate, input and tool hashes, three distinct request
-digests, `plugin_fingerprint_matched`, observation times, process transitions,
+digests, `plugin_fingerprint_matched`, `original_exit_code` (1), observation times, process transitions,
 expiry margins, peer outcomes and fresh controls. Require both
 `rejection_identical` and `rejection_fresh` observations for each case.
 Keep owner confirmation that the intended device was

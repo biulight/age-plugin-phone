@@ -914,10 +914,12 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         var store: PairingStateStore? = null
         try {
             store = PairingStateStore.open(activity, scope.desktopId, scope.identityId)
+            val started = SystemClock.elapsedRealtime()
+            val now = System.currentTimeMillis()
             val verified = OfflineEnvelopeCrypto.verifyRequestAndConsume(
                 message,
                 store,
-                System.currentTimeMillis() / 1_000,
+                now / 1_000,
             )
             val parsed = TaggedRecipientCrypto.parse(verified.request.stanza)
             val prepared = productionIdentity.prepareIdentityAgreement(
@@ -935,6 +937,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                 identityPublicKey = prepared.identityPublicKey,
                 stanza = verified.request.stanza,
                 request = verified,
+                signedDeadline = SignedRequestDeadline(verified.request.expiresAtUnix, now, started),
                 requestFingerprint = verified.digest.toHex(),
                 callerHint = verified.request.callerHint?.let(::displayHint),
                 desktopLabel = displayHint(store.pairingRecord().desktopLabel),
@@ -968,7 +971,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 .build()
             val deadline = UnwrapDeadline(
-                pending.request.request.expiresAtUnix, System.currentTimeMillis(), SystemClock.elapsedRealtime(),
+                pending.signedDeadline, System.currentTimeMillis(), SystemClock.elapsedRealtime(),
                 AUTHENTICATION_TIMEOUT_MILLIS, "authentication_timeout",
             )
             if (deadline.timeoutMillis == 0L) {
@@ -1083,7 +1086,13 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun showUnwrapResponse(pending: PendingPhoneUnwrap, prepared: PreparedUnwrapResponse, invoke: Invoke) {
         // The native dialog keeps the QR frames. Only its public display model reaches runtimeStatus.
-        val display = pending.presentation("displaying_response", (pending.request.request.expiresAtUnix + 1) * 1_000)
+        val now = System.currentTimeMillis()
+        val left = pending.signedDeadline.remaining(now, SystemClock.elapsedRealtime())
+        if (left == 0L) {
+            finishPhoneUnwrap(pending.token, invoke, "request_expired", false)
+            return
+        }
+        val display = pending.presentation("displaying_response", now + left)
         lateinit var controller: NativeUnwrapResponseController
         fun finish(error: String?) {
             synchronized(stateLock) {
@@ -1094,7 +1103,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(phoneUnwrapReport(true, error == null, prepared.requestFingerprint, error))
         }
         controller = NativeUnwrapResponseController(
-            activity, prepared, display, onComplete = { finish(null) }, onFailure = ::finish,
+            activity, prepared, display, pending.signedDeadline, onComplete = { finish(null) }, onFailure = ::finish,
         )
         synchronized(stateLock) {
             val owned = unwrapOperations.takePending(pending.token) ?: return
@@ -1137,7 +1146,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         val token = owned.token
         owned.timeout?.let(mainHandler::removeCallbacks)
         val deadline = UnwrapDeadline(
-            owned.request.request.expiresAtUnix, System.currentTimeMillis(), SystemClock.elapsedRealtime(),
+            owned.signedDeadline, System.currentTimeMillis(), SystemClock.elapsedRealtime(),
             PhoneStreamSession.WRITE_TIMEOUT_MS, "send_timeout",
         )
         val timeout = Runnable { finishStreamResponse(token, deadline.timeoutReason) }
@@ -2130,6 +2139,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         val identityPublicKey: PublicKey,
         val stanza: TaggedRecipientCrypto.Stanza,
         val request: OfflineEnvelopeCrypto.VerifiedRequest,
+        val signedDeadline: SignedRequestDeadline,
         val requestFingerprint: String,
         val callerHint: String?,
         val desktopLabel: String,

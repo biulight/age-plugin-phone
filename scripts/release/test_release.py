@@ -294,8 +294,10 @@ class Gates(unittest.TestCase):
         responses = {'/branches/main': {'protected': True, 'commit': {'sha': SHA}},
                      '/actions/workflows/ci.yml': self.workflow,
                      '/actions/runs/1': self.run}
+        checkout = {tuple(check_signing.CHECKOUT_STATUS): b'', ('git', 'rev-parse', 'HEAD'): SHA,
+                    ('scripts/check-release-version.sh',): VERSION}
         with patch.dict(os.environ, env, clear=True), \
-                patch('subprocess.check_output', side_effect=lambda cmd, **kw: SHA if cmd[0] == 'git' else VERSION), \
+                patch('subprocess.check_output', side_effect=lambda cmd, **kw: checkout[tuple(cmd)]), \
                 patch.object(gates.GitHub, 'get', side_effect=responses.__getitem__), \
                 patch.object(gates.GitHub, 'pages', side_effect=self.api(self.run).pages) as pages:
             check_signing.main()

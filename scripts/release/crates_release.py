@@ -19,6 +19,7 @@ import tomllib
 # Keep the checkout clean before importing local modules for the release gate.
 sys.dont_write_bytecode = True
 
+from candidate import CHECKOUT_STATUS  # noqa: E402
 from gates import (GitHub, Stop, dispatch_gate, prior_publications,  # noqa: E402
                    published_release_gate, request, require)
 from registry_evidence import ORDER, check_snapshot, history, new_report  # noqa: E402
@@ -289,7 +290,7 @@ def main():
             api = GitHub()
             state['ci'] = dispatch_gate(api, args.expected_commit or '', state['sha'], version, args.expected_version)
             require(os.environ.get('GITHUB_RUN_ATTEMPT', '1') == '1', 'use-new-dispatch-for-recovery')
-            require(not command(['git', 'status', '--porcelain']).strip(), 'dirty-checkout')
+            require(not command(CHECKOUT_STATUS), 'dirty-checkout')
             command(['bash', 'scripts/check-release-version.sh', version])
             command([sys.executable, 'scripts/check-package-layout.py'])
             previous = []
@@ -314,7 +315,7 @@ def main():
                 return
             require_ready(state, 'preflight' if args.operation == 'preflight' else 'publish')
             require(command(['git', 'rev-parse', 'HEAD']).strip() == state['sha'], 'checkout-changed')
-            require(not command(['git', 'status', '--porcelain']).strip(), 'dirty-checkout')
+            require(not command(CHECKOUT_STATUS), 'dirty-checkout')
             backend = Production(state, out.parent / (out.name + '-work'))
             release = Release(state, backend, lambda: save(state, out))
             if args.operation in ['prepare', 'upload']:

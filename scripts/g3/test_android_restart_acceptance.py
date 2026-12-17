@@ -253,6 +253,7 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual([r["mode"] for r in report["replays"]], ["identical", "fresh"])
         self.assertEqual((report["old_pid"], report["new_pid"]), (8, 9))
         self.assertIs(report["plugin_fingerprint_matched"], True)
+        self.assertEqual(report["original_exit_code"], 1)
         self.assertNotIn("Request fingerprint:", json.dumps(report))
         for header in [sent[1], sent[3]]:
             self.assertNotIn(probe.rejection_code(original, header[8:24]), json.dumps(report))
@@ -313,7 +314,14 @@ class CampaignTests(unittest.TestCase):
             with self.assertRaises(ProbeFailure):
                 self.campaign(clocks=["1000000", "1000000", value])
 
-    def test_failed_decrypt_is_nonzero_and_empty_fresh_controls_match(self):
+    def test_interruption_requires_normal_age_failure_even_with_valid_observations(self):
+        good = (0, b"disposable value")
+        for case in probe.OUTCOMES:
+            for code in (2, 125, -9, 3221225477):
+                with self.subTest(case=case, code=code), self.assertRaisesRegex(ProbeFailure, "unexpected-age-exit"):
+                    self.campaign(case=case, outputs=[good, (code, b""), good])
+
+    def test_failed_decrypt_is_empty_and_fresh_controls_match(self):
         good = (0, b"disposable value")
         for outputs in [[(1, b"")], [good, (1, b"unexpected")], [good, (0, b"")],
                         [good, (1, b""), (0, b"other")]]:
@@ -459,6 +467,20 @@ class ProcessTests(unittest.TestCase):
             kernel.QueryInformationJobObject.return_value = False
             with self.assertRaises(windows.ProbeProcessError):
                 windows._drain(17)
+
+    def test_launcher_reserves_one_for_a_normal_age_rejection(self):
+        for code in (0, 1, 2, 125, 3221225477):
+            with self.subTest(code=code), patch.object(subprocess, "run") as run, \
+                    patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(b"1"))), \
+                    self.assertRaises(SystemExit) as exit_code:
+                run.return_value.returncode = code
+                exec(windows._LAUNCH, {})
+            self.assertEqual(exit_code.exception.code, code if code in (0, 1) else 125)
+        with patch.object(subprocess, "run", side_effect=OSError()), \
+                patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(b"1"))), \
+                self.assertRaises(SystemExit) as exit_code:
+            exec(windows._LAUNCH, {})
+        self.assertEqual(exit_code.exception.code, 125)
 
     def test_job_owns_launcher_before_input_and_drains_on_every_exit(self):
         for error in (KeyboardInterrupt(), subprocess.TimeoutExpired("fixture", 1), None):

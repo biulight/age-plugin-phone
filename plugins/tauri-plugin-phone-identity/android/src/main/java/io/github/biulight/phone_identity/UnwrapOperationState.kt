@@ -47,40 +47,46 @@ internal fun unwrapTimeoutMillis(expiresAtUnix: Long, nowMillis: Long, limit: Lo
     return minOf(limit, (seconds + 1) * 1_000 - nowMillis % 1_000)
 }
 
-/** Keep the first deadline and its cause even when the main queue runs late.
- * The signed clock can shorten the window, but a rollback cannot extend it.
+/** Anchor the verified request's inclusive expiry before prompting.
+ * A forward clock correction can shorten it. No handoff or subsequent rollback can restore time.
  */
-internal class UnwrapDeadline(
+internal class SignedRequestDeadline(
     private val expiresAtUnix: Long,
+    nowMillis: Long,
+    elapsedMs: Long,
+) {
+    // ProtocolBounds has already limited the signed lifetime to 300 seconds plus the final second.
+    private var endElapsedMs = elapsedMs + unwrapTimeoutMillis(expiresAtUnix, nowMillis, 301_000L)
+
+    @Synchronized
+    fun remaining(nowMillis: Long, elapsedMs: Long): Long {
+        if (elapsedMs >= endElapsedMs) return 0
+        val budget = endElapsedMs - elapsedMs
+        val left = unwrapTimeoutMillis(expiresAtUnix, nowMillis, budget)
+        endElapsedMs = elapsedMs + left
+        return left
+    }
+}
+
+/** Stage limits are independent. A tie goes to signed expiry even if the main queue runs late. */
+internal class UnwrapDeadline(
+    private val signed: SignedRequestDeadline,
     nowMillis: Long,
     private val startedElapsedMs: Long,
     limit: Long,
     private val stageTimeout: String,
 ) {
-    // One extra millisecond distinguishes a tie (signed expiry wins) from a local limit.
-    private val signedBudget = unwrapTimeoutMillis(expiresAtUnix, nowMillis, limit + 1)
+    private val signedBudget = signed.remaining(nowMillis, startedElapsedMs)
     val timeoutMillis = minOf(signedBudget, limit)
     val deadlineUnixMs = nowMillis + timeoutMillis
     val timeoutReason = if (signedBudget <= limit) "request_expired" else stageTimeout
 
     fun elapsedReason(nowMillis: Long, elapsedMs: Long): String? = when {
         elapsedMs - startedElapsedMs >= timeoutMillis -> timeoutReason
-        nowMillis < 0 || nowMillis / 1_000 > expiresAtUnix -> "request_expired"
+        signed.remaining(nowMillis, elapsedMs) == 0L -> "request_expired"
         else -> null
     }
 
     fun failureReason(reason: String, nowMillis: Long, elapsedMs: Long): String =
         if (reason == stageTimeout) elapsedReason(nowMillis, elapsedMs) ?: reason else reason
-}
-
-/** A wall-clock adjustment must never extend the original QR display budget. */
-internal class QrResponseDeadline(
-    private val deadlineUnixMs: Long,
-    nowUnixMs: Long,
-    elapsedMs: Long,
-) {
-    private val elapsedDeadline = elapsedMs + (deadlineUnixMs - nowUnixMs).coerceIn(0L, 300_000L)
-
-    fun remaining(nowUnixMs: Long, elapsedMs: Long): Long =
-        minOf(deadlineUnixMs - nowUnixMs, elapsedDeadline - elapsedMs).coerceAtLeast(0L)
 }

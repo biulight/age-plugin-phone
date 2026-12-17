@@ -69,13 +69,57 @@ class UnwrapOperationStateTest {
     }
 
     @Test
+    fun preparationAndQueueDelayCountAgainstTheValidatedWindow() {
+        val signed = SignedRequestDeadline(300, 0, 50)
+        assertEquals(301_000L, signed.remaining(0, 50))
+        val queued = UnwrapDeadline(signed, 1_000, 301_050, 60_000, "authentication_timeout")
+        assertEquals(0L, queued.timeoutMillis)
+        assertEquals("request_expired", queued.timeoutReason)
+        assertEquals(0L, signed.remaining(1_000, 301_051))
+        assertEquals(0L, SignedRequestDeadline(1, 2_000, 0).remaining(500, 1))
+    }
+
+    @Test
+    fun signedTimeCannotRestartAtPromptDeliveryOrQrHandoff() {
+        val signed = SignedRequestDeadline(100, 100_000, 0)
+        val auth = UnwrapDeadline(signed, 100_100, 100, 60_000, "authentication_timeout")
+        assertNull(auth.elapsedReason(99_900, 900))
+        val send = UnwrapDeadline(signed, 99_950, 950, 30_000, "send_timeout")
+        assertEquals(50L, send.timeoutMillis)
+        assertEquals(100_000L, send.deadlineUnixMs)
+        assertEquals("request_expired", send.timeoutReason)
+        assertNull(send.elapsedReason(99_999, 999))
+        assertEquals("request_expired", send.elapsedReason(100_100, 1_100))
+        assertEquals(0L, signed.remaining(100_100, 1_100))
+        assertEquals(0L, UnwrapDeadline(signed, 90_000, 1_101, 30_000, "send_timeout").timeoutMillis)
+
+        val qr = SignedRequestDeadline(100, 100_000, 0)
+        assertEquals(50L, qr.remaining(99_950, 950))
+        assertEquals(0L, qr.remaining(100_100, 1_100))
+    }
+
+    @Test
+    fun aShorterObservedLifetimeSticksButLocalVerificationLimitDoesNotCarryOver() {
+        val signed = SignedRequestDeadline(300, 1_000, 0)
+        val auth = UnwrapDeadline(signed, 1_000, 0, 60_000, "authentication_timeout")
+        assertNull(auth.elapsedReason(60_500, 59_500))
+        val send = UnwrapDeadline(signed, 60_600, 59_600, 30_000, "send_timeout")
+        assertEquals(30_000L, send.timeoutMillis)
+        assertEquals("send_timeout", send.timeoutReason)
+        assertNull(send.elapsedReason(61_000, 60_000))
+        assertEquals(100L, signed.remaining(300_900, 60_001))
+        assertEquals(99L, signed.remaining(61_002, 60_002))
+        assertEquals("request_expired", send.elapsedReason(61_101, 60_101))
+    }
+
+    @Test
     fun qrDisplayCannotRestartTheLifetimeOrOutliveTheSignedDeadline() {
-        val deadline = QrResponseDeadline(11_000, 10_123, 100)
+        val deadline = SignedRequestDeadline(10, 10_123, 100)
         assertEquals(877L, deadline.remaining(10_123, 100))
         assertEquals(1L, deadline.remaining(10_999, 976))
-        assertEquals(0L, deadline.remaining(11_000, 110))
+        assertEquals(0L, SignedRequestDeadline(10, 10_123, 100).remaining(11_000, 110))
         assertEquals(0L, deadline.remaining(9_000, 977))
-        assertEquals(0L, QrResponseDeadline(11_000, 11_001, 100).remaining(11_001, 100))
+        assertEquals(0L, SignedRequestDeadline(10, 11_001, 100).remaining(11_001, 100))
     }
 
     @Test
@@ -93,7 +137,8 @@ class UnwrapOperationStateTest {
         val state = UnwrapOperationState<Pending> { it.token }
         val owner = Pending()
         state.pending = owner
-        val deadline = UnwrapDeadline(300, 1_000, 500, 60_000, "authentication_timeout")
+        val signed = SignedRequestDeadline(300, 1_000, 500)
+        val deadline = UnwrapDeadline(signed, 1_000, 500, 60_000, "authentication_timeout")
         assertNull(deadline.elapsedReason(60_999, 60_499))
         assertTrue(state.isActive(owner.token))
         assertEquals("authentication_timeout", deadline.elapsedReason(61_000, 60_500))
@@ -105,11 +150,12 @@ class UnwrapOperationStateTest {
     @Test
     fun firstDeadlineWinsEvenIfBothHaveElapsedOrTheWallClockMovesBack() {
         for ((limit, reason) in listOf(60_000L to "authentication_timeout", 30_000L to "send_timeout")) {
-            val localFirst = UnwrapDeadline(100, 101_000 - limit - 1, 10, limit, reason)
+            fun stage(start: Long) = UnwrapDeadline(SignedRequestDeadline(100, start, 10), start, 10, limit, reason)
+            val localFirst = stage(101_000 - limit - 1)
             assertEquals(reason, localFirst.timeoutReason)
             assertEquals(reason, localFirst.failureReason(reason, 102_000, limit + 1_010))
             for (delta in listOf(0L, 1L)) {
-                val signedFirst = UnwrapDeadline(100, 101_000 - limit + delta, 10, limit, reason)
+                val signedFirst = stage(101_000 - limit + delta)
                 assertEquals("request_expired", signedFirst.timeoutReason)
                 assertEquals("request_expired", signedFirst.elapsedReason(50_000, 10 + limit - delta))
                 assertNull(signedFirst.elapsedReason(100_999, 9 + limit - delta))

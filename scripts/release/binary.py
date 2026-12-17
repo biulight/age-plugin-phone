@@ -3,8 +3,11 @@ import os
 from pathlib import Path
 import sys
 
+sys.dont_write_bytecode = True  # Local imports must not dirty a clean release checkout.
+
 from build_release import assemble, check_key, context, metadata, platform_job, recheck
 from candidate import Stop, require
+from check_signing import require_clean_checkout
 from publish_release import ReleaseAPI, publish
 
 
@@ -16,12 +19,17 @@ def main():
     api = ReleaseAPI()
     if operation == 'metadata':
         metadata(api, acceptance)
+    elif operation == 'before-windows' and not acceptance:
+        require_clean_checkout()
+        context()
     elif operation == 'before-sign':
         recheck(api, context(), acceptance=acceptance)
     elif operation == 'check-key':
+        require_clean_checkout()
         context()
         check_key()
     elif operation in ('windows', 'android'):
+        require_clean_checkout()
         platform_job(operation, context(), Path(os.environ['RUNNER_TEMP']) / 'platform', acceptance)
     elif operation == 'assemble' and not acceptance:
         assemble(api, context(), Path(os.environ['RUNNER_TEMP']) / 'candidate')

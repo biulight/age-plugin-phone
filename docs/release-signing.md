@@ -11,6 +11,13 @@ signing credentials. Only `publish` uses `alpha-release-publish`, which must hav
 **no signing secrets**. Confirm that both approval rules are actually enforced
 before dispatch. Windows and assembly jobs have read-only access.
 
+Use a clean checkout. The binary and crates workflows reject staged,
+unstaged and non-ignored untracked files. The binary workflow checks
+before Windows compilation, after Android dependency installation and
+before restoring the signing key. It checks again at packaging, assembly
+and promotion. Keep build products in ignored paths or outside the checkout.
+Stop on unexpected changes and investigate the generating step.
+
 Both workflow modes require
 [successful full CI for the exact checkout](crates-io-release.md#workflow-and-trust-boundary).
 Require every mandatory CI job to pass in **one attempt**. If the successful

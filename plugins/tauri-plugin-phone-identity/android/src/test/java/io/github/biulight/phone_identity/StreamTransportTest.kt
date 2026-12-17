@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -169,11 +170,29 @@ class StreamTransportTest {
     fun lateWriterCannotStartSendingEvenBeforeTheTimeoutCallbackClosesTheSession() {
         val output = ByteArrayOutputStream()
         val session = unwrapSession(output)
-        val deadline = UnwrapDeadline(300, 1_000, 500, 30_000, "send_timeout")
+        val deadline = UnwrapDeadline(SignedRequestDeadline(300, 1_000, 500), 1_000, 500, 30_000, "send_timeout")
         val response = byteArrayOf(1, 2, 3)
         val completed = CompletableFuture<Boolean>()
         session.sendUnwrapResponse(response, canWrite = {
             deadline.elapsedReason(31_000, 30_500) == null
+        }) { completed.complete(it) }
+        assertFalse(completed.get(1, TimeUnit.SECONDS))
+        assertEquals(0, output.size())
+        assertArrayEquals(ByteArray(3), response)
+    }
+
+    @Test
+    fun writerAfterClockRollbackCannotSendBeyondTheOriginalSignedWindow() {
+        val output = ByteArrayOutputStream()
+        val session = unwrapSession(output)
+        val signed = SignedRequestDeadline(100, 100_000, 0)
+        val auth = UnwrapDeadline(signed, 100_000, 0, 60_000, "authentication_timeout")
+        assertNull(auth.elapsedReason(99_900, 900))
+        val send = UnwrapDeadline(signed, 99_950, 950, PhoneStreamSession.WRITE_TIMEOUT_MS, "send_timeout")
+        val response = byteArrayOf(1, 2, 3)
+        val completed = CompletableFuture<Boolean>()
+        session.sendUnwrapResponse(response, canWrite = {
+            send.elapsedReason(100_100, 1_100) == null
         }) { completed.complete(it) }
         assertFalse(completed.get(1, TimeUnit.SECONDS))
         assertEquals(0, output.size())
