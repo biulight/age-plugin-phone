@@ -13,6 +13,13 @@ PACKAGES = {
     'cli': 'age-plugin-phone',
 }
 ORDER = list(PACKAGES.values())
+GATE_STEP = 'Check candidate and complete exact-SHA CI'
+
+
+def new_report(sha, version, mode):
+    return dict(schema=2, initialized=False, sha=sha, version=version, mode=mode, ci=None, order=ORDER,
+                packages={n: dict(dry_run='pending', upload='not-attempted', visible='pending') for n in ORDER},
+                binary_release=None, previous=[], failure=None, smoke='pending')
 
 
 def check_proof(version, proof):
@@ -74,7 +81,7 @@ def report_kind(name):
     raise Stop('unknown-recovery-artifact')
 
 
-def read_report(blob):
+def read_report(blob, *, candidate=None):
     try:
         with zipfile.ZipFile(io.BytesIO(blob)) as archive:
             names = {'result.json'}
@@ -82,7 +89,15 @@ def read_report(blob):
                 names.add('summary.md')
             check_entries(archive, names, 'recovery-archive-layout')
             state = json.loads(archive.read('result.json'), object_pairs_hook=unique_object)
-        check_snapshot(state)
+        if candidate and state.get('initialized') is False:
+            # An init failure can only have filled in CI and the diagnostic code.
+            blank = new_report(*candidate, 'publish')
+            failure = state.get('failure')
+            require(isinstance(failure, str) and failure.startswith('init:') and failure[5:]
+                    and (state['ci'] is None or isinstance(state['ci'], dict))
+                    and state == dict(blank, ci=state['ci'], failure=failure), 'invalid-init-diagnostic')
+        else:
+            check_snapshot(state)
         return state
     except (ValueError, TypeError, AttributeError, KeyError, RecursionError, zipfile.BadZipFile, RuntimeError, OSError):
         raise Stop('invalid-recovery-report') from None
@@ -94,6 +109,31 @@ def step_result(job, name):
             and steps[0]['conclusion'] in ('success', 'failure', 'skipped', 'cancelled', 'timed_out'),
             'unknown-upload-step')
     return steps[0]['conclusion']
+
+
+def checked_history(run, jobs, reports):
+    """Only exclude a failed init when the attempt independently rules out any upload."""
+    diagnostics = {kind for kind, state in reports.items() if not state['initialized']}
+    if not diagnostics:
+        require_coverage(jobs, reports)
+        return list(reports.values())
+
+    by_name = {job['name']: job for job in jobs}
+    require(run.get('conclusion') == 'failure' and len(jobs) == 2 and set(by_name) == {'preflight', 'publish'}
+            and all(job['status'] == 'completed' for job in jobs), 'unknown-init-jobs')
+    preflight, publish = by_name['preflight'], by_name['publish']
+    if diagnostics == {'preflight'}:
+        require(set(reports) == {'preflight'} and preflight['conclusion'] == 'failure'
+                and step_result(preflight, GATE_STEP) == 'failure'
+                and publish['conclusion'] == 'skipped' and not publish.get('steps'), 'unproven-init-failure')
+        return []
+
+    require(diagnostics == {'publish'} and set(reports) == {'preflight', 'publish'}
+            and preflight['conclusion'] == 'success' and step_result(preflight, GATE_STEP) == 'success'
+            and publish['conclusion'] == 'failure' and step_result(publish, GATE_STEP) == 'failure',
+            'unproven-init-failure')
+    require_coverage(jobs, reports)
+    return [reports['preflight']]
 
 
 def require_coverage(jobs, reports):
@@ -112,6 +152,8 @@ def require_coverage(jobs, reports):
     for label, name in PACKAGES.items():
         prepare = step_result(job, f'Production dry-run and resume verification ({label})')
         upload = step_result(job, f'Upload once and verify crates.io visibility ({label})')
+        if final and not final['initialized']:
+            require(prepare == upload == 'skipped', 'unproven-init-failure')
         intent = reports.get('intent-' + label)
         result = final['packages'][name]['upload'] if final else 'not-attempted'
         if intent:

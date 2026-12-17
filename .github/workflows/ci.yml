@@ -155,7 +155,7 @@ jobs:
           cargo build --release --locked -p age-plugin-phone
           target/release/age-plugin-phone.exe --help
           target/release/age-plugin-phone.exe setup --help
-      - name: Check Windows ZIP layout
+      - name: Check unsigned x64 executable and portable ZIP layout
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -163,6 +163,19 @@ jobs:
           $zip = Join-Path $env:RUNNER_TEMP 'phone-test.zip'
           $directory = Join-Path $env:RUNNER_TEMP 'phone-test'
           ./scripts/package-windows.ps1 -Version $version -DestinationPath $zip
+          $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath 'target/release/age-plugin-phone.exe').Hash.ToLowerInvariant()
+          python -B -c "import sys; sys.path.insert(0, 'scripts/release'); import evidence; evidence.check_zip(*sys.argv[1:])" $zip $version $digest
+          if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP evidence verification failed' }
+          $rejected = $false
+          try {
+            ./scripts/package-windows.ps1 -Version '0.0.0-invalid' -DestinationPath "$zip.invalid.zip"
+          } catch {
+            if ($_.Exception.Message -ne 'Windows executable version mismatch') { throw }
+            $rejected = $true
+          }
+          if (-not $rejected -or (Test-Path -LiteralPath "$zip.invalid.zip")) {
+            throw 'Packager accepted the wrong executable version'
+          }
           Expand-Archive -LiteralPath $zip -DestinationPath $directory
           foreach ($file in @('age-plugin-phone.exe', 'LICENSE', "v$version.md",
               'windows-beta-quickstart.md', 'windows-wifi.md',
@@ -311,11 +324,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Exercise prerelease staging validation fixtures
+      - name: Exercise legacy staging and candidate version fixtures
         run: |
           scripts/test-prepare-alpha-release-publish.sh
           scripts/test-validate-alpha-release-candidate.sh
-      - name: Exercise crates.io release control flow without network
+      - name: Exercise binary promotion and crates.io release control flow without network
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: python3 -m unittest discover -s scripts/release -p 'test_*.py' -v

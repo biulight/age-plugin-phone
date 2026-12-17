@@ -1,15 +1,17 @@
-# Prerelease signing setup
+# Release builds and Android signing
 
-This runbook configures the credentials consumed by
-`.github/workflows/alpha-release.yml`. Distribution signing is separate from the protocol key
-boundary: Windows release signing never substitutes for the desktop TPM keys, and Android APK
-signing never substitutes for the phone StrongBox identity and response-signing keys.
+The manual [binary workflow](../.github/workflows/alpha-release.yml) runs on protected
+`main`. It produces an unsigned Windows x64 ZIP and a signed Android ARM64 APK.
+TPM and StrongBox operations still require the original keys and protocol checks.
+Historical releases retain their original test-signature records.
 
-The workflow uses two protected GitHub environments. `alpha-release` contains the signing
-configuration and is used only by the Windows and Android signing jobs. `alpha-release-publish`
-has the same required-reviewer protection but **no signing secrets or variables**; it is used only
-to promote a physically verified candidate. Configure both environments before dispatching a
-candidate. Both signing modes require a protected `main` dispatch and
+Configure two separate environments restricted to protected `main`. Require
+reviewers for both. Only the Android build uses `alpha-release`, which holds the
+signing credentials. Only `publish` uses `alpha-release-publish`, which must have
+**no signing secrets**. Confirm that both approval rules are actually enforced
+before dispatch. Windows and assembly jobs have read-only access.
+
+Both workflow modes require
 [successful full CI for the exact checkout](crates-io-release.md#workflow-and-trust-boundary).
 Require every mandatory CI job to pass in **one attempt**. If the successful
 push checked only documentation or the last successful attempt reran only
@@ -22,149 +24,37 @@ signing. A missing or failed push still blocks release.
 For an in-place phone acceptance update, dispatch `alpha-release.yml` on `main`
 with its full `expected_commit` and `acceptance_only=true`. This mode validates the checkout
 SHA and manifest versions, builds only Android using the existing `alpha-release` signing
-configuration, and uploads a 30-day `android-acceptance` Actions artifact. Windows and publication
-jobs are skipped; no tag or GitHub release is created. The default remains the existing release
-mode. Environment protection rules still apply.
+configuration, and uploads a 90-day `age-plugin-phone-VERSION-android-acceptance-ATTEMPT` artifact. Windows, assembly and
+publication are skipped. No tag or Release is created. Never promote this
+artifact or reuse its device results for a full candidate.
 
 Verify the APK signature and compare its signer certificate with the installed APK before
 `adb install -r`. Do not uninstall or substitute a debug signature to bypass a mismatch: that
 would jeopardize the existing phone identity and pairings. Build success does not replace
 physical acceptance or fresh native verification. Signing secrets remain in the CI environment.
 
-## Windows test signing certificate chain
+## Windows distribution
 
-The pre-commercial RC workflow uses a private test root CA and one persistent code-signing leaf
-certificate. It proves that the selected executable was signed by the configured test key and was
-not modified afterward. Windows does not trust this private root on an ordinary user machine, so
-these packages must be labeled test-signed and must not claim a publicly trusted publisher or
-warning-free installation.
-
-Generate the certificate on a controlled Windows workstation with PowerShell. Replace the example
-subject with a stable test-only project name; do not use a personal email address or private host
-name.
-
-```powershell
-$root = New-SelfSignedCertificate `
-  -Type Custom `
-  -Subject "CN=age-plugin-phone Alpha Test Root" `
-  -CertStoreLocation "Cert:\CurrentUser\My" `
-  -KeyAlgorithm RSA `
-  -KeyLength 3072 `
-  -HashAlgorithm SHA256 `
-  -KeyExportPolicy Exportable `
-  -KeyUsage CertSign,CRLSign,DigitalSignature `
-  -TextExtension @("2.5.29.19={critical}{text}ca=1&pathlength=0") `
-  -NotAfter (Get-Date).AddYears(5)
-
-$certificate = New-SelfSignedCertificate `
-  -Type CodeSigningCert `
-  -Subject "CN=age-plugin-phone Alpha Test Signing" `
-  -Signer $root `
-  -CertStoreLocation "Cert:\CurrentUser\My" `
-  -KeyAlgorithm RSA `
-  -KeyLength 3072 `
-  -HashAlgorithm SHA256 `
-  -KeyExportPolicy Exportable `
-  -NotAfter (Get-Date).AddYears(2)
-
-$password = Read-Host "PFX password" -AsSecureString
-Export-PfxCertificate `
-  -Cert $certificate `
-  -FilePath ".\age-plugin-phone-alpha-test.pfx" `
-  -Password $password `
-  -ChainOption EndEntityCertOnly
-Export-Certificate `
-  -Cert $root `
-  -FilePath ".\age-plugin-phone-alpha-test-root.cer"
-Export-PfxCertificate `
-  -Cert $root `
-  -FilePath ".\age-plugin-phone-alpha-test-root-private.pfx" `
-  -Password $password `
-  -ChainOption EndEntityCertOnly
-```
-
-Generate a random PFX password of at least 24 characters in the organization password manager. Do
-not pass it as a literal command-line argument or commit it to a script. Back up the root private
-key separately so the leaf can be renewed, but never upload the root private key to GitHub. Record
-the leaf and root public-certificate SHA-256 fingerprints:
-
-```powershell
-$certificateSha256 = [BitConverter]::ToString(
-  [Security.Cryptography.SHA256]::Create().ComputeHash($certificate.RawData)
-).Replace("-", "")
-$certificateSha256
-$rootCertificateSha256 = [BitConverter]::ToString(
-  [Security.Cryptography.SHA256]::Create().ComputeHash($root.RawData)
-).Replace("-", "")
-$rootCertificateSha256
-```
-
-Encode the PFX without printing it to a shared terminal log:
-
-```powershell
-[Convert]::ToBase64String(
-  [IO.File]::ReadAllBytes(".\age-plugin-phone-alpha-test.pfx")
-) | Set-Content -NoNewline ".\age-plugin-phone-alpha-test.pfx.base64"
-[Convert]::ToBase64String(
-  [IO.File]::ReadAllBytes(".\age-plugin-phone-alpha-test-root.cer")
-) | Set-Content -NoNewline ".\age-plugin-phone-alpha-test-root.cer.base64"
-```
-
-Add these values to the protected GitHub `alpha-release` environment:
-
-| Type | Name | Value |
-| --- | --- | --- |
-| Secret | `WINDOWS_TEST_CERTIFICATE_BASE64` | Contents of the one-line PFX Base64 file |
-| Secret | `WINDOWS_TEST_CERTIFICATE_PASSWORD` | PFX password |
-| Variable | `WINDOWS_TEST_CERTIFICATE_SHA256` | Registered leaf-certificate SHA-256 fingerprint |
-| Variable | `WINDOWS_TEST_ROOT_CERTIFICATE_BASE64` | Contents of the one-line public root CER Base64 file |
-| Variable | `WINDOWS_TEST_ROOT_CERTIFICATE_SHA256` | Registered root-certificate SHA-256 fingerprint |
-
-Delete both Base64 transport files after provisioning. Keep the root-private PFX only in the
-encrypted recovery backup; the workflow never needs it.
-
-The workflow validates that the PFX contains exactly one currently valid code-signing certificate
-with a private key, binds both certificates to their registered SHA-256 fingerprints, and requires
-the leaf to form an exact two-certificate chain to the configured private root. It signs by
-certificate thumbprint, not by putting the PFX password on the `signtool` command line. The root is
-used only with .NET's in-memory custom-root validation and is never installed in a Windows trust
-store. An unconditional cleanup removes the imported leaf certificate and temporary files.
-
-Release verification requires SignTool to validate the Authenticode content and signature and to
-reject only the untrusted private root, then separately validates the complete chain against that
-root in memory. Release evidence records this limited trust scope. A user who has not explicitly
-installed the public test root still sees the normal Windows warning for an untrusted publisher.
-
-After the first public test-signed GitHub prerelease, apply to
-[SignPath Foundation](https://signpath.org/) for the free open-source program. Its current terms
-require an actively maintained, documented, already released project whose components use
-OSI-approved licenses and contain no proprietary code. If accepted, the signing certificate is
-issued to SignPath Foundation and its private key remains in their HSM-backed service. Follow their
-required attribution, team-role, privacy, and code-signing-policy documentation before replacing
-the test-signing steps. Do not silently treat a SignPath application as approval.
+From Beta 7, Windows builds require no PFX, SignTool, private root or Windows
+signing configuration. The packager checks the PE machine, an exact
+`NotSigned` status and the CLI version. Assembly and promotion also inspect
+the ZIP member for an AMD64 PE32+ header and an empty certificate directory.
+Windows may show a SmartScreen warning.
+Keep security protections enabled. Verify the ZIP before opening it and the
+extracted EXE before execution. SHA-256 checks detect differences from the
+recorded bytes. They cannot authenticate the publisher if an entire release
+and its published digests are replaced together.
 
 ## Android signing key
 
-For direct APK distribution, generate the long-lived app signing key on a controlled workstation.
-The same key must sign future APK updates. Do not reuse the Android debug keystore.
+Use the existing long-lived PKCS#12 key for every update. Rotating or
+regenerating it can prevent an in-place update and jeopardize access to
+the phone identity. Keep encrypted backups in separate custody.
 
-```console
-keytool -genkeypair \
-  -keystore age-plugin-phone-alpha.p12 \
-  -storetype PKCS12 \
-  -alias age-plugin-phone-alpha \
-  -keyalg RSA \
-  -keysize 3072 \
-  -sigalg SHA256withRSA \
-  -validity 10000
-```
-
-Generate one random password of at least 24 characters in the organization password manager and use
-it for both the PKCS#12 store and key-entry prompts. The workflow keeps separate Gradle variables
-because both fields are mandatory, but both secrets contain this same value. Keep at least two
-encrypted offline backups of the PKCS#12 file under separate custody. Losing this key prevents
-normal upgrades of directly distributed APKs; disclosure permits malicious updates signed as this
-application.
+The public certificate pin in [candidate.py](../scripts/release/candidate.py)
+matches the single signer of the [Beta 6 APK](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6)
+(build 1002). Review any pin change separately. Stop on a mismatch with the
+registered certificate, installed APK or candidate APK.
 
 Inspect the public certificate and copy its SHA-256 fingerprint into the release credential record:
 
@@ -193,14 +83,22 @@ Add these secrets to the GitHub `alpha-release` environment:
 | `ANDROID_KEY_PASSWORD` | Same password, supplied separately to Gradle for the key entry |
 | `ANDROID_CERTIFICATE_SHA256` | Pre-registered SHA-256 certificate fingerprint, with or without colons |
 
-After the secrets have been stored, securely delete the unencrypted Base64 transport file. Retain
-the PKCS#12 file only in the approved offline backup locations. The workflow restores it with
-owner-only permissions in runner-temporary storage and removes it in an `always()` cleanup step.
+After the secrets have been stored, securely delete the unencrypted Base64 transport file.
+Retain the PKCS#12 file only in the approved offline backup locations.
 
-Before building, the workflow exports the PKCS#12 public certificate and requires its SHA-256
-fingerprint to match `ANDROID_CERTIFICATE_SHA256`. After building, it requires exactly one APK
-signer and compares the APK signer's certificate fingerprint with the same registered value. A
-missing credential, malformed fingerprint, wrong PKCS#12 file, unexpected signer, or signature
+After approval and dependency installation, both modes recheck the checkout,
+protected `main` head, current build run and attempt, original CI and current
+full CI before restoring the key. Full candidates also recheck registry
+preflight. If the platform jobs need rebuilding, rerun the entire build
+including metadata. A platform-only retry with old metadata will stop.
+The workflow restores the key with owner-only permissions in runner-temporary
+storage and removes it in an `always()` cleanup step.
+
+Before building, the workflow exports the PKCS#12 public certificate and compares
+it with both `ANDROID_CERTIFICATE_SHA256` and the public pin. At build, assembly
+and promotion, Android SDK Build Tools 36.0.0 verify a single pinned signer,
+the release package ID, version name, version code, ARM64 ABI and absence of
+debug mode. A missing credential, malformed fingerprint, wrong PKCS#12 file, unexpected signer, or signature
 verification failure stops the job without uploading an artifact.
 
 If the application is later distributed through Google Play App Signing, document whether this
@@ -209,7 +107,7 @@ certificate and the certificate on a Play-delivered APK are identical.
 
 ## Device checks by release scope
 
-For maintenance releases, verify the signed artifacts together using disposable data.
+For maintenance releases, verify the exact candidate artifacts together using disposable data.
 Check the affected paths, including installation or in-place upgrade, preservation of
 the pairing, decryption of retained and new files, cancellation with no output,
 a fresh prompt on retry and independent recovery. When pairing or cleanup changes,
@@ -230,7 +128,7 @@ the verified scope and document user-facing restrictions. See the
 
 ## Windows ZIP contents
 
-The ZIP contains the signed executable, `LICENSE`, `vVERSION.md`, the Windows quick start
+The ZIP contains the unsigned executable, `LICENSE`, `vVERSION.md`, the Windows quick start
 and Wi-Fi guide, and both PowerShell helpers. Use absolute links to the published manual
 in release notes so they also work from the extracted ZIP. Describe candidate-specific
 compatibility and upgrade requirements in the versioned notes. The public manual tracks
@@ -238,41 +136,65 @@ published releases.
 
 ## Candidate dispatch, device checks and publication
 
-From Beta 4 onward, use one full commit SHA for signing, the annotated tag, the
-GitHub prerelease and all four crates. Keep `main` at that commit until publication
-finishes. Do not carry over artifacts or device results from another build.
+1. Prepare the exact release versions, increase Android `versionCode` beyond
+   the installed build and commit `docs/releases/vVERSION.md`. The full build
+   also requires the [versioned installer template](../scripts/release/README.md#build-inputs).
+   Beta 8 and later need macOS assembly support. Until then these builds stop
+   before the signing job.
+2. Merge into protected `main`. Keep the branch at that SHA through publication.
+   Run full CI and the [registry preflight](crates-io-release.md#dispatch-a-preflight).
+   The most recent matching preflight must pass on its first attempt.
+3. Dispatch **Build and publish release candidate** with the full
+   `expected_commit` on `main`, leaving `acceptance_only` off. Review the
+   candidate and workflow before approving Android signing.
+4. Wait for `assemble`. The job summary identifies the exact frozen Actions
+   ZIP, its outer SHA-256 and the evidence digest. Download that artifact by
+   ID, verify the outer ZIP, then check the internal `release-evidence.json`,
+   `SHA256SUMS.txt`, desktop executable and Android signer. Verify the
+   unsigned ZIP, script and signed APK **together** on hardware. Record
+   SHA, run, build attempt, artifact ID, digests and device observations
+   separately. Never approve with missing [device checks](#device-checks-by-release-scope).
+5. Approve `alpha-release-publish` only for that frozen candidate. The job
+   checks out the same commit, verifies the original and current CI, build
+   attempts, source IDs and frozen contents, and verifies the APK again.
+   It creates an annotated tag and a draft. It checks all remote asset names,
+   sizes and SHA-256 digests before and after publication. Immediately before
+   making the draft public, it rechecks the availability, names, IDs, sizes and
+   digests of the original platform and frozen Actions artifacts. Beta and RC versions
+   remain prereleases. Only the stable version can become latest.
+6. After a successful workflow, dispatch [crates publication](crates-io-release.md#normal-publication)
+   for the same SHA and version. Retain the source and frozen artifacts
+   through recovery. The workflow requests 90 days of retention.
 
-1. Prepare the version and user-facing `docs/releases/vVERSION.md` on `dev`.
-   Merge into protected `main` and verify full CI for that commit.
-   Record the resulting `main` SHA. Run the [registry preflight](crates-io-release.md#dispatch-a-preflight)
-   with that SHA and version before publication.
-2. On `main`, manually dispatch `Publish test-signed prerelease`, supplying the
-   same full SHA in `expected_commit`. The preflight rejects a branch snapshot that is not that SHA,
-   inconsistent manifests, a missing release note, or an existing tag or GitHub release.
-3. Approve the `alpha-release` signing jobs only after reviewing the candidate and workflow.
-   Require both signing jobs to pass. Their versioned packages and four versioned evidence records
-   are retained for 30 days.
-4. While the `alpha-release-publish` job waits for its separate approval, download the Windows and
-   Android artifacts from **that same workflow run**. Independently check the hashes and recorded
-   certificate identities, label the Windows package test-signed, and complete the applicable
-   [device checks](#device-checks-by-release-scope) against those exact packages.
-5. Only after the physical regression passes, approve `alpha-release-publish`. That job has only
-   `contents: write` and `actions: read`. It rechecks the candidate commit, full CI,
-   version, run/attempt agreement, APK/ZIP hashes, certificate fingerprints,
-   ZIP integrity, the executable hash and the Windows in-memory private-root-only
-   trust record. It then creates the annotated `vVERSION` tag,
-   creates a draft prerelease, uploads the six verified assets, rechecks their remote SHA-256
-   digests, and only then makes the prerelease public.
-6. After the signing workflow completes successfully, use the same SHA and version
-   for [crates.io publication](crates-io-release.md#normal-publication). If `main`
-   has moved, stop and resolve the mismatch before proceeding.
+### Interrupted publication
 
-Do not manually create or move the final tag, create a release, upload release assets, or mix
-packages/evidence from different workflow runs or attempts. A failure before public release remains
-fail-closed. A run may only resume a matching, unpublished draft whose provenance marker binds it
-to the same candidate and workflow run; never replace an asset or modify a public release.
+Before retrying, verify that the Release is still private and that the tag,
+draft and existing assets belong to this candidate. Retry **only** the failed,
+cancelled or timed-out `publish` job and repeat the approval. The job permits
+an exact matching annotated tag and unfinished draft, uploads missing assets
+only and never moves a tag. A rebuild requires another full candidate and
+fresh device checks.
 
-Each job records the immutable commit, workflow run and attempt, signing certificate identity, exact
-artifact hashes, and verification output. Release evidence must not contain private keys, passwords,
+An [interrupted GitHub upload](https://docs.github.com/en/rest/releases/assets#upload-a-release-asset)
+can leave a placeholder. After HTTP 502 the job rereads the tag and draft
+without repeating the upload. On `draft-upload-uncertain`, reconcile the
+existing assets before a publish-only retry. On `draft-empty-starter-manual-cleanup-required`,
+stop retries and have an authorized maintainer inspect the private draft.
+
+1. Recheck the annotated tag, SHA, draft ID, provenance marker and frozen
+   candidate. Compare all other assets with the approved inventory.
+2. Confirm that no upload is running. Check the exact asset ID and expected
+   filename, state `starter`, size **0 bytes** and absence of a digest.
+   Stop on any discrepancy, duplicate name or public Release.
+3. Manually remove only that empty placeholder from the verified draft.
+   Recheck the remaining assets, then repeat approval for a publish-only
+   retry. The workflow never deletes assets or overwrites existing files.
+
+If publication has already occurred and subsequent verification fails, stop
+crates publication and reconcile the remote files independently. Do not rerun
+promotion, replace public assets or move the tag.
+
+The assembled evidence records the immutable commit, workflow run and attempt, signing certificate
+identity, exact payload hashes and verification results. Release evidence must not contain private keys, passwords,
 keystore contents, key aliases, raw protocol messages, QR contents, stanza bodies, file keys,
 plaintext, device serials, or private state paths.

@@ -15,12 +15,41 @@ import evidence
 import gates
 
 SHA = 'a' * 40
-SIGNER = 'b' * 64
+SIGNER = candidate.ANDROID_SIGNER
 VERSION = '0.1.0-beta.7'
 CI = dict(run_id=10, attempt=1, workflow_id=42, head_sha=SHA, event='push', conclusion='success')
 
 
+def windows_fixture():
+    image = bytearray(512)
+    image[:2] = b'MZ'
+    image[60:64] = (128).to_bytes(4, 'little')
+    image[128:134] = b'PE\x00\x00\x64\x86'
+    image[148:150] = (240).to_bytes(2, 'little')
+    image[152:154] = b'\x0b\x02'
+    image[260:264] = (16).to_bytes(4, 'little')
+    return bytes(image)
+
+
+def windows_archive(path, image):
+    with zipfile.ZipFile(path, 'w') as archive:
+        archive.writestr(EXE, image)
+        for name in ('LICENSE', f'v{VERSION}.md', 'windows-beta-quickstart.md', 'windows-wifi.md',
+                     'windows-wifi-firewall.ps1', 'windows-minimal-acceptance.ps1'):
+            archive.writestr(name, b'fixture')
+
+
 class Policy(unittest.TestCase):
+    def test_zip_requires_unsigned_amd64_even_with_matching_digest(self):
+        image = windows_fixture()
+        for invalid in (image[:320], image[:132] + b'\x64\xaa' + image[134:],
+                        image[:296] + b'\x00\x02\x00\x00\x40\x00\x00\x00' + image[304:]):
+            blob = io.BytesIO()
+            windows_archive(blob, invalid)
+            with self.subTest(prefix=invalid[132:134], size=len(invalid)), self.assertRaisesRegex(
+                    Stop, 'windows-(pe|certificate-table)'):
+                evidence.check_zip(blob, VERSION, evidence.digest(invalid))
+
     def test_channel_and_asset_contract(self):
         windows, android = candidate.payloads(VERSION).values()
         self.assertEqual(windows, ('age-plugin-phone-0.1.0-beta.7-windows-x64.zip', 'install.ps1'))
@@ -72,12 +101,8 @@ class Candidate(unittest.TestCase):
         self.layout = candidate.payloads(VERSION)
         self.zip, self.installer = self.layout['windows']
         self.apk, self.receipt = self.layout['android']
-        self.exe = b'fixture exe'
-        with zipfile.ZipFile(self.root / self.zip, 'w') as archive:
-            archive.writestr(EXE, self.exe)
-            for name in ('LICENSE', f'v{VERSION}.md', 'windows-beta-quickstart.md', 'windows-wifi.md',
-                         'windows-wifi-firewall.ps1', 'windows-minimal-acceptance.ps1'):
-                archive.writestr(name, b'fixture')
+        self.exe = windows_fixture()
+        windows_archive(self.root / self.zip, self.exe)
         (self.root / self.installer).write_bytes(b'fixture installer')
         (self.root / self.apk).write_bytes(b'fixture apk')
         report = evidence.android_report(self.expected, evidence.digest(b'fixture apk'), SIGNER, 1003)
@@ -189,11 +214,15 @@ class Candidate(unittest.TestCase):
         run = dict(id=20, run_attempt=3 if retry else 2, status='completed', conclusion='success',
                    path=gates.SIGNING_PATH, workflow_id=5, event='workflow_dispatch', head_sha=SHA,
                    head_branch='main', repository=repo, head_repository=repo)
+        self.run = run
         self.api = Mock()
+        self.annotation = dict(tag=tag, message=self.release['body'], object=dict(type='commit', sha=SHA))
         self.api.get.side_effect = {
             '/git/ref/tags/' + tag: dict(object=dict(type='tag', sha='c' * 40)),
-            '/git/tags/' + 'c' * 40: dict(tag=tag, object=dict(type='commit', sha=SHA)),
+            '/git/tags/' + 'c' * 40: self.annotation,
             '/releases/tags/' + tag: self.release, '/actions/runs/20': run,
+            '/actions/runs/20/attempts/2': dict(run, run_attempt=2),
+            '/actions/runs/20/attempts/3': dict(run, run_attempt=3),
             '/actions/workflows/alpha-release.yml': dict(path=gates.SIGNING_PATH, id=5, state='active'),
         }.__getitem__
         self.jobs = [dict(name=name, run_id=20, head_sha=SHA, status='completed', conclusion='success',
@@ -225,7 +254,8 @@ class Candidate(unittest.TestCase):
             f'https://github.com/{candidate.REPOSITORY}/releases/download/v{VERSION}/{EVIDENCE}': self.data,
             f'https://api.github.com/repos/{candidate.REPOSITORY}/actions/artifacts/43/zip': self.frozen,
         }
-        with patch('gates.request', side_effect=lambda url, token=None: downloads[url]):
+        with patch('gates.request', side_effect=lambda url, token=None: downloads[url]), \
+                patch('gates.android_code', return_value=1003):
             return gates.published_release_gate(self.api, SHA, VERSION, CI)
 
     def test_crates_bind_to_published_candidate_and_recovery(self):
@@ -248,6 +278,33 @@ class Candidate(unittest.TestCase):
         self.retry.append(dict(self.jobs[0], run_attempt=3))
         with self.assertRaisesRegex(Stop, 'not-publish-only'):
             self.gate()
+
+    def test_rejected_rerun_preserves_original_publication_only(self):
+        for retry in (False, True):
+            self.publication(retry=retry)
+            original = self.gate()
+            attempt = original['publish_attempt'] + 1
+            self.run.update(run_attempt=attempt, conclusion='failure')
+            later = dict(self.jobs[-1], run_attempt=attempt, conclusion='failure')
+            path = f'/actions/runs/20/attempts/{attempt}/jobs'
+            self.pages[path] = [later]
+            self.assertEqual(self.gate(), original)
+            with patch.dict(self.run, status='in_progress'), self.assertRaises(Stop):
+                self.gate()
+            for change in [dict(conclusion='success'), dict(status='queued'), dict(name='windows')]:
+                with patch.dict(later, change), self.assertRaises(Stop):
+                    self.gate()
+            self.pages[path] = [dict(later, name='metadata')] + [
+                dict(later, name=name, conclusion='skipped') for name in ('windows', 'android', 'assemble', 'publish')]
+            self.assertEqual(self.gate(), original)
+            self.pages[path][1]['conclusion'] = 'success'
+            with self.assertRaises(Stop):
+                self.gate()
+            self.pages[path] = [later]
+            get = self.api.get.side_effect
+            with patch.object(self.api.get, 'side_effect', lambda p: dict(get(p), conclusion='failure')
+                              if '/attempts/' in p else get(p)), self.assertRaises(Stop):
+                self.gate()
 
     def test_retry_needs_a_failed_publish_and_no_other_jobs(self):
         self.publication(retry=True)
@@ -310,6 +367,7 @@ class Candidate(unittest.TestCase):
         digest = evidence.digest(self.frozen)
         self.artifacts[-1].update(digest='sha256:' + digest, size_in_bytes=len(self.frozen))
         self.release['body'] = evidence.marker(self.expected, self.data, 43, digest)
+        self.annotation['message'] = self.release['body']
 
     def test_later_ci_still_requires_all_original_jobs(self):
         current = dict(CI, run_id=11)
@@ -331,6 +389,7 @@ class Candidate(unittest.TestCase):
         self.publication()
         for obj, key, value in [
                 (self.release, 'prerelease', False),
+                (self.annotation, 'message', 'unrelated'),
                 (self.release, 'body', f'<!-- age-plugin-phone-alpha-provenance: commit={SHA} run=20 attempt=2 -->'),
                 (self.jobs[0], 'conclusion', 'skipped'), (self.jobs[2], 'run_attempt', 1),
                 (self.jobs[3], 'conclusion', 'failure'), (self.artifacts[0], 'id', 99),

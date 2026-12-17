@@ -128,20 +128,37 @@ def read(data):
         raise Stop('invalid-release-evidence') from None
 
 
-def published(document, expected, assets):
-    """Compare every GitHub Release asset with the canonical metadata, including both generated files."""
+def inventory(document, expected):
     validate(document, expected)
     records = dict(document['assets'])
     for name, blob in metadata(document).items():
         records[name] = dict(size=len(blob), sha256=digest(blob))
-    require(len(assets) == len(records), 'release-asset-set')
+    return records
+
+
+def check_assets(records, assets, *, partial=False):
+    require(partial or len(assets) == len(records), 'release-asset-set')
     seen = set()
+    empty_starter = False
     for asset in assets:
         item = records.get(asset['name'])
-        require(item and asset['name'] not in seen and asset.get('state') == 'uploaded' and positive(asset.get('size'))
+        require(item and asset['name'] not in seen, 'release-asset-mismatch')
+        seen.add(asset['name'])
+        if (partial and asset.get('state') == 'starter' and type(asset.get('size')) is int
+                and asset['size'] == 0 and asset.get('digest') is None):
+            empty_starter = True
+            continue
+        require(asset.get('state') == 'uploaded' and positive(asset.get('size'))
                 and asset['size'] == item['size']
                 and asset.get('digest') == 'sha256:' + item['sha256'], 'release-asset-mismatch')
-        seen.add(asset['name'])
+    require(not empty_starter, 'draft-empty-starter-manual-cleanup-required')
+    return seen
+
+
+def published(document, expected, assets):
+    """Compare every GitHub Release asset with the canonical metadata, including both generated files."""
+    records = inventory(document, expected)
+    check_assets(records, assets)
     return records
 
 
@@ -168,6 +185,22 @@ def check_frozen(blob, records, document):
         raise Stop('invalid-frozen-archive') from None
 
 
+def check_windows_image(exe):
+    """Recheck AMD64 and the PE32+ certificate directory without executing the ZIP member."""
+    dos = exe.read(64)
+    offset = int.from_bytes(dos[60:64], 'little')
+    require(len(dos) == 64 and dos[:2] == b'MZ' and offset >= 64, 'windows-pe')
+    exe.seek(offset)
+    coff = exe.read(24)
+    size = int.from_bytes(coff[20:22], 'little')
+    require(coff[:6] == b'PE\x00\x00\x64\x86' and size >= 152, 'windows-pe')
+    header = exe.read(size)
+    # PE32+ data directories begin at byte 112. Entry 4 is the certificate file offset and size.
+    require(len(header) == size and header[:2] == b'\x0b\x02'
+            and int.from_bytes(header[108:112], 'little') >= 5, 'windows-pe')
+    require(header[144:152] == bytes(8), 'windows-certificate-table')
+
+
 def check_zip(path, version, expected_exe):
     names = {EXE, 'LICENSE', f'v{version}.md', 'windows-beta-quickstart.md', 'windows-wifi.md',
              'windows-wifi-firewall.ps1', 'windows-minimal-acceptance.ps1'}
@@ -177,6 +210,8 @@ def check_zip(path, version, expected_exe):
             require(archive.testzip() is None, 'windows-zip-crc')
             with archive.open(EXE) as exe:
                 require(hashlib.file_digest(exe, 'sha256').hexdigest() == expected_exe, 'windows-exe-mismatch')
+            with archive.open(EXE) as exe:
+                check_windows_image(exe)
     except (zipfile.BadZipFile, RuntimeError, OSError):
         raise Stop('invalid-windows-zip') from None
 

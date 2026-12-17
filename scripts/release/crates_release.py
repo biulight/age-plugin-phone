@@ -21,7 +21,7 @@ sys.dont_write_bytecode = True
 
 from gates import (GitHub, Stop, dispatch_gate, prior_publications,  # noqa: E402
                    published_release_gate, request, require)
-from registry_evidence import ORDER, check_snapshot, history  # noqa: E402
+from registry_evidence import ORDER, check_snapshot, history, new_report  # noqa: E402
 
 DIRECTORIES = ['platform-storage', 'core', 'platform-keys', 'desktop']
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,12 +65,6 @@ def save(state, out):
     (out / 'summary.md').write_text('\n'.join(lines) + '\n')
 
 
-def new_report(sha, version, mode):
-    return dict(schema=2, initialized=False, sha=sha, version=version, mode=mode, ci=None, order=ORDER,
-                packages={n: dict(dry_run='pending', upload='not-attempted', visible='pending') for n in ORDER},
-                binary_release=None, previous=[], failure=None, smoke='pending')
-
-
 def initial(sha, version, mode, ci, previous, binary_release=None):
     state = new_report(sha, version, mode)
     state.update(ci=ci, binary_release=binary_release, initialized=True,
@@ -86,6 +80,15 @@ def require_ready(state, mode):
             and state['ci'] is not None and state['mode'] == mode, 'release-not-ready')
     if mode == 'publish':
         check_snapshot(state)
+
+
+def bind_binary_proof(proof):
+    fingerprint = digest(json.dumps(proof, sort_keys=True).encode())
+    if 'EXPECTED_BINARY_PROOF' in os.environ:
+        require(os.environ['EXPECTED_BINARY_PROOF'] == fingerprint, 'binary-release-changed')
+    if os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as file:
+            print('binary_proof=' + fingerprint, file=file)
 
 
 class Release:
@@ -293,6 +296,7 @@ def main():
             binary_release = None
             if args.mode == 'publish':
                 binary_release = published_release_gate(api, state['sha'], version, state['ci'])
+                bind_binary_proof(binary_release)
                 previous = prior_publications(api, state['sha'], version, args.recovery_run_id)
             state = initial(state['sha'], version, args.mode, state['ci'], previous, binary_release)
         else:

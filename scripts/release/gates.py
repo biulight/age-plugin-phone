@@ -7,7 +7,7 @@ import urllib.request
 
 import evidence
 import registry_evidence
-from candidate import (CI_PATH, EVIDENCE, REPOSITORY, SIGNING_PATH, Stop, channel,
+from candidate import (ANDROID_SIGNER, CI_PATH, EVIDENCE, REPOSITORY, SIGNING_PATH, Stop, android_code, channel,
                        legacy, payloads, require)
 
 RELEASE_PATH = '.github/workflows/crates-release.yml'
@@ -57,7 +57,8 @@ class GitHub:
     def pages(self, path, key):
         result = []
         for page in range(1, 101):
-            data = self.get(path + ('&' if '?' in path else '?') + f'per_page=100&page={page}')[key]
+            result_page = self.get(path + ('&' if '?' in path else '?') + f'per_page=100&page={page}')
+            data = result_page if key is None else result_page[key]
             result.extend(data)
             if len(data) < 100:
                 return result
@@ -153,9 +154,21 @@ def build_ci(api, sha, current, recorded):
                 head_sha=sha, event=run['event'], conclusion='success')
 
 
-def release_attempts(api, run, build_attempt, version):
-    """Require exactly one successful publication and no new work on a retry."""
+def rejected_rerun(jobs, builders):
+    """A later rejected promotion, or a full rerun stopped at metadata before any build."""
+    if any(job['status'] != 'completed' for job in jobs):
+        return False
+    results = {job['name']: job['conclusion'] for job in jobs}
+    if len(results) != len(jobs):
+        return False
+    return results == {'publish': 'failure'} or results == {
+        'metadata': 'failure', **{name: 'skipped' for name in builders | {'publish'}}}
+
+
+def release_attempts(api, run, build_attempt, version, *, publishing=False):
+    """For writes forbid any prior success. For reads return the unique successful attempt."""
     builders = set(payloads(version)) | {'assemble'}
+    success = None
     for number in range(1, run['run_attempt'] + 1):
         if number == build_attempt:
             jobs = require_jobs(api, run, number, builders, 'release-jobs-incomplete')
@@ -165,14 +178,35 @@ def release_attempts(api, run, build_attempt, version):
         if number < build_attempt:
             require(not any(j['conclusion'] == 'success' for j in published), 'already-published')
             continue
+        if success is not None:
+            require(rejected_rerun(jobs, builders), 'invalid-publish-retry')
+            continue
         if number > build_attempt:
             require(len(jobs) == 1, 'not-publish-only')
-        require(len(published) == 1 and published[0]['status'] == 'completed', 'publish-job-missing')
+        require(len(published) == 1, 'publish-job-missing')
+        if publishing and number == run['run_attempt']:
+            require(published[0]['status'] == 'in_progress', 'publish-not-running')
+            continue
+        require(published[0]['status'] == 'completed', 'publish-job-missing')
         result = published[0]['conclusion']
-        if number == run['run_attempt']:
-            require(result == 'success', 'publish-incomplete')
+        if result == 'success':
+            require(not publishing, 'already-published')
+            success = number
         else:
             require(result in ('failure', 'cancelled', 'timed_out'), 'invalid-publish-retry')
+    if publishing:
+        return
+    require(success is not None, 'publish-incomplete')
+    successful_run = run
+    if success != run['run_attempt']:
+        require(run['conclusion'] == 'failure', 'unexpected-rerun-result')
+        successful_run = api.get(f"/actions/runs/{run['id']}/attempts/{success}")
+        validate_run(successful_run, api.get('/actions/workflows/alpha-release.yml'),
+                     run['head_sha'], 'workflow_dispatch', SIGNING_PATH)
+    require(successful_run['id'] == run['id'] and successful_run['run_attempt'] == success
+            and successful_run['status'] == 'completed' and successful_run['conclusion'] == 'success',
+            'signing-not-successful')
+    return success
 
 
 def check_artifact(artifact, run_id):
@@ -192,23 +226,39 @@ def download_artifact(artifact):
     return blob
 
 
-def verify_artifacts(api, expected, document, data, records, frozen_id, frozen_hash):
+def frozen_artifact(artifacts, expected, frozen_id, frozen_hash):
     run_id = expected['build']['run_id']
-    artifacts = api.pages(f'/actions/runs/{run_id}/artifacts', 'artifacts')
     prefix = evidence.artifact_name(expected, 'candidate')
     matches = [a for a in artifacts if a['name'] == prefix or a['name'].startswith(prefix + '-')]
-    require(len(matches) == 1 and matches[0]['name'] == evidence.frozen_name(expected, data),
-            'release-frozen-artifact')
+    require(len(matches) == 1, 'release-frozen-artifact')
     frozen = matches[0]
     check_artifact(frozen, run_id)
     require(frozen['id'] == frozen_id and frozen['digest'] == 'sha256:' + frozen_hash,
             'frozen-identity')
+    return frozen
+
+
+def source_artifact(artifacts, expected, platform, artifact_id):
+    sources = [a for a in artifacts if a['name'] == evidence.artifact_name(expected, platform)]
+    require(len(sources) == 1 and sources[0]['id'] == artifact_id, 'release-source-artifact')
+    check_artifact(sources[0], expected['build']['run_id'])
+    return sources[0]
+
+
+def artifact_snapshot(artifacts, expected, document, data, frozen):
+    """Capture immutable metadata only. Do not retain mutable API response objects."""
+    require(frozen['name'] == evidence.frozen_name(expected, data), 'release-frozen-artifact')
+    selected = [frozen]
     for platform, source in document['sources'].items():
-        name = evidence.artifact_name(expected, platform)
-        sources = [a for a in artifacts if a['name'] == name]
-        require(len(sources) == 1 and sources[0]['id'] == source['artifact_id'] != frozen_id,
-                'release-source-artifact')
-        check_artifact(sources[0], run_id)
+        require(source['artifact_id'] != frozen['id'], 'release-source-artifact')
+        selected.append(source_artifact(artifacts, expected, platform, source['artifact_id']))
+    return {a['name']: (a['id'], a['digest'], a['size_in_bytes']) for a in selected}
+
+
+def verify_artifacts(api, expected, document, data, records, frozen_id, frozen_hash):
+    artifacts = api.pages(f"/actions/runs/{expected['build']['run_id']}/artifacts", 'artifacts')
+    frozen = frozen_artifact(artifacts, expected, frozen_id, frozen_hash)
+    artifact_snapshot(artifacts, expected, document, data, frozen)
     evidence.check_frozen(download_artifact(frozen), records, document)
 
 
@@ -237,23 +287,28 @@ def published_release_gate(api, sha, version, ci):
     run_id, attempt = int(match[1]), int(match[2])
     run = api.get(f'/actions/runs/{run_id}')
     validate_run(run, api.get('/actions/workflows/alpha-release.yml'), sha, 'workflow_dispatch', SIGNING_PATH)
-    require(run['id'] == run_id and run['status'] == 'completed' and run['conclusion'] == 'success'
+    require(run['id'] == run_id and run['status'] == 'completed'
             and attempt <= run['run_attempt'], 'signing-not-successful')
     if old:
+        require(run['conclusion'] == 'success', 'signing-not-successful')
         return None
 
-    release_attempts(api, run, attempt, version)
+    require(annotated.get('message', '').rstrip('\n') == markers[0], 'release-tag-provenance')
+    publish_attempt = release_attempts(api, run, attempt, version)
     data = request(f'https://github.com/{REPOSITORY}/releases/download/{tag}/{EVIDENCE}')
     require(evidence.digest(data) == match[3], 'release-evidence-digest')
     document = evidence.read(data)
     expected = evidence.context(version, sha, run_id, attempt, build_ci(api, sha, ci, document['ci']))
     records = evidence.published(document, expected, release['assets'])
+    android = document['sources']['android']
+    require(android['signer_certificate_sha256'] == ANDROID_SIGNER
+            and android['version_code'] == android_code(), 'android-signer-or-version')
     verify_artifacts(api, expected, document, data, records, int(match[4]), match[5])
-    return dict(build_run_id=run_id, build_attempt=attempt, publish_attempt=run['run_attempt'],
+    return dict(build_run_id=run_id, build_attempt=attempt, publish_attempt=publish_attempt,
                 evidence_sha256=match[3], frozen_artifact_id=int(match[4]), frozen_sha256=match[5])
 
 
-def recovery(api, run_id, sha):
+def recovery(api, run_id, sha, version):
     run = api.get(f'/actions/runs/{run_id}')
     validate_run(run, api.get('/actions/workflows/crates-release.yml'), sha,
                  'workflow_dispatch', RELEASE_PATH)
@@ -269,9 +324,8 @@ def recovery(api, run_id, sha):
         check_artifact(artifact, run_id)
         kind = registry_evidence.report_kind(name)
         require(kind not in reports, 'duplicate-recovery-report')
-        reports[kind] = registry_evidence.read_report(download_artifact(artifact))
-    registry_evidence.require_coverage(jobs, reports)
-    return list(reports.values())
+        reports[kind] = registry_evidence.read_report(download_artifact(artifact), candidate=(sha, version))
+    return registry_evidence.checked_history(run, jobs, reports)
 
 
 def prior_publications(api, sha, version, explicit_run=''):
@@ -291,6 +345,6 @@ def prior_publications(api, sha, version, explicit_run=''):
             continue
         require(run['head_sha'] == sha and evidence.positive(run['id']), 'recovery-candidate-mismatch')
         found = found or str(run['id']) == explicit_run
-        previous.extend(recovery(api, run['id'], sha))
+        previous.extend(recovery(api, run['id'], sha, version))
     require(found, 'recovery-run-not-found')
     return previous

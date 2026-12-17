@@ -44,7 +44,8 @@ class Recovery(unittest.TestCase):
         self.job = dict(name='publish', status='completed', conclusion='failure', run_id=81, run_attempt=1,
                         head_sha=SHA, steps=self.steps)
         self.artifacts, self.blobs = [], {}
-        pages = {'/actions/runs/81/attempts/1/jobs': [self.job], '/actions/runs/81/artifacts': self.artifacts,
+        self.jobs = [self.job]
+        pages = {'/actions/runs/81/attempts/1/jobs': self.jobs, '/actions/runs/81/artifacts': self.artifacts,
                  '/actions/workflows/crates-release.yml/runs?event=workflow_dispatch&branch=main': [self.run]}
         self.api.pages.side_effect = lambda path, key: pages[path]
         self.state = release.initial(SHA, VERSION, 'publish', {'run_id': 5}, [], PROOF)
@@ -59,9 +60,9 @@ class Recovery(unittest.TestCase):
         self.artifacts.append(dict(id=number, name=f'crates-evidence-{kind}-1', expired=False,
                                    digest='sha256:' + evidence.digest(blob), size_in_bytes=len(blob)))
 
-    def recover(self):
+    def recover(self, explicit_run=''):
         with patch('gates.request', side_effect=lambda url, token: self.blobs[url]):
-            prior = gates.prior_publications(self.api, SHA, VERSION)
+            prior = gates.prior_publications(self.api, SHA, VERSION, explicit_run)
         return release.initial(SHA, VERSION, 'publish', {'run_id': 6}, prior, PROOF)
 
     def test_preflight_alone_requires_explicitly_skipped_publication(self):
@@ -70,6 +71,73 @@ class Recovery(unittest.TestCase):
                 self.recover()
         with patch.dict(self.job, conclusion='skipped', steps=[]):
             self.assertEqual(self.recover()['previous'], [])
+
+    def failed_init(self, kind):
+        gate = dict(name='Check candidate and complete exact-SHA CI', status='completed', conclusion='failure')
+        self.jobs.insert(0, dict(self.job, name='preflight', steps=[gate]))
+        if kind == 'preflight':
+            self.job.update(conclusion='skipped', steps=[])
+            self.artifacts.clear()
+        else:
+            self.jobs[0].update(conclusion='success', steps=[dict(gate, conclusion='success')])
+            self.steps.insert(0, gate)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'report'
+            argv = ['crates_release.py', 'init', '--mode', 'publish', '--output', str(out)]
+            with patch('sys.argv', argv), patch('sys.stderr', new_callable=io.StringIO), \
+                    patch('crates_release.command', side_effect=[SHA, '', '', '']), \
+                    patch('crates_release.tomllib.loads', return_value={'workspace': {'package': {'version': VERSION}}}), \
+                    patch('crates_release.dispatch_gate', return_value={'run_id': 5}), \
+                    patch('crates_release.published_release_gate', return_value=PROOF,
+                          side_effect=Stop('network-error') if kind == 'preflight' else None), \
+                    patch.dict('os.environ', EXPECTED_BINARY_PROOF=''), patch('crates_release.prior_publications') as prior:
+                self.assertEqual(release.main(), 1)
+                prior.assert_not_called()
+            report = json.loads((out / 'result.json').read_bytes())
+        self.assertFalse(report['initialized'])
+        self.add_report(kind, report)
+        return report
+
+    def test_preflight_network_failure_with_skipped_publish_can_restart(self):
+        state = self.failed_init('preflight')
+        self.assertEqual(state['failure'], 'init:network-error')
+        self.assertEqual(self.recover()['previous'], [])
+        self.assertEqual(self.recover('81')['previous'], [])
+        with patch.dict(self.run, conclusion='success'), self.assertRaises(Stop):
+            self.recover()
+        for change in (dict(conclusion='failure'), dict(steps=self.steps)):
+            with patch.dict(self.job, change), self.assertRaises(Stop):
+                self.recover()
+        with patch.dict(self.jobs[0], steps=[]), self.assertRaises(Stop):
+            self.recover()
+        for change in (dict(sha='f' * 40), dict(version='0.1.0-beta.9'), dict(mode='preflight'),
+                       dict(failure='upload:failed'), dict(binary_release=PROOF), dict(packages={})):
+            self.artifacts.clear()
+            self.add_report('preflight', dict(state, **change))
+            with self.subTest(change=change), self.assertRaises(Stop):
+                self.recover()
+
+    def test_failed_proof_binding_requires_all_upload_steps_skipped(self):
+        report = self.failed_init('publish')
+        self.assertEqual(report['failure'], 'init:binary-release-changed')
+        self.assertEqual(self.recover()['previous'], [])
+        with patch.dict(self.run, conclusion='cancelled'), self.assertRaises(Stop):
+            self.recover()
+        for step in self.steps[1:]:
+            with patch.dict(step, conclusion='failure'), self.assertRaises(Stop):
+                self.recover()
+        with patch.dict(self.job, steps=self.steps[:-1]), self.assertRaises(Stop):
+            self.recover()
+        with patch.dict(self.steps[0], conclusion='success'), self.assertRaises(Stop):
+            self.recover()
+        self.add_report('intent-storage', self.state)
+        with self.assertRaises(Stop):
+            self.recover()
+        del self.artifacts[1:]
+        report['packages'][ORDER[0]]['upload'] = 'armed'
+        self.add_report('publish', report)
+        with self.assertRaises(Stop):
+            self.recover()
 
     def test_earlier_intent_does_not_cover_missing_second_intent(self):
         self.flow.prepare(ORDER[0])

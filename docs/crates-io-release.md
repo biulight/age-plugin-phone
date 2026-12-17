@@ -65,9 +65,9 @@ be uploaded to crates.io.
 ## Workflow and trust boundary
 
 The manually dispatched `.github/workflows/crates-release.yml` publishes the four crates.
-`alpha-release.yml` retains its historical filename. The current workflow still
-stages Beta 6 test-signed binaries. The [Beta 7 evidence contract](../scripts/release/README.md)
-requires the new assembly workflow before the next release.
+`alpha-release.yml` retains its historical filename. From Beta 7 it uses
+the [frozen candidate contract](../scripts/release/README.md) and a separate
+approval for publishing the verified desktop and Android packages.
 This pipeline never increments a version, creates a tag or GitHub Release, or
 changes protocol, custody, phone authentication, CLI behavior or platform support.
 
@@ -246,10 +246,12 @@ reviewed new coordinated version. Never upload alternate-registry archives.
 
 ## Normal publication
 
-From Beta 4 onward, wait for the [GitHub prerelease](release-signing.md#candidate-dispatch-device-checks-and-publication)
+Wait for the [GitHub Release](release-signing.md#candidate-dispatch-device-checks-and-publication)
 to finish before selecting `publish`. Both jobs in publish mode check the annotated
-tag's target, the published release's provenance marker and the successful signing
-workflow against the dispatched `main` SHA. Preflight mode can run before tagging.
+tag's target, the published release's provenance marker and the unique successful
+binary publication attempt against the dispatched `main` SHA. The protected job must reproduce
+the binary proof digest from the first job before registry upload. Preflight
+mode runs before tagging and requires no public Release.
 
 With all four Trusted Publishers configured, dispatch the same workflow on
 **main** with the exact SHA/version and `mode=publish`. An independently protected
@@ -297,9 +299,24 @@ publish attempt, frozen artifact ID, ZIP digest and evidence digest together.
 Only a failed, cancelled or timed-out binary publication can resume with a
 publish-only attempt. A rebuild requires new acceptance.
 
+Do not rerun a successful binary publication. If a later rerun was rejected,
+the gate verifies the original successful attempt directly and keeps its
+number in the proof. Each subsequent attempt must have failed in `publish`
+alone or failed at `metadata` with every other job skipped. Any rebuild,
+second success, incomplete history or change to the accepted assets blocks
+recovery.
+
 An incomplete or failed initialization report is for diagnosis only. After
 any failure use only `summary` on that report and preserve the first failure.
 Start recovery in a fresh dispatch. Never edit a report to mark it ready.
+
+A fresh dispatch can exclude an `init:` diagnostic from upload history only
+after checking its SHA, version, untouched package entries and matching
+failure results for the run, job and gate step in GitHub.
+A preflight gate failure requires a skipped publish job.
+A publish gate failure requires successful preflight and explicit skips for
+all four preparation and upload steps. Any upload intent, ambiguous step or
+conflicting report blocks this exception. Keep the original diagnostic.
 
 Any error stops later uploads. An upload timeout/error triggers only read-only
 registry reconciliation. Even if it proves the upload succeeded, that run stops

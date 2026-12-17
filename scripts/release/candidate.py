@@ -10,6 +10,8 @@ SIGNING_PATH = '.github/workflows/alpha-release.yml'
 EVIDENCE = 'release-evidence.json'
 SUMS = 'SHA256SUMS.txt'
 EXE = 'age-plugin-phone.exe'
+# Public signing certificate of the published Beta 6 APK (build 1002).
+ANDROID_SIGNER = '9a3e5a00a0a363ca58bbe0abfa1bbc0e36cbdce58e314c0c0dbfa94baff1d58b'
 
 
 class Stop(Exception):
@@ -32,6 +34,18 @@ def legacy(version):
     return version in {f'0.1.0-beta.{n}' for n in range(1, 7)}
 
 
+def android_files(version):
+    channel(version)
+    return f'age-plugin-phone-{version}-android-arm64.apk', 'android-signature-verification.txt'
+
+
+def android_code():
+    conf = json.loads(Path('apps/mobile/src-tauri/tauri.conf.json').read_bytes(), object_pairs_hook=unique_object)
+    code = conf['bundle']['android']['versionCode']
+    require(type(code) is int and code > 0, 'android-version-code')
+    return code
+
+
 def payloads(version):
     """Exact delivered files per source artifact, excluding generated metadata."""
     channel(version)
@@ -39,7 +53,7 @@ def payloads(version):
     prefix = f'age-plugin-phone-{version}'
     files = {
         'windows': (prefix + '-windows-x64.zip', 'install.ps1'),
-        'android': (prefix + '-android-arm64.apk', 'android-signature-verification.txt'),
+        'android': android_files(version),
     }
     if version != '0.1.0-beta.7':
         files['macos'] = (prefix + '-darwin-arm64.tar.gz', 'install.sh')
