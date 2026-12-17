@@ -1,5 +1,6 @@
 package io.github.biulight.phone_identity
 
+import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -48,6 +49,78 @@ class WifiNetworkMonitorTest {
         fun post(delay: Long, action: () -> Unit) { jobs += Job(delay, action) }
         fun runNext() { jobs.removeAt(0).action() }
         fun drain() { while (jobs.isNotEmpty()) runNext() }
+    }
+
+    @Test
+    fun extraWifiWithoutIpv4StillInvalidatesAuthorizationAndOnlyRearmsPassiveListening() {
+        val operations = UnwrapOperationState<UUID> { it }
+        val retry = WifiAutoListenRetryPolicy()
+        val feedback = RuntimeFeedback {}
+        val link = "wlan0:192.168.1.2/24"
+        var generation = 0L
+        val rearm = mutableListOf<Long>()
+        val state = WifiNetworkState<String> { ready ->
+            generation++
+            retry.reset()
+            operations.cancelMatching { true }?.let {
+                feedback.finish(RequestTransport.WIFI, "wifi_transport_failed", generation)
+            }
+            if (ready) rearm += generation
+        }
+        state.properties("primary", link)
+        val old = UUID.randomUUID()
+        operations.pending = old
+        state.available("extra")
+        state.properties("extra", null)
+        state.lost("extra")
+        state.properties("primary", link)
+        assertEquals(listOf(1L, 2L, 3L), rearm)
+        assertEquals(RuntimeFeedback.Result("wifi", "connection_lost", 2), feedback.lastRequest)
+        assertEquals(null, operations.beginResponse(old))
+        retry.scheduleAfterFailure(2, generation, true, 0) { error("old worker rearmed") }
+        val delays = mutableListOf<Long>()
+        repeat(8) { retry.scheduleAfterFailure(generation, generation, true, 0, delays::add) }
+        assertEquals(listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L, 30_000L, 30_000L), delays)
+        val next = UUID.randomUUID()
+        operations.wifiToken = next
+        assertEquals(false, operations.publishWifi(old, old) { error("stale prompt") })
+        assertEquals(true, operations.publishWifi(next, UUID.randomUUID()) {})
+        assertEquals(null, operations.takePending(old))
+    }
+
+    @Test
+    fun foregroundRecoveryHandlesSameSubnetRoamingAndIgnoresPreviousObservers() {
+        val queue = Queue()
+        val events = mutableListOf<Boolean>()
+        val observers = mutableListOf<WifiNetworkObservation.Observer<String>>()
+        var closed = 0
+        val monitor = WifiNetworkObservation<String>(queue::post, { observer ->
+            observers += observer
+            val cleanup: () -> Unit = { closed++ }
+            cleanup
+        }, events::add)
+        val link = "wlan0:192.168.1.2/24"
+        repeat(3) {
+            monitor.start()
+            val active = observers.last()
+            active.properties("first", link)
+            queue.drain()
+            events.clear()
+            // The new network can become usable before Android retires the old one.
+            active.available("second")
+            active.properties("second", link)
+            active.lost("first")
+            active.properties("second", link)
+            active.properties("second", "wlan0:192.168.2.2/24")
+            observers.dropLast(1).forEach { old -> old.lost("second") }
+            queue.drain()
+            assertEquals(listOf(true, true, true, true), events)
+            active.properties("second", link)
+            monitor.close()
+            queue.drain()
+            assertEquals(false, events.last())
+        }
+        assertEquals(3, closed)
     }
 
     @Test

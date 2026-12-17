@@ -83,6 +83,75 @@ class WifiDiscoveryReceptionTest {
     }
 
     @Test
+    fun retiredDiscoveryFailureCannotCloseTheReplacementOnTheSamePort() {
+        val purpose = PhoneStreamSession.Purpose.UNWRAP
+        val old = PhoneWifiListener.start(0)
+        val port = old.localPort
+        val failed = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val socket = object : DatagramSocket(null as java.net.SocketAddress?) {
+            override fun receive(packet: DatagramPacket) = throw SocketException("persistent")
+        }
+        old.use {
+            WifiDiscoveryResponder.start(
+                purpose, { AutoCloseable {} }, createSocket = { socket }, onFailure = {
+                    failed.countDown()
+                    release.await(3, TimeUnit.SECONDS)
+                    old.close()
+                    finished.countDown()
+                },
+            ) { null }.use { retired ->
+                try {
+                    assertEquals(true, failed.await(2, TimeUnit.SECONDS))
+                    assertEquals(false, wifiEndpointsReady(old, retired))
+                    old.close()
+                    PhoneWifiListener.start(port).use { replacement ->
+                        WifiDiscoveryResponder.start(purpose, { AutoCloseable {} }) { null }.use { discovery ->
+                            release.countDown()
+                            assertEquals(true, finished.await(2, TimeUnit.SECONDS))
+                            assertEquals(true, wifiEndpointsReady(replacement, discovery))
+                        }
+                    }
+                } finally {
+                    release.countDown()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun successfulDeliveryResetsOnlyTheSendFailureStreak() {
+        val purpose = PhoneStreamSession.Purpose.UNWRAP
+        val query = byteArrayOf(0x41, 0x50, 0x57, 0x44, 0, 1, 1, purpose.code.toByte()) + ByteArray(64)
+        val stopped = CountDownLatch(1)
+        val writes = AtomicInteger()
+        val released = AtomicInteger()
+        val socket = object : DatagramSocket(null as java.net.SocketAddress?) {
+            override fun receive(packet: DatagramPacket) {
+                if (writes.get() >= 6) return super.receive(packet)
+                packet.data = query.copyOf()
+                packet.socketAddress = InetSocketAddress("127.0.0.1", 47142)
+            }
+
+            override fun send(packet: DatagramPacket) {
+                if (writes.incrementAndGet() != 3) throw SocketException("synthetic send failure")
+            }
+        }
+        PhoneWifiListener.start(0, acceptTimeoutMs = 0).use { listener ->
+            WifiDiscoveryResponder.start(
+                purpose, { AutoCloseable { released.incrementAndGet() } },
+                createSocket = { socket }, onFailure = { listener.close(); stopped.countDown() },
+            ) { WifiDiscoveryCodec.responsePrefix(it) }.use { discovery ->
+                assertEquals(true, stopped.await(2, TimeUnit.SECONDS))
+                assertEquals(6, writes.get())
+                assertEquals(false, wifiEndpointsReady(listener, discovery))
+            }
+        }
+        assertEquals(1, released.get())
+    }
+
+    @Test
     fun repeatedSendFailuresWakeBlockedAcceptAndAllowSamePortRetry() {
         val purpose = PhoneStreamSession.Purpose.UNWRAP
         val sends = AtomicInteger()

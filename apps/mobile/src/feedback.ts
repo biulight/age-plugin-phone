@@ -37,7 +37,7 @@ export function headline(
   const { wifi, currentRequest } = runtime;
   if (currentRequest) {
     if (currentRequest.phase === "displaying_response") return [t("showingQr"), t("scanResponse"), ""];
-    if (currentRequest.phase === "sending_response") return [t("sending"), t("checkComputer"), "loading"];
+    if (currentRequest.phase === "sending_response") return [t("sending"), t("stayOpen"), "loading"];
     return [t("requestReceived"), t("checkSource"), ""];
   }
   if (wifi.state === "handling_request") return [t("connecting"), t("pauseCloses"), "loading"];
@@ -66,7 +66,7 @@ const outcomes = {
   cancelled: "cancelled",
   timed_out: "timedOut",
   send_timed_out: "sendTimedOut",
-  request_expired: "requestTimedOut",
+  request_expired: "requestExpired",
   connection_lost: "disconnected",
   interrupted: "interrupted",
   failed: "failed",
@@ -81,10 +81,13 @@ export function lastRequest(status: PhoneRuntimeStatus) {
     return { title, hint: t("checkComputer") };
   }
   if (last.transport === "qr") return { title, hint: t("retryQr") };
-  if (last.transport === "usb") {
-    if (last.outcome === "connection_lost") return { title, hint: t("retryUsb") };
-    return { title, hint: t(last.outcome === "interrupted" ? "retryForeground" : "retryNow") };
+  if (last.transport === "wifi") {
+    if (!wifi.enabled) return { title, hint: t("retryEnableWifi") };
+    if (!listening(wifi)) return { title, hint: t("retryLater") };
   }
-  const hint = listening(wifi) ? t("retryNow") : t("retryLater");
-  return { title, hint };
+  if (last.outcome === "connection_lost" || last.outcome === "send_timed_out") {
+    return { title, hint: t(last.transport === "usb" ? "retryUsb" : "retryWifi") };
+  }
+  if (last.outcome === "timed_out") return { title, hint: t("retryVerification") };
+  return { title, hint: t(last.outcome === "interrupted" ? "retryForeground" : "retryNow") };
 }

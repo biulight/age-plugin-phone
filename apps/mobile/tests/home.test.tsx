@@ -71,7 +71,7 @@ test("iOS shows native Wi-Fi outcomes and QR actions without USB or debug contro
   expect(home(model)).toContain("连接中断");
   expect(home(model)).toContain("恢复监听后");
   model.runtime!.wifi.networkReady = true;
-  expect(home(model)).toContain("请在电脑上重新发起解密");
+  expect(home(model)).toContain(t("retryWifi"));
   expect(renderToStaticMarkup(<AddDevice model={model} nav={nav} />)).not.toContain("USB");
   expect(renderToStaticMarkup(<Settings model={model} theme="system" preference="system" nav={nav} />)).not.toContain("开发诊断");
 });
@@ -131,7 +131,7 @@ test("request details come only from a live snapshot and cannot approve in the W
   };
   const markup = home(model);
   expect(markup).toContain("&lt;em&gt;PC&lt;/em&gt;");
-  expect(markup).toContain("正在等待手机返回结果");
+  expect(markup).toContain("正在等待处理结果");
   expect(markup).not.toContain("已超时");
   expect(markup).not.toContain("同意");
   model.runtime = null;
@@ -157,6 +157,29 @@ test("dismissed native confirmations are distinct from an incomplete destructive
     for (const category of ["storage_unavailable", "operation_active", null]) {
       expect(lifecycleFailureKey(category, failure)).toBe(failure);
     }
+  }
+});
+
+test("the countdown names the native phase and the deadline cannot claim a result", async () => {
+  const model = fixture("android");
+  const label = "<script>" + "A".repeat(100);
+  const request = {
+    desktopLabel: label, deadlineUnixMs: Date.now() + 25_000, phase: "verifying" as const,
+    transport: "wifi" as const, requestFingerprint: "a".repeat(64),
+  };
+  for (const language of ["en", "zh-CN"]) {
+    await i18n.changeLanguage(language);
+    model.runtime!.currentRequest = request;
+    const verifying = home(model);
+    expect(verifying).toContain(language === "en" ? "to verify" : "验证剩余");
+    expect(verifying).toContain("<bdi>&lt;script&gt;" + "A".repeat(100) + "</bdi>");
+    model.runtime!.currentRequest = { ...request, phase: "sending_response" };
+    const sending = home(model);
+    expect(sending).toContain(language === "en" ? "to send" : "发送剩余");
+    expect(sending).not.toContain(t("checkComputer"));
+    model.runtime!.currentRequest.deadlineUnixMs = 1;
+    expect(home(model)).toContain(t("waitingResult"));
+    expect(home(model)).not.toContain(t("sendTimedOut"));
   }
 });
 

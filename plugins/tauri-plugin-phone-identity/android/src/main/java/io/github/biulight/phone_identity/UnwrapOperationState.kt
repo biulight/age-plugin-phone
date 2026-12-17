@@ -47,6 +47,32 @@ internal fun unwrapTimeoutMillis(expiresAtUnix: Long, nowMillis: Long, limit: Lo
     return minOf(limit, (seconds + 1) * 1_000 - nowMillis % 1_000)
 }
 
+/** Keep the first deadline and its cause even when the main queue runs late.
+ * The signed clock can shorten the window, but a rollback cannot extend it.
+ */
+internal class UnwrapDeadline(
+    private val expiresAtUnix: Long,
+    nowMillis: Long,
+    private val startedElapsedMs: Long,
+    limit: Long,
+    private val stageTimeout: String,
+) {
+    // One extra millisecond distinguishes a tie (signed expiry wins) from a local limit.
+    private val signedBudget = unwrapTimeoutMillis(expiresAtUnix, nowMillis, limit + 1)
+    val timeoutMillis = minOf(signedBudget, limit)
+    val deadlineUnixMs = nowMillis + timeoutMillis
+    val timeoutReason = if (signedBudget <= limit) "request_expired" else stageTimeout
+
+    fun elapsedReason(nowMillis: Long, elapsedMs: Long): String? = when {
+        elapsedMs - startedElapsedMs >= timeoutMillis -> timeoutReason
+        nowMillis < 0 || nowMillis / 1_000 > expiresAtUnix -> "request_expired"
+        else -> null
+    }
+
+    fun failureReason(reason: String, nowMillis: Long, elapsedMs: Long): String =
+        if (reason == stageTimeout) elapsedReason(nowMillis, elapsedMs) ?: reason else reason
+}
+
 /** A wall-clock adjustment must never extend the original QR display budget. */
 internal class QrResponseDeadline(
     private val deadlineUnixMs: Long,

@@ -166,6 +166,21 @@ class StreamTransportTest {
     }
 
     @Test
+    fun lateWriterCannotStartSendingEvenBeforeTheTimeoutCallbackClosesTheSession() {
+        val output = ByteArrayOutputStream()
+        val session = unwrapSession(output)
+        val deadline = UnwrapDeadline(300, 1_000, 500, 30_000, "send_timeout")
+        val response = byteArrayOf(1, 2, 3)
+        val completed = CompletableFuture<Boolean>()
+        session.sendUnwrapResponse(response, canWrite = {
+            deadline.elapsedReason(31_000, 30_500) == null
+        }) { completed.complete(it) }
+        assertFalse(completed.get(1, TimeUnit.SECONDS))
+        assertEquals(0, output.size())
+        assertArrayEquals(ByteArray(3), response)
+    }
+
+    @Test
     fun sendTimeoutWinsOverQueuedSuccessAndNewRequestUsesItsOwnSession() {
         val operations = UnwrapOperationState<UUID> { it }
         val old = UUID.randomUUID()

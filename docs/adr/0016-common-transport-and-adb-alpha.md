@@ -30,18 +30,20 @@ This header prevents accidental cross-session or cross-purpose stream reuse; it 
 authentication. The complete body still passes the existing strict signed protocol parser.
 
 The desktop binds a listener only to an ephemeral IPv4 loopback port, then creates
-`adb -s SERIAL reverse tcp:47139 tcp:EPHEMERAL`. It never passes a body through `adb`. An existing
-rule for the selected phone-side port is rejected rather than overwritten. The exact created rule
-is removed after success, cancellation, failure, connection timeout, message timeout, and normal
-process unwinding. A hard process or OS termination can prevent cleanup; the next operation detects
-the stale rule and fails closed until it is explicitly removed.
+`adb -s SERIAL reverse --no-rebind tcp:47139 tcp:EPHEMERAL`. It never passes a body through `adb`.
+An existing rule blocks setup. After success, cancellation, failure or timeout, each cleanup
+attempt lists the selected device's rules and checks both ports before removal. An absent rule
+needs no cleanup. A changed target stops removal, and an ambiguous list never authorizes it.
+Unconfirmed cleanup takes precedence over connection and exchange errors. ADB lists and removes
+in separate commands, leaving a race with concurrent changes. The mapping also cannot distinguish
+reuse of both ports. Avoid concurrent management of this port.
 
 Immediately before creating the rule, the desktop starts a hidden copy of its own binary as a
-cleanup guardian, closing the post-creation/pre-guard exit window. The guardian receives only the
-selected serial as an argument and waits on an inherited pipe; it never receives protocol bytes.
-Normal cleanup sends a one-byte disarm signal. Parent exit,
-including Ctrl-C or a crash that closes the pipe, makes the guardian remove only `tcp:47139` for
-that serial with the same bounded ADB command runner. The guardian runs in a separate Windows or
+cleanup guardian, closing the post-creation/pre-guard exit window. The guardian receives the
+selected serial as an argument and the two-byte big-endian desktop port over an inherited pipe.
+It never receives protocol bytes. Normal cleanup sends a one-byte disarm signal. Parent exit,
+including Ctrl-C or a crash that closes the pipe, makes the guardian recheck the mapping on
+each bounded cleanup attempt. The guardian runs in a separate Windows or
 Unix process group so a console interrupt aimed at the caller does not terminate it before pipe EOF.
 Killing the entire process tree, power loss, or an unavailable ADB daemon can still leave a stale
 rule, which the next session rejects.

@@ -87,4 +87,33 @@ class UnwrapOperationStateTest {
         assertEquals(0L, unwrapTimeoutMillis(10, 11_000, 60_000))
         assertEquals(0L, unwrapTimeoutMillis(10, -1, 60_000))
     }
+
+    @Test
+    fun currentTokenDoesNotExtendVerificationWhileTheTimeoutIsQueued() {
+        val state = UnwrapOperationState<Pending> { it.token }
+        val owner = Pending()
+        state.pending = owner
+        val deadline = UnwrapDeadline(300, 1_000, 500, 60_000, "authentication_timeout")
+        assertNull(deadline.elapsedReason(60_999, 60_499))
+        assertTrue(state.isActive(owner.token))
+        assertEquals("authentication_timeout", deadline.elapsedReason(61_000, 60_500))
+        assertEquals("authentication_timeout", deadline.elapsedReason(1_000, 60_501))
+        assertEquals("request_expired", deadline.elapsedReason(301_000, 600))
+        assertEquals(61_000L, deadline.deadlineUnixMs)
+    }
+
+    @Test
+    fun firstDeadlineWinsEvenIfBothHaveElapsedOrTheWallClockMovesBack() {
+        for ((limit, reason) in listOf(60_000L to "authentication_timeout", 30_000L to "send_timeout")) {
+            val localFirst = UnwrapDeadline(100, 101_000 - limit - 1, 10, limit, reason)
+            assertEquals(reason, localFirst.timeoutReason)
+            assertEquals(reason, localFirst.failureReason(reason, 102_000, limit + 1_010))
+            for (delta in listOf(0L, 1L)) {
+                val signedFirst = UnwrapDeadline(100, 101_000 - limit + delta, 10, limit, reason)
+                assertEquals("request_expired", signedFirst.timeoutReason)
+                assertEquals("request_expired", signedFirst.elapsedReason(50_000, 10 + limit - delta))
+                assertNull(signedFirst.elapsedReason(100_999, 9 + limit - delta))
+            }
+        }
+    }
 }

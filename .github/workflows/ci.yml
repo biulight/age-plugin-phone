@@ -69,6 +69,8 @@ jobs:
         run: python3 -B scripts/g3/test_ios_restart_replay.py
       - name: Android restart acceptance host regressions
         run: python -B scripts/g3/test_android_restart_acceptance.py
+      - name: Offline caller feedback fixture regressions
+        run: python -B scripts/p1/test_shine_feedback.py
       - name: P1 replay and evidence regression fixtures
         shell: bash
         run: python -B scripts/p1/record-tool-validation.py "${{ runner.temp }}/p1-tool-validation"

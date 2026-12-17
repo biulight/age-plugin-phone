@@ -91,11 +91,17 @@ internal class PhoneStreamSession private constructor(
     }
 
     /** Takes ownership on successful start. The operation owner closes us on timeout. */
-    fun sendUnwrapResponse(response: ByteArray, completed: (Boolean) -> Unit) {
+    fun sendUnwrapResponse(
+        response: ByteArray,
+        canWrite: () -> Boolean = { true },
+        completed: (Boolean) -> Unit,
+    ) {
         Thread({
             val sent = try {
-                writeResponse(response)
-                true
+                if (canWrite()) {
+                    writeResponse(response)
+                    true
+                } else false
             } catch (_: Exception) {
                 false
             } finally {

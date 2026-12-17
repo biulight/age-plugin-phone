@@ -41,6 +41,54 @@ and device selection, then use a new report path. Preserve the pairing and repla
 state. See [device checks by release scope](../../docs/release-signing.md#device-checks-by-release-scope)
 for the manual checks outside this script.
 
+## Beta 7 recovery and feedback
+
+Check Wi-Fi after 30 minutes and two hours idle, repeated foreground transitions,
+same-network reconnects with unchanged and changed addresses, AP roaming and
+a subnet change. Exercise persistent discovery receive and send faults separately.
+While either socket is unavailable, the phone must withdraw readiness. Only
+the passive listener can retry. After recovery check foreground readiness,
+authenticated discovery without an address override and a **new** decryption
+with fresh verification. Record the duration of each step. A ready label alone
+does not establish reachability.
+
+For Wi-Fi and Developer USB, distinguish verification timeout, response
+delivery timeout, signed expiry and connection loss on the phone. Try cancellation,
+loss during verification and a fresh request in the same process. Late callbacks
+must leave that new request alone. For QR, verify expiry and retry with a new
+code. Check both languages, the countdown and long untrusted desktop names.
+Invalid input before verification must leave the last result unchanged.
+Only the computer can confirm decryption.
+
+Run the following optional **offline caller check** from the repository root
+with Python 3, a working `rustc` and the actual Shine and age executables
+(not version-manager shims).
+
+```powershell
+python -B scripts/p1/shine-feedback.py --shine '<path to shine.exe>' --age '<path to age.exe>'
+```
+
+The check isolates configuration and uses a temporary identity-v1 fixture that
+always fails. Use trusted binaries and a trusted Rust toolchain. Each case has
+its own start record. An inherited-pipe reader verifies the client's ACKs
+for optional progress and the final error, then records the observed transport
+and progress setting. The client may terminate the plugin after the last ACK,
+so this does not attest to receipt of the closing `done` or plugin exit status.
+Exit 0 requires the complete transport-specific hint on stderr in every case.
+Exit 3 identifies suppressed hints. Incomplete exchanges, wrong routes,
+truncated retry guidance and unexpected caller exits invalidate the run.
+Run `python -B scripts/p1/test_shine_feedback.py` for synthetic regressions.
+Shine 2.14.2 can suppress
+file and Hybrid diagnostics with progress off. Record this separately from
+plugin failures. Do not save raw stderr or enable progress by default to hide
+the gap.
+
+Repeat the matrix on Windows with the frozen plugin and signed APK. Check
+that failed attempts leave stdout empty, never start the dependent command
+and never fall back to another backend. Verify successful binary output
+byte for byte and check retry guidance independently from progress messages.
+Keep this gate open when the caller drops required instructions.
+
 ## Beta 2 follow-up tools
 
 These are synthetic-data acceptance tools, not product transport implementations.

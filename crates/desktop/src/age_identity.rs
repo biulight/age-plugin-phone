@@ -23,7 +23,10 @@ use rand_core::OsRng;
 use zeroize::Zeroizing;
 
 use crate::{
-    adb::{AdbReverseSession, DEFAULT_CONNECT_TIMEOUT, DEFAULT_MESSAGE_TIMEOUT, SystemAdb},
+    adb::{
+        AdbError, AdbExchangeError, AdbReverseSession, DEFAULT_CONNECT_TIMEOUT,
+        DEFAULT_MESSAGE_TIMEOUT, SystemAdb,
+    },
     locator::{PairingLocator, default_config_root, open_pairing_locator},
     pairing::{DesktopKeyState, PublicIdentityStub},
     qr_scanner::{DEFAULT_SCAN_TIMEOUT, ScanError, ScannerHandle},
@@ -240,9 +243,23 @@ fn exchange_identity_transport(
         }
     };
     match route.kind() {
-        TransportKind::Adb => {
-            exchange_identity_adb(&route, request, display, messages_enabled, callbacks)
-        }
+        TransportKind::Adb => exchange_identity_adb(
+            || {
+                AdbReverseSession::connect(
+                    SystemAdb::default(),
+                    route.adb_serial(),
+                    SessionPurpose::Unwrap,
+                    DEFAULT_CONNECT_TIMEOUT,
+                    DEFAULT_MESSAGE_TIMEOUT,
+                    TransportLimits::default(),
+                    &mut OsRng,
+                )
+            },
+            request,
+            display,
+            messages_enabled,
+            callbacks,
+        ),
         TransportKind::Wifi => exchange_identity_wifi(
             || {
                 WifiSession::connect(
@@ -266,7 +283,7 @@ fn exchange_identity_transport(
 }
 
 fn exchange_identity_adb(
-    route: &TransportRoute,
+    connect: impl FnOnce() -> Result<AdbReverseSession<SystemAdb>, AdbError>,
     request: &[u8],
     display: &UnwrapDisplay,
     messages_enabled: bool,
@@ -278,23 +295,16 @@ fn exchange_identity_adb(
             display.request_fingerprint,
         );
         let Ok(()) = callbacks.message(&prompt)? else {
-            return Ok(Err(ExchangeError::Cancelled));
+            return Ok(Err(ExchangeError::MessageUnavailable));
         };
     }
-    let Ok(mut session) = AdbReverseSession::connect(
-        SystemAdb::default(),
-        route.adb_serial(),
-        SessionPurpose::Unwrap,
-        DEFAULT_CONNECT_TIMEOUT,
-        DEFAULT_MESSAGE_TIMEOUT,
-        TransportLimits::default(),
-        &mut OsRng,
-    ) else {
-        return Ok(Err(ExchangeError::Failed));
+    let mut session = match connect() {
+        Ok(session) => session,
+        Err(error) => return Ok(Err(ExchangeError::usb_connect(&error))),
     };
     Ok(session
-        .exchange(SessionPurpose::Unwrap, request)
-        .map_err(|_| ExchangeError::Failed))
+        .exchange_checked(SessionPurpose::Unwrap, request)
+        .map_err(|error| ExchangeError::usb_exchange(&error)))
 }
 
 fn exchange_identity_wifi(
@@ -310,11 +320,13 @@ fn exchange_identity_wifi(
             display.request_fingerprint,
         );
         let Ok(()) = callbacks.message(&prompt)? else {
-            return Ok(Err(ExchangeError::Cancelled));
+            return Ok(Err(ExchangeError::MessageUnavailable));
         };
     }
-    let Ok(mut session) = connect() else {
-        return Ok(Err(ExchangeError::ConnectionFailed));
+    let mut session = match connect() {
+        Ok(session) => session,
+        Err(WifiError::ConnectionTimeout) => return Ok(Err(ExchangeError::WifiConnectTimeout)),
+        Err(_) => return Ok(Err(ExchangeError::ConnectionFailed)),
     };
     Ok(session
         .exchange(SessionPurpose::Unwrap, request)
@@ -331,29 +343,69 @@ fn exchange_identity_qr(
         Err(error) => return Ok(Err(error)),
     };
     let Ok(()) = callbacks.message(&prompt)? else {
-        return Ok(Err(ExchangeError::Cancelled));
+        return Ok(Err(ExchangeError::MessageUnavailable));
     };
     let scanner = ScannerHandle::start_default_camera(DEFAULT_SCAN_TIMEOUT);
     Ok(scanner.wait().map_err(|error| match error {
         ScanError::Cancelled => ExchangeError::Cancelled,
         ScanError::InvalidTransfer => ExchangeError::InvalidResponse,
-        ScanError::CameraUnavailable | ScanError::UnsupportedFrame | ScanError::Timeout => {
-            ExchangeError::Failed
-        }
+        ScanError::Timeout => ExchangeError::QrTimeout,
+        ScanError::CameraUnavailable | ScanError::UnsupportedFrame => ExchangeError::Failed,
     }))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ExchangeError {
     Cancelled,
+    MessageUnavailable,
     ConnectionFailed,
+    WifiConnectTimeout,
     WifiNoResponse,
     WifiInvalidFrame,
+    UsbUnavailable,
+    UsbSelectionRequired,
+    UsbRuleConflict,
+    UsbConnectionFailed,
+    UsbConnectTimeout,
+    UsbNoResponse,
+    UsbInvalidFrame,
+    UsbDeviceCheck,
+    UsbCleanup,
+    QrTimeout,
     InvalidResponse,
     Failed,
 }
 
 impl ExchangeError {
+    fn usb_connect(error: &AdbError) -> Self {
+        match error {
+            AdbError::NoDevice | AdbError::DeviceUnavailable | AdbError::Unavailable => {
+                Self::UsbUnavailable
+            }
+            AdbError::DeviceSelectionRequired => Self::UsbSelectionRequired,
+            AdbError::Cleanup => Self::UsbCleanup,
+            AdbError::ReverseRuleExists => Self::UsbRuleConflict,
+            AdbError::ConnectionTimeout => Self::UsbConnectTimeout,
+            AdbError::ReverseRule
+            | AdbError::AppLaunch
+            | AdbError::InvalidPeer
+            | AdbError::Transport => Self::UsbConnectionFailed,
+        }
+    }
+
+    fn usb_exchange(error: &AdbExchangeError) -> Self {
+        match error {
+            AdbExchangeError::DeviceCheck => Self::UsbDeviceCheck,
+            AdbExchangeError::Cleanup => Self::UsbCleanup,
+            AdbExchangeError::Stream(TransportError::Io | TransportError::SessionClosed) => {
+                Self::UsbNoResponse
+            }
+            AdbExchangeError::Stream(
+                TransportError::InvalidFrame | TransportError::MessageTooLarge,
+            ) => Self::UsbInvalidFrame,
+        }
+    }
+
     fn from_wifi(error: &TransportError) -> Self {
         match error {
             TransportError::Io | TransportError::SessionClosed => Self::WifiNoResponse,
@@ -365,7 +417,42 @@ impl ExchangeError {
 
     fn message(self) -> &'static str {
         match self {
-            Self::Cancelled => "phone unwrap cancelled",
+            Self::Cancelled => {
+                "QR scan cancelled on this computer. Start a new decryption to try again."
+            }
+            Self::MessageUnavailable => {
+                "The age client could not display the phone prompt. Use an interactive client and start a new decryption."
+            }
+            Self::UsbUnavailable => {
+                "Developer USB device unavailable. Check ADB, the cable and USB debugging authorization, then start a new decryption."
+            }
+            Self::UsbSelectionRequired => {
+                "Developer USB needs one device. Select the intended phone with AGE_PLUGIN_PHONE_ADB_SERIAL and start a new decryption."
+            }
+            Self::UsbRuleConflict => {
+                "Developer USB reverse port already in use. Check existing ADB reverse rules before starting a new decryption."
+            }
+            Self::UsbConnectionFailed => {
+                "Developer USB connection unavailable. Check ADB and the phone app, then start a new decryption."
+            }
+            Self::UsbConnectTimeout => {
+                "Developer USB connection timed out. Open the phone app, check ADB and start a new decryption."
+            }
+            Self::UsbNoResponse => {
+                "no complete phone response received over Developer USB. Check the last request on the phone and the USB connection, then start a new decryption."
+            }
+            Self::UsbInvalidFrame => {
+                "invalid phone Developer USB response frame. Check the selected device and start a new decryption."
+            }
+            Self::UsbDeviceCheck => {
+                "Developer USB device check failed. Verify the selected phone and ADB authorization, then start a new decryption."
+            }
+            Self::UsbCleanup => {
+                "Developer USB cleanup could not be confirmed. Check the selected phone's ADB reverse rules before starting a new decryption."
+            }
+            Self::WifiConnectTimeout => {
+                "phone Wi-Fi connection timed out. Check the network and wait for the phone to resume listening before retrying."
+            }
             Self::ConnectionFailed => {
                 "phone Wi-Fi connection unavailable. Check the address and wait for the phone to resume listening before retrying."
             }
@@ -375,7 +462,15 @@ impl ExchangeError {
             Self::WifiInvalidFrame => {
                 "invalid phone Wi-Fi response frame. Check the intended phone and start a new decryption."
             }
-            Self::InvalidResponse | Self::Failed => "phone response unavailable or malformed",
+            Self::QrTimeout => {
+                "QR response scan timed out. Start a new decryption and scan the new code."
+            }
+            Self::InvalidResponse => {
+                "QR response rejected. Start a new decryption and scan the new code."
+            }
+            Self::Failed => {
+                "QR exchange unavailable. Check the desktop camera and terminal, then start a new decryption."
+            }
         }
     }
 }
@@ -574,7 +669,10 @@ where
             Ok(response) => response,
             Err(error) => {
                 session.cancel();
-                if error == ExchangeError::Cancelled {
+                if matches!(
+                    error,
+                    ExchangeError::Cancelled | ExchangeError::MessageUnavailable
+                ) {
                     errors.push(identity_error(identity_index, error.message()));
                     results.insert(file_index, Err(errors));
                     return Ok(results);
@@ -765,6 +863,172 @@ fn stanza_error(file_index: usize, stanza_index: usize, message: &str) -> identi
 fn internal(message: &str) -> identity::Error {
     identity::Error::Internal {
         message: message.into(),
+    }
+}
+
+#[cfg(test)]
+mod diagnostic_tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct Progress {
+        messages: Vec<String>,
+        unsupported: bool,
+    }
+
+    impl Callbacks<identity::Error> for Progress {
+        fn message(&mut self, message: &str) -> age_core::plugin::Result<()> {
+            self.messages.push(message.to_owned());
+            if self.unsupported {
+                return Ok(Err(age_core::plugin::Error::Unsupported));
+            }
+            Ok(Ok(()))
+        }
+
+        fn confirm(&mut self, _: &str, _: &str, _: Option<&str>) -> age_core::plugin::Result<bool> {
+            panic!("unexpected confirmation")
+        }
+
+        fn request_public(&mut self, _: &str) -> age_core::plugin::Result<String> {
+            panic!("unexpected public input")
+        }
+
+        fn request_secret(
+            &mut self,
+            _: &str,
+        ) -> age_core::plugin::Result<age_core::secrecy::SecretString> {
+            panic!("unexpected secret input")
+        }
+
+        fn error(&mut self, _: identity::Error) -> age_core::plugin::Result<()> {
+            panic!("unexpected callback error")
+        }
+    }
+
+    #[test]
+    fn stream_progress_is_optional_and_never_carries_the_request_or_changes_the_failure() {
+        let display = UnwrapDisplay {
+            request_fingerprint: "a".repeat(64),
+            expires_at_unix: 300,
+        };
+        for usb in [false, true] {
+            for (enabled, unsupported) in [(false, false), (true, false), (true, true)] {
+                let mut called = 0;
+                let mut callbacks = Progress {
+                    unsupported,
+                    ..Progress::default()
+                };
+                let payload = b"synthetic-payload";
+                let result = if usb {
+                    exchange_identity_adb(
+                        || {
+                            called += 1;
+                            Err(AdbError::ConnectionTimeout)
+                        },
+                        payload,
+                        &display,
+                        enabled,
+                        &mut callbacks,
+                    )
+                } else {
+                    exchange_identity_wifi(
+                        || {
+                            called += 1;
+                            Err(WifiError::ConnectionTimeout)
+                        },
+                        payload,
+                        &display,
+                        enabled,
+                        &mut callbacks,
+                    )
+                };
+                let error = result.unwrap().unwrap_err();
+                assert_eq!(called, usize::from(!unsupported));
+                assert_eq!(callbacks.messages.len(), usize::from(enabled));
+                if enabled {
+                    let progress = &callbacks.messages[0];
+                    assert!(progress.contains(&format!(
+                        "Request fingerprint: {}",
+                        display.request_fingerprint
+                    )));
+                    assert!(!progress.contains("synthetic-payload"));
+                }
+                if unsupported {
+                    assert_eq!(error, ExchangeError::MessageUnavailable);
+                } else {
+                    assert!(
+                        error
+                            .message()
+                            .contains(if usb { "Developer USB" } else { "Wi-Fi" })
+                    );
+                    assert!(error.message().contains("connection timed out"));
+                }
+                assert!(!error.message().contains("cancel"));
+                assert!(!error.message().contains(&display.request_fingerprint));
+            }
+        }
+    }
+
+    #[test]
+    fn usb_diagnostics_distinguish_connection_stream_and_postconditions() {
+        use AdbExchangeError::{Cleanup, DeviceCheck, Stream};
+        for (error, hint) in [
+            (ExchangeError::usb_connect(&AdbError::Cleanup), "cleanup"),
+            (ExchangeError::usb_connect(&AdbError::Unavailable), "ADB"),
+            (
+                ExchangeError::usb_connect(&AdbError::NoDevice),
+                "authorization",
+            ),
+            (
+                ExchangeError::usb_connect(&AdbError::DeviceUnavailable),
+                "authorization",
+            ),
+            (
+                ExchangeError::usb_connect(&AdbError::DeviceSelectionRequired),
+                "AGE_PLUGIN_PHONE_ADB_SERIAL",
+            ),
+            (
+                ExchangeError::usb_connect(&AdbError::ReverseRuleExists),
+                "already in use",
+            ),
+            (
+                ExchangeError::usb_connect(&AdbError::AppLaunch),
+                "phone app",
+            ),
+            (
+                ExchangeError::usb_exchange(&Stream(TransportError::Io)),
+                "no complete phone response",
+            ),
+            (
+                ExchangeError::usb_exchange(&Stream(TransportError::SessionClosed)),
+                "no complete phone response",
+            ),
+            (
+                ExchangeError::usb_exchange(&Stream(TransportError::InvalidFrame)),
+                "response frame",
+            ),
+            (
+                ExchangeError::usb_exchange(&Stream(TransportError::MessageTooLarge)),
+                "response frame",
+            ),
+            (ExchangeError::usb_exchange(&DeviceCheck), "device check"),
+            (ExchangeError::usb_exchange(&Cleanup), "cleanup"),
+        ] {
+            let message = error.message();
+            assert!(message.contains("Developer USB") && message.contains(hint));
+            assert!(message.contains("new decryption"));
+            assert!(!message.contains("cancel") && !message.contains("verification timed out"));
+        }
+        assert!(
+            ExchangeError::Cancelled
+                .message()
+                .contains("on this computer")
+        );
+        assert!(
+            ExchangeError::QrTimeout
+                .message()
+                .contains("scan timed out")
+        );
     }
 }
 
@@ -1000,6 +1264,12 @@ mod tests {
             assert!(results[&0].is_err());
             for error in [
                 ExchangeError::Cancelled,
+                ExchangeError::MessageUnavailable,
+                ExchangeError::UsbUnavailable,
+                ExchangeError::UsbNoResponse,
+                ExchangeError::UsbInvalidFrame,
+                ExchangeError::UsbDeviceCheck,
+                ExchangeError::UsbCleanup,
                 ExchangeError::Failed,
                 ExchangeError::ConnectionFailed,
                 ExchangeError::WifiNoResponse,

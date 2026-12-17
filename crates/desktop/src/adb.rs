@@ -52,6 +52,8 @@ pub enum AdbError {
     ReverseRuleExists,
     #[error("failed to create or remove the exact ADB reverse rule")]
     ReverseRule,
+    #[error("could not confirm cleanup of the selected ADB reverse rule")]
+    Cleanup,
     #[error("failed to launch the fixed Android unwrap action")]
     AppLaunch,
     #[error("the phone did not connect before the hard deadline")]
@@ -104,6 +106,15 @@ impl CleanupGuardian {
         })
     }
 
+    // Set the target before creation. EOF with a missing or partial target
+    // must never authorize deletion of the fixed port alone.
+    fn set_target(&mut self, port: u16) -> io::Result<()> {
+        self.input
+            .as_mut()
+            .ok_or_else(|| io::Error::other("cleanup pipe unavailable"))?
+            .write_all(&port.to_be_bytes())
+    }
+
     fn disarm(&mut self) -> io::Result<()> {
         if !self.armed {
             return Ok(());
@@ -118,8 +129,12 @@ impl CleanupGuardian {
         self.armed = false;
         let started = Instant::now();
         loop {
-            if self.child.try_wait()?.is_some() {
-                return Ok(());
+            if let Some(status) = self.child.try_wait()? {
+                return if status.success() {
+                    Ok(())
+                } else {
+                    Err(io::Error::other("cleanup guard failed"))
+                };
             }
             if started.elapsed() >= CLEANUP_GUARD_EXIT_TIMEOUT {
                 let _ = self.child.kill();
@@ -229,11 +244,19 @@ impl AdbRunner for SystemAdb {
 pub struct AdbReverseSession<R: AdbRunner> {
     runner: R,
     serial: String,
-    reverse_spec: String,
+    rule: ReverseRule,
     stream: DesktopStreamSession<TcpStream>,
-    cleanup_guard: Option<CleanupGuardian>,
-    rule_active: bool,
+
     closed: bool,
+}
+
+// Preserve local postconditions for identity-v1 diagnostics without changing the
+// public DesktopTransport interface or exposing ADB output.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum AdbExchangeError {
+    Stream(TransportError),
+    DeviceCheck,
+    Cleanup,
 }
 
 impl<R: AdbRunner> AdbReverseSession<R> {
@@ -255,43 +278,39 @@ impl<R: AdbRunner> AdbReverseSession<R> {
         listener
             .set_nonblocking(true)
             .map_err(|_| AdbError::Unavailable)?;
-        let desktop_spec = format!(
-            "tcp:{}",
-            listener
-                .local_addr()
-                .map_err(|_| AdbError::Unavailable)?
-                .port()
-        );
-        let Ok(mut cleanup_guard) = runner.arm_cleanup_guard(&serial) else {
-            return Err(AdbError::ReverseRule);
+        let port = listener
+            .local_addr()
+            .map_err(|_| AdbError::Unavailable)?
+            .port();
+        let mut guard = runner
+            .arm_cleanup_guard(&serial)
+            .map_err(|_| AdbError::ReverseRule)?;
+        if let Some(child) = guard.as_mut() {
+            child.set_target(port).map_err(|_| AdbError::ReverseRule)?;
+        }
+        let mut rule = ReverseRule {
+            desktop_spec: format!("tcp:{port}"),
+            guard,
+            active: true,
         };
-        if runner
-            .run(&["-s", &serial, "reverse", &reverse_spec, &desktop_spec])
-            .is_err()
-        {
-            cleanup_created_rule(&mut runner, &serial, &reverse_spec, cleanup_guard.as_mut());
-            return Err(AdbError::ReverseRule);
-        }
-
-        if purpose == SessionPurpose::Unwrap && launch_android_unwrap(&mut runner, &serial).is_err()
-        {
-            cleanup_created_rule(&mut runner, &serial, &reverse_spec, cleanup_guard.as_mut());
-            return Err(AdbError::AppLaunch);
-        }
-
-        let accepted = accept_before(&listener, connect_timeout);
-        let (stream, peer) = match accepted {
-            Ok(value) => value,
-            Err(error) => {
-                cleanup_created_rule(&mut runner, &serial, &reverse_spec, cleanup_guard.as_mut());
-                return Err(error);
-            }
-        };
-        if !peer.ip().is_loopback() {
-            cleanup_created_rule(&mut runner, &serial, &reverse_spec, cleanup_guard.as_mut());
-            return Err(AdbError::InvalidPeer);
-        }
         let configured = (|| {
+            runner
+                .run(&[
+                    "-s",
+                    &serial,
+                    "reverse",
+                    "--no-rebind",
+                    &reverse_spec,
+                    &rule.desktop_spec,
+                ])
+                .map_err(|_| AdbError::ReverseRule)?;
+            if purpose == SessionPurpose::Unwrap {
+                launch_android_unwrap(&mut runner, &serial)?;
+            }
+            let (stream, peer) = accept_before(&listener, connect_timeout)?;
+            if !peer.ip().is_loopback() {
+                return Err(AdbError::InvalidPeer);
+            }
             stream
                 .set_nonblocking(false)
                 .map_err(|_| AdbError::Unavailable)?;
@@ -307,17 +326,15 @@ impl<R: AdbRunner> AdbReverseSession<R> {
         let stream = match configured {
             Ok(stream) => stream,
             Err(error) => {
-                cleanup_created_rule(&mut runner, &serial, &reverse_spec, cleanup_guard.as_mut());
+                rule.cleanup(&mut runner, &serial)?;
                 return Err(error);
             }
         };
         Ok(Self {
             runner,
             serial,
-            reverse_spec,
+            rule,
             stream,
-            cleanup_guard,
-            rule_active: true,
             closed: false,
         })
     }
@@ -328,15 +345,7 @@ impl<R: AdbRunner> AdbReverseSession<R> {
     }
 
     fn remove_rule(&mut self) -> Result<(), AdbError> {
-        if !self.rule_active {
-            return Ok(());
-        }
-        remove_reverse_rule(&mut self.runner, &self.serial, &self.reverse_spec)?;
-        self.rule_active = false;
-        if let Some(guard) = self.cleanup_guard.as_mut() {
-            guard.disarm().map_err(|_| AdbError::ReverseRule)?;
-        }
-        Ok(())
+        self.rule.cleanup(&mut self.runner, &self.serial)
     }
 }
 
@@ -371,23 +380,37 @@ fn launch_android_unwrap(runner: &mut impl AdbRunner, serial: &str) -> Result<()
         .map_err(|_| AdbError::AppLaunch)
 }
 
+impl<R: AdbRunner> AdbReverseSession<R> {
+    pub(crate) fn exchange_checked(
+        &mut self,
+        purpose: SessionPurpose,
+        request: &[u8],
+    ) -> Result<Zeroizing<Vec<u8>>, AdbExchangeError> {
+        if self.closed {
+            return Err(AdbExchangeError::Stream(TransportError::SessionClosed));
+        }
+        self.closed = true;
+        let response = self.stream.exchange(purpose, request);
+        let device_unchanged = ensure_same_online_device(&mut self.runner, &self.serial).is_ok();
+        self.remove_rule().map_err(|_| AdbExchangeError::Cleanup)?;
+        if !device_unchanged {
+            return Err(AdbExchangeError::DeviceCheck);
+        }
+        response.map_err(AdbExchangeError::Stream)
+    }
+}
+
 impl<R: AdbRunner> DesktopTransport for AdbReverseSession<R> {
     fn exchange(
         &mut self,
         purpose: SessionPurpose,
         request: &[u8],
     ) -> Result<Zeroizing<Vec<u8>>, TransportError> {
-        if self.closed {
-            return Err(TransportError::SessionClosed);
-        }
-        self.closed = true;
-        let response = self.stream.exchange(purpose, request);
-        let device_unchanged = ensure_same_online_device(&mut self.runner, &self.serial).is_ok();
-        let rule_removed = self.remove_rule().is_ok();
-        if !device_unchanged || !rule_removed {
-            return Err(TransportError::Io);
-        }
-        response
+        self.exchange_checked(purpose, request)
+            .map_err(|error| match error {
+                AdbExchangeError::Stream(error) => error,
+                AdbExchangeError::DeviceCheck | AdbExchangeError::Cleanup => TransportError::Io,
+            })
     }
 
     fn cancel(&mut self) {
@@ -496,6 +519,18 @@ fn reject_existing_rule(
     serial: &str,
     reverse_spec: &str,
 ) -> Result<(), AdbError> {
+    if reverse_target(runner, serial, reverse_spec)?.is_some() {
+        return Err(AdbError::ReverseRuleExists);
+    }
+    Ok(())
+}
+
+fn reverse_target(
+    runner: &mut impl AdbRunner,
+    serial: &str,
+    reverse_spec: &str,
+) -> Result<Option<String>, AdbError> {
+    let mut target = None;
     let output = runner
         .run(&["-s", serial, "reverse", "--list"])
         .map_err(|_| AdbError::Unavailable)?;
@@ -514,11 +549,11 @@ fn reject_existing_rule(
         // `adb -s SERIAL reverse --list` is already scoped to the selected device. Recent
         // Windows platform-tools identify USB transports as `UsbFfs` in the first column rather
         // than repeating SERIAL, so that untrusted display field cannot be used to select rules.
-        if phone_spec == reverse_spec {
-            return Err(AdbError::ReverseRuleExists);
+        if phone_spec == reverse_spec && target.replace(desktop_spec.to_owned()).is_some() {
+            return Err(AdbError::Unavailable);
         }
     }
-    Ok(())
+    Ok(target)
 }
 
 fn valid_adb_field(field: &str) -> bool {
@@ -529,31 +564,49 @@ fn valid_adb_field(field: &str) -> bool {
             .all(|byte| byte.is_ascii_graphic() && !byte.is_ascii_whitespace())
 }
 
+struct ReverseRule {
+    desktop_spec: String,
+    guard: Option<CleanupGuardian>,
+    active: bool,
+}
+
+impl ReverseRule {
+    fn cleanup(&mut self, runner: &mut impl AdbRunner, serial: &str) -> Result<(), AdbError> {
+        if !self.active {
+            return Ok(());
+        }
+        let result = remove_reverse_rule(runner, serial, &self.desktop_spec);
+        // Never retry a mapping known to have changed owners.
+        if result.is_ok() || result == Err(AdbError::ReverseRuleExists) {
+            self.active = false;
+            if let Some(guard) = self.guard.as_mut() {
+                guard.disarm().map_err(|_| AdbError::Cleanup)?;
+            }
+        }
+        result.map_err(|_| AdbError::Cleanup)
+    }
+}
+
+// ADB has no atomic compare-and-remove. Re-read the full mapping immediately
+// before every attempt, including Drop and the independent guardian.
 fn remove_reverse_rule(
     runner: &mut impl AdbRunner,
     serial: &str,
-    reverse_spec: &str,
+    desktop_spec: &str,
 ) -> Result<(), AdbError> {
+    let reverse_spec = format!("tcp:{ANDROID_LOOPBACK_PORT}");
+    match reverse_target(runner, serial, &reverse_spec)? {
+        None => return Ok(()),
+        Some(target) if target != desktop_spec => return Err(AdbError::ReverseRuleExists),
+        Some(_) => {}
+    }
     runner
-        .run(&["-s", serial, "reverse", "--remove", reverse_spec])
+        .run(&["-s", serial, "reverse", "--remove", &reverse_spec])
         .map(|_| ())
         .map_err(|_| AdbError::ReverseRule)
 }
 
-fn cleanup_created_rule(
-    runner: &mut impl AdbRunner,
-    serial: &str,
-    reverse_spec: &str,
-    guard: Option<&mut CleanupGuardian>,
-) {
-    if remove_reverse_rule(runner, serial, reverse_spec).is_ok()
-        && let Some(guard) = guard
-    {
-        let _ = guard.disarm();
-    }
-}
-
-/// Waits for the parent pipe and removes only the fixed Developer USB rule if the parent exits.
+/// Wait for disarm or EOF after receiving the desktop port over the private pipe.
 pub fn run_cleanup_guard(serial: &str) -> io::Result<()> {
     let stdin = io::stdin();
     let runner = SystemAdb {
@@ -574,13 +627,22 @@ fn cleanup_guard_from_reader(
             "invalid ADB serial",
         ));
     }
+    let mut target = [0; 2];
+    input.read_exact(&mut target)?;
+    let port = u16::from_be_bytes(target);
+    if port == 0 {
+        return Err(io::Error::other("invalid cleanup port"));
+    }
     let mut signal = [0_u8; 1];
-    if matches!(input.read(&mut signal), Ok(1)) && signal == *b"D" {
-        return Ok(());
+    match input.read(&mut signal)? {
+        0 => {}
+        1 if signal == *b"D" => return Ok(()),
+        _ => return Err(io::Error::other("invalid cleanup signal")),
     }
     remove_reverse_rule_after_parent_exit(
         &mut runner,
         serial,
+        &format!("tcp:{port}"),
         CLEANUP_GUARD_RETRY_TIMEOUT,
         CLEANUP_GUARD_RETRY_INTERVAL,
     )
@@ -589,14 +651,15 @@ fn cleanup_guard_from_reader(
 fn remove_reverse_rule_after_parent_exit(
     runner: &mut impl AdbRunner,
     serial: &str,
+    desktop_spec: &str,
     retry_timeout: Duration,
     retry_interval: Duration,
 ) -> io::Result<()> {
-    let reverse_spec = format!("tcp:{ANDROID_LOOPBACK_PORT}");
     let started = Instant::now();
     loop {
-        if remove_reverse_rule(runner, serial, &reverse_spec).is_ok() {
-            return Ok(());
+        match remove_reverse_rule(runner, serial, desktop_spec) {
+            Ok(()) | Err(AdbError::ReverseRuleExists) => return Ok(()),
+            Err(_) => {}
         }
         if started.elapsed() >= retry_timeout {
             return Err(io::Error::other(
@@ -654,8 +717,10 @@ mod tests {
         calls: Arc<Mutex<Vec<Vec<String>>>>,
         device_checks: usize,
         switch_device: bool,
+        fail_cleanup: bool,
         fail_launch: bool,
         pending_port: Option<u16>,
+        target: Option<String>,
     }
 
     impl LoopbackRunner {
@@ -666,8 +731,10 @@ mod tests {
                 calls: Arc::default(),
                 device_checks: 0,
                 switch_device: false,
+                fail_cleanup: false,
                 fail_launch: false,
                 pending_port: None,
+                target: None,
             }
         }
     }
@@ -688,10 +755,15 @@ mod tests {
                 return Ok(format!("List of devices attached\n{serial}\tdevice\n"));
             }
             if args.len() == 4 && args[0] == "-s" && args[2] == "reverse" && args[3] == "--list" {
-                return Ok(String::new());
+                return Ok(self
+                    .target
+                    .as_ref()
+                    .map(|target| format!("UsbFfs tcp:47139 {target}\n"))
+                    .unwrap_or_default());
             }
-            if args.len() == 5 && args[2] == "reverse" && args[3] == "tcp:47139" {
-                let port = args[4]
+            if args.len() == 6 && args[2..5] == ["reverse", "--no-rebind", "tcp:47139"] {
+                self.target = Some(args[5].to_owned());
+                let port = args[5]
                     .strip_prefix("tcp:")
                     .unwrap()
                     .parse::<u16>()
@@ -729,6 +801,10 @@ mod tests {
                 return Ok(String::new());
             }
             if args == ["-s", "phone-a", "reverse", "--remove", "tcp:47139"] {
+                if self.fail_cleanup {
+                    return Err(io::Error::other("synthetic cleanup failure"));
+                }
+                self.target = None;
                 return Ok(String::new());
             }
             Err(io::Error::other("unexpected ADB command"))
@@ -766,6 +842,102 @@ mod tests {
             .iter()
             .filter(|args| args.as_slice() == ["-s", "phone-a", "reverse", "--remove", "tcp:47139"])
             .count()
+    }
+
+    #[test]
+    fn valid_usb_response_is_withheld_on_post_exchange_failures() {
+        for (switched, cleanup, expected) in [
+            (true, false, AdbExchangeError::DeviceCheck),
+            (false, true, AdbExchangeError::Cleanup),
+            (true, true, AdbExchangeError::Cleanup),
+        ] {
+            let runner = LoopbackRunner::new(PhoneBehavior::Valid, SessionPurpose::Unwrap);
+            let mut session = AdbReverseSession::connect(
+                runner,
+                Some("phone-a"),
+                SessionPurpose::Unwrap,
+                Duration::from_secs(1),
+                Duration::from_secs(1),
+                TransportLimits::default(),
+                &mut rand_core::OsRng,
+            )
+            .unwrap();
+            session.runner.switch_device = switched;
+            session.runner.fail_cleanup = cleanup;
+            assert_eq!(
+                session
+                    .exchange_checked(SessionPurpose::Unwrap, b"desktop request")
+                    .unwrap_err(),
+                expected
+            );
+            assert_eq!(removal_count(&session.runner.calls), 1);
+            assert_eq!(
+                session
+                    .exchange(SessionPurpose::Unwrap, b"again")
+                    .unwrap_err(),
+                TransportError::SessionClosed
+            );
+        }
+    }
+
+    #[test]
+    fn early_cleanup_failure_takes_priority_over_launch_timeout_and_device_errors() {
+        for (behavior, launch, switch) in [
+            (PhoneBehavior::Valid, true, false),
+            (PhoneBehavior::NoConnect, false, false),
+            (PhoneBehavior::Silent, false, true),
+        ] {
+            let mut runner = LoopbackRunner::new(behavior, SessionPurpose::Unwrap);
+            runner.fail_cleanup = true;
+            runner.fail_launch = launch;
+            runner.switch_device = switch;
+            let calls = Arc::clone(&runner.calls);
+            let result = AdbReverseSession::connect(
+                runner,
+                Some("phone-a"),
+                SessionPurpose::Unwrap,
+                if matches!(behavior, PhoneBehavior::NoConnect) {
+                    Duration::from_millis(20)
+                } else {
+                    Duration::from_secs(1)
+                },
+                Duration::from_secs(1),
+                TransportLimits::default(),
+                &mut rand_core::OsRng,
+            );
+            assert_eq!(result.err(), Some(AdbError::Cleanup));
+            assert_eq!(removal_count(&calls), 1);
+        }
+    }
+
+    #[test]
+    fn drop_rechecks_after_uncertain_deletion_and_preserves_a_replacement() {
+        for replacement in [None, Some("tcp:1".to_owned())] {
+            let runner = LoopbackRunner::new(PhoneBehavior::Valid, SessionPurpose::Unwrap);
+            let calls = Arc::clone(&runner.calls);
+            let mut session = AdbReverseSession::connect(
+                runner,
+                Some("phone-a"),
+                SessionPurpose::Unwrap,
+                Duration::from_secs(1),
+                Duration::from_secs(1),
+                TransportLimits::default(),
+                &mut rand_core::OsRng,
+            )
+            .unwrap();
+            session.runner.fail_cleanup = true;
+            assert_eq!(
+                session
+                    .exchange_checked(SessionPurpose::Unwrap, b"request")
+                    .unwrap_err(),
+                AdbExchangeError::Cleanup
+            );
+            session.runner.fail_cleanup = false;
+            session.runner.target = replacement;
+            drop(session);
+            assert_eq!(removal_count(&calls), 1);
+            assert_eq!(calls.lock().unwrap().last().unwrap()[3], "--list");
+        }
     }
 
     #[test]
@@ -818,7 +990,9 @@ mod tests {
         let calls = calls.lock().unwrap();
         let reverse_index = calls
             .iter()
-            .position(|args| args.len() == 5 && args[2] == "reverse" && args[3] == "tcp:47139")
+            .position(|args| {
+                args.len() == 6 && args[2..5] == ["reverse", "--no-rebind", "tcp:47139"]
+            })
             .unwrap();
         let launch_index = calls
             .iter()
@@ -935,7 +1109,7 @@ mod tests {
         );
         assert_eq!(removal_count(&calls), 1);
 
-        let mut runner = LoopbackRunner::new(PhoneBehavior::Valid, SessionPurpose::Pairing);
+        let mut runner = LoopbackRunner::new(PhoneBehavior::Silent, SessionPurpose::Pairing);
         runner.switch_device = true;
         let calls = Arc::clone(&runner.calls);
         assert_eq!(
@@ -1027,87 +1201,94 @@ mod tests {
         reject_existing_rule(&mut rules, "phone-a", "tcp:47139").unwrap();
     }
 
+    const OWN: &str = "UsbFfs tcp:47139 tcp:50321\n";
+    const OTHER: &str = "UsbFfs tcp:47139 tcp:50322\n";
+
     #[test]
-    fn cleanup_removes_only_the_exact_selected_rule() {
-        let mut runner = FakeRunner::with("");
-        let calls = Arc::clone(&runner.calls);
-        remove_reverse_rule(&mut runner, "phone-a", "tcp:47139").unwrap();
-        assert_eq!(
-            calls.lock().unwrap().last().unwrap(),
-            &["-s", "phone-a", "reverse", "--remove", "tcp:47139"]
-        );
+    fn cleanup_refuses_ambiguous_malformed_or_replaced_rules() {
+        for output in [
+            format!("{OWN}{OTHER}"),
+            format!("{OWN}invalid"),
+            OTHER.to_owned(),
+        ] {
+            let mut runner = FakeRunner::with(&output);
+            assert!(remove_reverse_rule(&mut runner, "phone-a", "tcp:50321").is_err());
+            assert_eq!(removal_count(&runner.calls), 0);
+        }
     }
 
     #[test]
     fn cleanup_guard_removes_on_parent_eof() {
-        let runner = FakeRunner::with("");
+        let mut runner = FakeRunner::with(OWN);
+        runner.outputs.push_back(Ok(String::new()));
         let calls = Arc::clone(&runner.calls);
-        cleanup_guard_from_reader(io::empty(), runner, "phone-a").unwrap();
-        assert_eq!(
-            calls.lock().unwrap().as_slice(),
-            &[vec!["-s", "phone-a", "reverse", "--remove", "tcp:47139"]]
-        );
+        cleanup_guard_from_reader(&50321u16.to_be_bytes()[..], runner, "phone-a").unwrap();
+        assert_eq!(removal_count(&calls), 1);
     }
 
     #[test]
-    fn cleanup_guard_retries_only_the_exact_rule_after_transient_adb_failure() {
-        let mut runner = FakeRunner {
-            outputs: VecDeque::from([
-                Err(io::Error::other("transient ADB failure")),
+    fn cleanup_guard_rechecks_target_after_each_transient_adb_failure() {
+        for (next, count) in [(OWN, 2), (OTHER, 1), ("", 1)] {
+            let mut runner = FakeRunner::with(OWN);
+            runner.outputs.extend([
+                Err(io::Error::other("uncertain removal")),
+                Ok(next.to_owned()),
                 Ok(String::new()),
-            ]),
-            ..FakeRunner::default()
-        };
-        let calls = Arc::clone(&runner.calls);
-        remove_reverse_rule_after_parent_exit(
-            &mut runner,
-            "phone-a",
-            Duration::from_secs(1),
-            Duration::ZERO,
-        )
-        .unwrap();
-        assert_eq!(
-            calls.lock().unwrap().as_slice(),
-            &[
-                vec!["-s", "phone-a", "reverse", "--remove", "tcp:47139"],
-                vec!["-s", "phone-a", "reverse", "--remove", "tcp:47139"],
-            ]
-        );
+            ]);
+            remove_reverse_rule_after_parent_exit(
+                &mut runner,
+                "phone-a",
+                "tcp:50321",
+                Duration::from_secs(1),
+                Duration::ZERO,
+            )
+            .unwrap();
+            assert_eq!(removal_count(&runner.calls), count);
+            assert_eq!(runner.calls.lock().unwrap()[2][3], "--list");
+        }
     }
 
     #[test]
     fn cleanup_guard_bounds_permanent_adb_failure() {
-        let mut runner = FakeRunner {
-            outputs: VecDeque::from([Err(io::Error::other("permanent ADB failure"))]),
-            ..FakeRunner::default()
-        };
-        let calls = Arc::clone(&runner.calls);
+        let mut runner = FakeRunner::default();
         assert!(
             remove_reverse_rule_after_parent_exit(
                 &mut runner,
                 "phone-a",
+                "tcp:50321",
                 Duration::ZERO,
                 Duration::ZERO,
             )
             .is_err()
         );
-        assert_eq!(removal_count(&calls), 1);
+        assert_eq!(runner.calls.lock().unwrap().len(), 1);
+        assert_eq!(removal_count(&runner.calls), 0);
     }
 
     #[test]
     fn cleanup_guard_disarm_does_not_touch_adb() {
         let runner = FakeRunner::default();
         let calls = Arc::clone(&runner.calls);
-        cleanup_guard_from_reader(&b"D"[..], runner, "phone-a").unwrap();
+        let mut input = 50321u16.to_be_bytes().to_vec();
+        input.push(b'D');
+        cleanup_guard_from_reader(&input[..], runner, "phone-a").unwrap();
         assert!(calls.lock().unwrap().is_empty());
     }
 
     #[test]
-    fn cleanup_guard_rejects_malformed_serial_without_touching_adb() {
-        let runner = FakeRunner::default();
-        let calls = Arc::clone(&runner.calls);
-        assert!(cleanup_guard_from_reader(io::empty(), runner, "bad serial").is_err());
-        assert!(calls.lock().unwrap().is_empty());
+    fn cleanup_guard_rejects_missing_or_invalid_target_and_malformed_serial() {
+        for (input, serial) in [
+            (&[][..], "phone-a"),
+            (&[1][..], "phone-a"),
+            (&[0, 0][..], "phone-a"),
+            (&[1, 2, b'X'][..], "phone-a"),
+            (&[1, 2][..], "bad serial"),
+        ] {
+            let runner = FakeRunner::default();
+            let calls = Arc::clone(&runner.calls);
+            assert!(cleanup_guard_from_reader(input, runner, serial).is_err());
+            assert!(calls.lock().unwrap().is_empty());
+        }
     }
 
     #[cfg(windows)]
