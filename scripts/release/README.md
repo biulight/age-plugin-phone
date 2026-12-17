@@ -26,8 +26,8 @@ to GitHub. Historical Beta 6 staging remains isolated in legacy fixtures.
    `__AGE_PLUGIN_PHONE_VERSION__` token. The Windows job replaces the token
    with the exact version without a leading `v` and normalizes CRLF to LF.
    Assembly and promotion compare the resulting bytes with the checkout.
-   Until the template lands in 7.3 the full candidate intentionally stops
-   before signing. Android-only acceptance uses a separate artifact name. The Windows job must
+   Use the [Windows installation checks](../../docs/release-signing.md#windows-installer)
+   for each candidate. Android-only acceptance uses a separate artifact name. The Windows job must
    check the EXE is unsigned. The Android job must verify the APK with
    apksigner and check its single signer, package, ABI and version before
    generating the fixed-field `android_report`. The receipt alone cannot
@@ -74,3 +74,29 @@ scripts/test-validate-alpha-release-candidate.sh
 scripts/test-prepare-alpha-release-publish.sh
 python3 -B -m unittest discover -s scripts/release -p 'test_*.py'
 ```
+
+On Windows, run the [offline installer tests](../test-install-windows.py)
+with Python 3.11+, Rust and both PowerShell hosts. They use the rendered
+script, local HTTP command doubles, disposable directories and a synthetic
+executable. No GitHub downloads or real configuration files are required.
+
+```powershell
+python -B scripts/test-install-windows.py -v
+$env:TEST_POWERSHELL = 'powershell.exe'
+python -B scripts/test-install-windows.py -v
+```
+
+The Windows tests exercise junctions on both sides of the directory check,
+locked executables and PATH conflicts with a `.cmd` file. The Windows
+PowerShell run also loads the oldest available PSReadLine assembly before
+parsing the installer and exercises the 32-bit host on x64 Windows.
+Record the PSReadLine version for acceptance and verify the interactive
+entry point with Windows PowerShell 5.1 and inbox PSReadLine 2.0.0.
+
+Other hosts use symbolic links and a bare command in place of junctions
+and Windows command extensions. They substitute the host, drive-root and
+executable permission checks for the Windows success paths. Before
+publication, repeat the installation checks using
+the verified frozen script, ZIP and checksum list with the download commands
+mapped to those exact local files. Keep the script unchanged. Verify the
+public URLs separately after publication.

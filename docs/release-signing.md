@@ -45,6 +45,73 @@ extracted EXE before execution. SHA-256 checks detect differences from the
 recorded bytes. They cannot authenticate the publisher if an entire release
 and its published digests are replaced together.
 
+### Windows installer
+
+Use a standard user account on Windows 11 x64 with Windows PowerShell 5.1
+or PowerShell 7. The [installer](../install.ps1) installs only the desktop
+plugin. It leaves `age`, Shine, ADB, phone updates and `setup` to the user.
+Manual installation from the [portable ZIP](windows-beta-quickstart.md)
+remains available.
+
+Once Beta 7 has shipped, the fixed-version entry point is
+
+```powershell
+irm -UseBasicParsing https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.7/install.ps1 | iex
+```
+
+Use the following stable entry point only after v0.1.0 is published as latest.
+
+```powershell
+irm -UseBasicParsing https://github.com/biulight/age-plugin-phone/releases/latest/download/install.ps1 | iex
+```
+
+These commands immediately execute the remote script. Use them only if you
+trust the GitHub Release. For an independent check, save and inspect the
+versioned script, compare its SHA-256 against the approved candidate record,
+then run the saved script under your normal PowerShell policy. The script
+cannot authenticate itself. Never disable SmartScreen or signature policy.
+
+Each published script embeds its release version, including beta and RC
+versions. In a fresh session, optional overrides look like this
+
+```powershell
+$env:AGE_PLUGIN_PHONE_VERSION = '0.1.0-beta.7'
+$env:AGE_PLUGIN_PHONE_INSTALL_DIR = 'C:\Users\Example\Tools\phone'
+.\install.ps1
+```
+
+An explicit version accepts an optional leading `v`. Supported releases are
+`0.1.0-beta.N` starting at 7, `0.1.0-rc.N` starting at 1 and `0.1.0`.
+An explicit `latest` resolves a published stable tag once and applies the
+same version policy. The installer fetches the checksum list and ZIP from
+the same versioned Release.
+The repository template requires an explicit version until rendered.
+
+The default directory is `%LOCALAPPDATA%\Programs\age-plugin-phone`. Use a
+dedicated, writable local directory outside the default and overridden
+configuration roots. Use absolute drive paths without symbolic links or
+junctions. The installer checks the installation path and both configuration
+paths, including existing parents, before downloading or creating directories.
+Do not relocate an existing pairing to accommodate the installer. Use the
+portable ZIP if the directory checks cannot establish separation.
+
+The installer verifies the ZIP before reading it, extracts
+only the EXE into a temporary directory on the destination volume, checks its
+SHA-256 and runs that exact file with `--version` before replacement. Close
+running plugin instances before upgrading. On failure, check the old executable
+and retain any reported backup. Do not remove pairing or replay files.
+
+The installer leaves PATH unchanged. It reports the first `age-plugin-phone.exe`
+and the application PowerShell finds for `age-plugin-phone` without a suffix.
+An earlier entry such as a `.cmd` wrapper can change the second result.
+Check both paths and use `where.exe age-plugin-phone` in a new shell after
+editing your user PATH. Resolve conflicting system or application paths
+separately. Restart Shine.
+During device acceptance, confirm the running plugin's image path for both
+an `age` request and a Shine request while waiting for phone approval.
+Compare its SHA-256 with the frozen EXE entry. Shell lookup alone cannot
+establish which file another process launched.
+
 ## Android signing key
 
 Use the existing long-lived PKCS#12 key for every update. Rotating or

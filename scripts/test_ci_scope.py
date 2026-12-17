@@ -26,6 +26,7 @@ class Scope(unittest.TestCase):
                      b'docs/protocol-v2-spec.md', b'crates/core/README.md', b'docs/manual/file.py',
                      b'website/i18n/script.js', b'website/package.json', b'website/pnpm-lock.yaml',
                      b'.github/workflows/docs.yml', b'.github/workflows/ci.yml', b'Cargo.lock',
+                     b'install.ps1', b'scripts/test-install-windows.py',
                      b'crates/core/src/lib.rs', b'unknown', b'other/README.md']:
             with self.subTest(path=path):
                 self.assertNotEqual(ci.classify([path])[0], 'docs')

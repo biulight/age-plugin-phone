@@ -188,6 +188,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/test-windows-minimal-acceptance.ps1
+      - name: Offline Windows installer tests (PowerShell 7)
+        if: runner.os == 'Windows'
+        run: python -B scripts/test-install-windows.py -v
+      - name: Offline Windows installer tests (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        env:
+          TEST_POWERSHELL: powershell.exe
+        run: python -B scripts/test-install-windows.py -v
       - name: Public identity stub conformance
         run: |
           python scripts/check-public-stub-vector.py

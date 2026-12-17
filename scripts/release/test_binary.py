@@ -126,7 +126,8 @@ class Pipeline(unittest.TestCase):
         self.enterContext(patch('binary.ReleaseAPI', return_value=self.api))
         Path('docs/releases').mkdir(parents=True)
         Path(f'docs/releases/v{VERSION}.md').write_text('Candidate notes')
-        Path('install.ps1').write_bytes(b"$version = '__AGE_PLUGIN_PHONE_VERSION__'\r\n")
+        self.template = (ROOT / 'install.ps1').read_bytes().replace(b'\r\n', b'\n')
+        Path('install.ps1').write_bytes(self.template.replace(b'\n', b'\r\n'))
         self.apk = Path('apps/mobile/src-tauri/gen/android/app/build/outputs/apk/arm64/release/app.apk')
         self.apk.parent.mkdir(parents=True)
         Path('apps/mobile/src-tauri/tauri.conf.json').write_text(json.dumps(
@@ -172,7 +173,11 @@ class Pipeline(unittest.TestCase):
         public = self.api.current
         self.assertEqual((public['draft'], public['prerelease'], public['make_latest']), (False, True, 'false'))
         self.assertEqual(len(public['assets']), 6)
-        self.assertEqual(Path('candidate/install.ps1').read_bytes(), b"$version = '0.1.0-beta.7'\n")
+        installer = Path('candidate/install.ps1').read_bytes()
+        self.assertEqual(installer, self.template.replace(build.VERSION_TOKEN, VERSION.encode('ascii')))
+        self.assertIn(b"$releaseVersion = '0.1.0-beta.7'", installer)
+        self.assertNotIn(build.VERSION_TOKEN, installer)
+        self.assertIn(f"{evidence.digest(installer)}  install.ps1\n", Path('candidate/SHA256SUMS.txt').read_text())
         self.assertEqual(self.api.annotation['object'], dict(type='commit', sha=SHA))
         self.api.run.update(status='completed', conclusion='success')
         self.api.jobs[-1].update(status='completed', conclusion='success')
@@ -216,6 +221,21 @@ class Pipeline(unittest.TestCase):
         self.api.artifacts[1]['expired'] = True
         with self.assertRaisesRegex(Stop, 'invalid-artifact'):
             self.step('assemble')
+
+    def test_installer_must_match_checkout_at_assembly_and_publication(self):
+        self.sources()
+        Path('install.ps1').write_bytes(self.template + b'# changed\n')
+        with self.assertRaisesRegex(Stop, 'installer-mismatch'):
+            self.step('assemble')
+        self.assertFalse(Path('candidate').exists())
+        Path('install.ps1').write_bytes(self.template)
+        outputs = self.step('assemble')
+        self.api.upload(Path('candidate'), outputs['name'], 43, 'FROZEN')
+        os.environ['EVIDENCE_DIGEST'] = outputs['evidence_sha256']
+        Path('install.ps1').write_bytes(self.template + b'# changed\n')
+        with self.assertRaisesRegex(Stop, 'installer-mismatch'):
+            self.step('publish')
+        self.assertFalse(self.api.writes)
 
     def test_signing_gate_after_approval_for_both_modes(self):
         for mode in ('false', 'true'):
