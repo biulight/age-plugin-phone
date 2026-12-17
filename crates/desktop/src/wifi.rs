@@ -173,6 +173,7 @@ fn discover_endpoint(
             query,
             verifying_key,
             timeout,
+            Instant::now,
             |encoded| {
                 for (socket, routes) in &channels {
                     for (index, target) in routes {
@@ -227,6 +228,7 @@ fn discover_with_socket(
         query,
         verifying_key,
         timeout,
+        Instant::now,
         |encoded| {
             send_discovery_queries(targets, encoded, |bytes, target| {
                 socket.send_to(bytes, target)
@@ -243,18 +245,17 @@ fn discover_with_io(
     query: &DiscoveryQuery,
     verifying_key: Option<&VerifyingKey>,
     timeout: Duration,
+    clock: impl Fn() -> Instant,
     mut send: impl FnMut(&[u8]) -> Result<(), WifiError>,
     mut receive: impl FnMut(&mut [u8], Duration) -> std::io::Result<(usize, SocketAddr)>,
 ) -> Result<SocketAddr, WifiError> {
     let encoded = encode_discovery(query, DISCOVERY_QUERY);
-    let deadline = Instant::now()
-        .checked_add(timeout)
-        .ok_or(WifiError::Discovery)?;
-    let mut next_send = Instant::now();
+    let deadline = clock().checked_add(timeout).ok_or(WifiError::Discovery)?;
+    let mut next_send = clock();
     let mut candidates = BTreeSet::new();
     let mut buffer = [0_u8; DISCOVERY_RESPONSE_BYTES + 1];
     loop {
-        let now = Instant::now();
+        let now = clock();
         if now >= deadline {
             break;
         }
@@ -263,7 +264,7 @@ fn discover_with_io(
             next_send = now + DISCOVERY_RETRY_INTERVAL;
         }
         let wait_until = deadline.min(next_send);
-        let wait = wait_until.saturating_duration_since(Instant::now());
+        let wait = wait_until.saturating_duration_since(clock());
         match receive(&mut buffer, wait) {
             Ok((length, source)) => {
                 let IpAddr::V4(source_ip) = source.ip() else {
@@ -527,6 +528,7 @@ fn private_route(address: Ipv4Addr) -> bool {
 mod tests {
     use super::*;
     use std::{
+        cell::Cell,
         io::{Read as _, Write as _},
         net::{TcpListener, TcpStream},
         thread,
@@ -651,12 +653,14 @@ mod tests {
         response.extend_from_slice(&signature.to_bytes());
         let first = SocketAddr::from(([192, 168, 50, 8], WIFI_DISCOVERY_PORT));
         let second = SocketAddr::from(([10, 2, 3, 8], WIFI_DISCOVERY_PORT));
+        let timeout = Duration::from_millis(20);
         for ambiguous in [false, true] {
+            let clock = Cell::new(Instant::now());
             let mut wrong_nonce = response.clone();
             wrong_nonce[8] ^= 1;
             let mut packets = std::collections::VecDeque::from([
-                (vec![0; 4], first),
-                (wrong_nonce, first),
+                (vec![0; 4], second),
+                (wrong_nonce, second),
                 (response.clone(), first),
             ]);
             if ambiguous {
@@ -665,18 +669,23 @@ mod tests {
             let result = discover_with_io(
                 &query,
                 Some(phone.verifying_key()),
-                Duration::from_millis(20),
+                timeout,
+                || clock.get(),
                 |_| Ok(()),
                 |buffer, wait| {
+                    // All queued packets arrived together. Verification consumes no simulated time.
+                    assert_eq!(wait, timeout);
                     if let Some((bytes, source)) = packets.pop_front() {
                         buffer[..bytes.len()].copy_from_slice(&bytes);
                         Ok((bytes.len(), source))
                     } else {
-                        std::thread::sleep(wait.min(Duration::from_millis(1)));
+                        assert!(!ambiguous, "a second valid source must fail immediately");
+                        clock.set(clock.get() + wait);
                         Err(std::io::ErrorKind::WouldBlock.into())
                     }
                 },
             );
+            assert!(packets.is_empty());
             assert_eq!(
                 result,
                 if ambiguous {
@@ -686,6 +695,34 @@ mod tests {
                 }
             );
         }
+    }
+
+    #[test]
+    fn discovery_io_retries_without_extending_the_deadline() {
+        let start = Instant::now();
+        let clock = Cell::new(start);
+        let remaining = Duration::from_millis(1);
+        let timeout = DISCOVERY_RETRY_INTERVAL + remaining;
+        let mut sends = Vec::new();
+        let mut waits = [DISCOVERY_RETRY_INTERVAL, remaining].into_iter();
+        let result = discover_with_io(
+            &discovery_query(DiscoveryPurpose::Pairing),
+            None,
+            timeout,
+            || clock.get(),
+            |_| {
+                sends.push(clock.get());
+                Ok(())
+            },
+            |_, wait| {
+                assert_eq!(waits.next(), Some(wait));
+                clock.set(clock.get() + wait);
+                Err(std::io::ErrorKind::TimedOut.into())
+            },
+        );
+        assert_eq!(result, Err(WifiError::DiscoveryUnavailable));
+        assert_eq!(sends, [start, start + DISCOVERY_RETRY_INTERVAL]);
+        assert_eq!(clock.get(), start + timeout);
     }
 
     #[test]
