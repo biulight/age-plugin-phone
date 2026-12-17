@@ -105,16 +105,19 @@ exchanges, wrong routes, recognizable truncation and unexpected caller exits
 invalidate the run. Very short or rewritten fragments can be indistinguishable
 from the caller's own text. Check the actual caller separately.
 Run `python -B scripts/p1/test_shine_feedback.py` for synthetic regressions.
-Shine 2.14.2 can suppress
-file and Hybrid diagnostics with progress off. Record this separately from
-plugin failures. Do not save raw stderr or enable progress by default to hide
-the gap.
+
+For Shine 2.14.2, record the [deferred feedback issue](../../docs/roadmap.md#shine-3x-follow-up)
+only when the missing hints are confined to file groups and Hybrid with
+progress off. Keep exit 3 and the individual results visible. Do not
+save raw stderr or enable progress by default to hide the gap.
 
 Repeat the matrix on Windows with the frozen plugin and signed APK. Check
 that failed attempts leave stdout empty, never start the dependent command
 and never fall back to another backend. Verify successful binary output
 byte for byte and check retry guidance independently from progress messages.
-Keep this gate open when the caller drops required instructions.
+Keep the check open for any additional missing instructions or invalid
+observations. After Shine 3.x development is complete, check all 16 cases
+again, plus file export and Hybrid file groups, without the 2.x exception.
 
 ## Beta 2 follow-up tools
 

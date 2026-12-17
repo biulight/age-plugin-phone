@@ -75,9 +75,10 @@ with the desktop viewfinder off by default. Bonjour stays opt-in for development
   messages and retry guidance for each Android transport. Keep failures
   before verification out of the last request result. Only the desktop
   can confirm decryption.
-- Preserve retry instructions in Shine with diagnostics off. Check that
-  enabling progress messages leaves standard output clean on failure.
-  A closed connection alone cannot establish that the user cancelled.
+- Check retry instructions with progress off and on. Record the
+  [Shine 2.14.2 limitation](#shine-3x-follow-up) separately. Failed
+  attempts must leave standard output empty in both modes. A closed
+  connection alone cannot establish that the user cancelled.
 
 **Beta 7 acceptance** requires the audited ZIP and installer to pass the
 installation checks and the signed APK to pass the restart check. Upgrade
@@ -263,6 +264,28 @@ Keep [earlier camera measurements](qr-response-validation.md),
 [MacBook receive-only checks](qr-response-validation.md#receive-only-comparison)
 and the [iPhone development test](qr-response-validation.md#end-to-end-iphone-check)
 separate from the Beta 6 Windows and Android results.
+
+### Shine 3.x follow-up
+
+Shine 2.14.2 is the final 2.x release. Defer the missing retry guidance
+until Shine 3.x development on `next` is complete. Keep the limitation
+visible in the [Beta 7 notes](releases/v0.1.0-beta.7.md). Continue the
+other Beta 7 checks without counting missing guidance as a pass.
+
+With progress off, Shine 2.14.2 suppresses the phone plugin's final
+instructions for file groups and Hybrid over both Wi-Fi and Developer USB.
+The [offline check](../scripts/p1/README.md#beta-7-recovery-and-feedback)
+reproduced all four cases with age 1.4.0 on macOS. Direct age and ordinary
+Shine text decryption retained the instructions. File export and Hybrid
+file groups also reproduced the loss. These checks used synthetic failures.
+
+When 3.x is ready, repeat the matrix against its actual CLI and inspect
+how it handles [file diagnostics](https://github.com/biulight/shine/blob/v2.14.2/cli/src/secret/exec.rs#L27-L62),
+[file errors](https://github.com/biulight/shine/blob/v2.14.2/cli/src/env/workspace/file_groups.rs#L614-L622)
+and [Hybrid key unwrap](https://github.com/biulight/shine/blob/v2.14.2/cli/src/secret/exec.rs#L156-L209).
+If the gap persists, preserve recognized retry instructions without
+exposing arbitrary backend output, weakening output limits or switching
+backends. Verify both transports on Windows before declaring it resolved.
 
 ### Platform issues to investigate
 

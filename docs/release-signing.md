@@ -267,10 +267,13 @@ Recovery with rage does not establish phone-assisted rage support.
 
 Block approval on missing required observations or mismatched evidence.
 Check Shine text, file groups and Hybrid with progress off and on.
-Shine 2.14.2 can suppress file and Hybrid retry guidance in the
-[offline check](../scripts/p1/README.md#beta-7-recovery-and-feedback).
-That result leaves the caller check open. Record AP roaming and subnet
-changes separately from same-network reconnects. Do not claim untested
+Record missing file-group and Hybrid retry instructions with progress off
+on Shine 2.14.2 as a [known limitation deferred to Shine 3.x](roadmap.md#shine-3x-follow-up).
+Keep the observation in the evidence. Only that display issue is deferred.
+Missing device checks, other feedback regressions and failures of output
+isolation, fresh authorization or single-attempt behavior still block approval.
+Record AP roaming and subnet changes separately from same-network
+reconnects. Do not claim untested
 coverage. After publication, recheck the public installer and package URLs
 against the approved digests before proceeding to the four crates.
 
