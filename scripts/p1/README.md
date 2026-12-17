@@ -1,7 +1,9 @@
 # Windows and Android device checks
 
-Use PowerShell 7.2+ and the EXE and APK from the same signed release candidate.
-Verify signatures, the extracted executable hash and the installed APK before testing.
+Use PowerShell 7.2+ and the EXE and APK from the same release candidate.
+From Beta 7, verify the unsigned Windows EXE against the frozen candidate and
+check the Android signature and installed APK. Run the separate
+[Android restart checks](../g3/android-restart.md) for all three interruption cases.
 Complete pairing with a full fingerprint comparison and use only disposable files.
 Supply a valid matching identity and a valid nonmatching identity with available private
 state. For tag mode, another pairing to the same phone key also matches.
@@ -38,6 +40,84 @@ If a check fails, inspect the reported stage and error category, verify the cand
 and device selection, then use a new report path. Preserve the pairing and replay
 state. See [device checks by release scope](../../docs/release-signing.md#device-checks-by-release-scope)
 for the manual checks outside this script.
+
+## Upgrade samples
+
+The minimal harness creates fresh disposable files. Its result cannot cover
+the [retained files from Beta 6](../../docs/release-signing.md#prepare-independent-upgrade-samples).
+Use the following read-only check from the repository root with Python 3.11+
+on each unarmored synthetic file. Use the exact format from the matrix.
+
+```powershell
+python -B scripts/p1/check_upgrade_file.py phone-p256-v2 .\old-phone-13.age
+```
+
+Record the printed ciphertext SHA-256 in the private baseline. On every
+subsequent check supply that same digest as the final argument.
+
+```powershell
+python -B scripts/p1/check_upgrade_file.py phone-p256-v2 .\old-phone-13.age '<original ciphertext SHA-256>'
+```
+
+Stop on a nonzero exit. This checks the header's recipient types and
+whole-file digest only. It ignores non-recipient `-grease` stanzas.
+It cannot authenticate a header, check which keys match or demonstrate
+decryption. Never pass a key or stub to this tool. Complete each phone
+and recovery read separately. Keep all private material and outputs local.
+
+## Beta 7 recovery and feedback
+
+Check Wi-Fi after 30 minutes and two hours idle, repeated foreground transitions,
+same-network reconnects with unchanged and changed addresses, AP roaming and
+a subnet change. Exercise persistent discovery receive and send faults separately.
+While either socket is unavailable, the phone must withdraw readiness. Only
+the passive listener can retry. After recovery check foreground readiness,
+authenticated discovery without an address override and a **new** decryption
+with fresh verification. Record the duration of each step. A ready label alone
+does not establish reachability.
+
+For Wi-Fi and Developer USB, distinguish verification timeout, response
+delivery timeout, signed expiry and connection loss on the phone. Try cancellation,
+loss during verification and a fresh request in the same process. Late callbacks
+must leave that new request alone. For QR, verify expiry and retry with a new
+code. Check both languages, the countdown and long untrusted desktop names.
+Invalid input before verification must leave the last result unchanged.
+Only the computer can confirm decryption.
+
+Run the following optional **offline caller check** from the repository root
+with Python 3, a working `rustc` and the actual Shine and age executables
+(not version-manager shims).
+
+```powershell
+python -B scripts/p1/shine-feedback.py --shine '<path to shine.exe>' --age '<path to age.exe>'
+```
+
+The check isolates configuration and uses a temporary identity-v1 fixture that
+always fails. Use trusted binaries and a trusted Rust toolchain. Each case has
+its own start record. An inherited-pipe reader verifies the client's ACKs
+for optional progress and the final error, then records the observed transport
+and progress setting. The client may terminate the plugin after the last ACK,
+so this does not attest to receipt of the closing `done` or plugin exit status.
+Exit 0 requires the complete transport-specific hint on stderr in every case.
+The fixture checks the desktop messages for incomplete Wi-Fi and USB responses.
+Exit 3 identifies missing hints with no recognizable fragment. Incomplete
+exchanges, wrong routes, recognizable truncation and unexpected caller exits
+invalidate the run. Very short or rewritten fragments can be indistinguishable
+from the caller's own text. Check the actual caller separately.
+Run `python -B scripts/p1/test_shine_feedback.py` for synthetic regressions.
+
+For Shine 2.14.2, record the [deferred feedback issue](../../docs/roadmap.md#shine-3x-follow-up)
+only when the missing hints are confined to file groups and Hybrid with
+progress off. Keep exit 3 and the individual results visible. Do not
+save raw stderr or enable progress by default to hide the gap.
+
+Repeat the matrix on Windows with the frozen plugin and signed APK. Check
+that failed attempts leave stdout empty, never start the dependent command
+and never fall back to another backend. Verify successful binary output
+byte for byte and check retry guidance independently from progress messages.
+Keep the check open for any additional missing instructions or invalid
+observations. After Shine 3.x development is complete, check all 16 cases
+again, plus file export and Hybrid file groups, without the 2.x exception.
 
 ## Beta 2 follow-up tools
 

@@ -15,10 +15,10 @@ test("the candidate advances native builds and keeps the displayed version in sy
   expect(config.version).toBe(manifest.version);
   // Tauri's default Android version code ignores the beta suffix.
   expect(Number.isInteger(config.bundle.android.versionCode)).toBe(true);
-  expect(config.bundle.android.versionCode).toBeGreaterThan(1001);
+  expect(config.bundle.android.versionCode).toBeGreaterThan(1002);
   const build = ios.bundle.iOS.bundleVersion;
   expect(build).toMatch(/^[1-9]\d*$/);
-  expect(Number(build)).toBeGreaterThan(7);
+  expect(Number(build)).toBeGreaterThan(8);
   expect(native(apple + "/project.yml").toString()).toContain(`CFBundleVersion: "${build}"`);
 });
 

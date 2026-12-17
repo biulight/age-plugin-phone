@@ -25,6 +25,7 @@ internal class NativeUnwrapResponseController(
     private val activity: Activity,
     private val prepared: PreparedUnwrapResponse,
     val current: RuntimeFeedback.Current,
+    private val deadline: SignedRequestDeadline,
     private val onComplete: () -> Unit,
     private val onFailure: (String) -> Unit,
 ) {
@@ -34,10 +35,11 @@ internal class NativeUnwrapResponseController(
     private var image: ResponseQrView? = null
     private var frameIndex = 0
     private var terminal = false
-    private val deadline = QrResponseDeadline(
-        current.deadlineUnixMs, System.currentTimeMillis(), SystemClock.elapsedRealtime(),
-    )
-    private fun remaining() = deadline.remaining(System.currentTimeMillis(), SystemClock.elapsedRealtime())
+    private val displayEnd = SystemClock.elapsedRealtime() + 300_000L
+    private fun remaining(): Long {
+        val elapsed = SystemClock.elapsedRealtime()
+        return minOf(deadline.remaining(System.currentTimeMillis(), elapsed), (displayEnd - elapsed).coerceAtLeast(0L))
+    }
 
     private var countdown: TextView? = null
     private val advance = object : Runnable {

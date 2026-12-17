@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here.
 
+## 0.1.0-beta.7 — Unreleased
+
+- Replace Windows test signing with an unsigned portable x64 ZIP and a
+  versioned PowerShell installer. Publish a common SHA-256 list and build
+  record. Keep the Android signing identity.
+- Distinguish verification, delivery and signed request deadlines. Check
+  the deadline before Android key use and response delivery. Give separate
+  retry guidance for Wi-Fi, Developer USB and QR.
+- Check the selected USB device and reverse mapping before accepting
+  results. Report uncertain cleanup even if connection setup failed.
+
+See the [Beta 7 installation and upgrade instructions](docs/releases/v0.1.0-beta.7.md).
+
 ## [0.1.0-beta.6] - 2026-12-16
 
 - Android resumes foreground Wi-Fi discovery after persistent socket errors.

@@ -13,6 +13,8 @@ If you already paired an earlier beta, follow the [in-place upgrade steps](../gu
 
 ## Install and inspect
 
+The examples below use **Beta 6**. For **Beta 7**, wait for the CLI on crates.io and the matching signed APK on the [Releases page](https://github.com/biulight/age-plugin-phone/releases). Substitute `0.1.0-beta.7` in the Cargo command, APK filename and version checks. Use `age-plugin-phone-0.1.0-beta.7-android-arm64.apk`, `SHA256SUMS.txt` and `android-signature-verification.txt` for build `1003`. Check both the APK and signer record hashes with `shasum -a 256`. Compare `certificate_sha256` with the previous trusted Android record before upgrading. No macOS archive or installer is provided for Beta 7.
+
 Install Rust 1.88+ and Xcode Command Line Tools with the macOS SDK and Swift compiler. Then run in Terminal:
 
 ```sh
@@ -43,6 +45,8 @@ The `alpha` label (`common-transport-adb-alpha`) in `status` is historical. This
 :::
 
 ## Prepare Android and age
+
+For Beta 7, use the files and checks listed above. The following three downloads apply only to Beta 6.
 
 From the [Beta 6 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6), download:
 

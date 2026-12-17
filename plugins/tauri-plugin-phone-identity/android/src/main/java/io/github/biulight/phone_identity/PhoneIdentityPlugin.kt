@@ -61,6 +61,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         runCatching { trigger("runtimeChanged", JSObject()) }
     }
     private val feedback = RuntimeFeedback(::notifyRuntimeChanged)
+    private val replayBanner = WifiReplayBanner(activity, mainHandler)
     private var runtimeRevision = 0L
     private val pairingDoctorLock = Any()
     private var active: PendingAgreement? = null
@@ -823,6 +824,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             session = listener.acceptUnwrap()
             synchronized(stateLock) {
                 if (activeWifiToken != token) throw StreamTransportException()
+                replayBanner.clear()
                 if (activeWifiListener === listener) activeWifiListener = null
                 activeWifiSession = session
                 // A bind alone does not prove that discovery can receive packets.
@@ -865,8 +867,13 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             }
             listener?.close()
             discovery?.close()
-            session?.close()
+            val notice = session?.closeFailedWifiUnwrap(error, request, SystemClock.elapsedRealtime())
             synchronized(stateLock) {
+                if (notice != null && retryGeneration == wifiEvaluationGeneration && wifiForeground && wifiAutoEnabled) {
+                    replayBanner.show(notice) {
+                        synchronized(stateLock) { wifiForeground && wifiAutoEnabled && activeWifiSession == null }
+                    }
+                }
                 wifiRetry.scheduleAfterFailure(
                     retryGeneration, wifiEvaluationGeneration,
                     bindFailed = session == null && error !is WifiListenerTimeoutException,
@@ -907,10 +914,12 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         var store: PairingStateStore? = null
         try {
             store = PairingStateStore.open(activity, scope.desktopId, scope.identityId)
+            val started = SystemClock.elapsedRealtime()
+            val now = System.currentTimeMillis()
             val verified = OfflineEnvelopeCrypto.verifyRequestAndConsume(
                 message,
                 store,
-                System.currentTimeMillis() / 1_000,
+                now / 1_000,
             )
             val parsed = TaggedRecipientCrypto.parse(verified.request.stanza)
             val prepared = productionIdentity.prepareIdentityAgreement(
@@ -928,6 +937,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                 identityPublicKey = prepared.identityPublicKey,
                 stanza = verified.request.stanza,
                 request = verified,
+                signedDeadline = SignedRequestDeadline(verified.request.expiresAtUnix, now, started),
                 requestFingerprint = verified.digest.toHex(),
                 callerHint = verified.request.callerHint?.let(::displayHint),
                 desktopLabel = displayHint(store.pairingRecord().desktopLabel),
@@ -960,30 +970,28 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                     finishPhoneUnwrap(pending.token, invoke, "user_cancelled", true)
                 }
                 .build()
-            val now = System.currentTimeMillis()
-            val timeoutMillis = unwrapTimeoutMillis(
-                pending.request.request.expiresAtUnix,
-                now,
-                AUTHENTICATION_TIMEOUT_MILLIS,
+            val deadline = UnwrapDeadline(
+                pending.signedDeadline, System.currentTimeMillis(), SystemClock.elapsedRealtime(),
+                AUTHENTICATION_TIMEOUT_MILLIS, "authentication_timeout",
             )
-            if (timeoutMillis == 0L) {
+            if (deadline.timeoutMillis == 0L) {
                 finishPhoneUnwrap(pending.token, invoke, "request_expired", true)
                 return
             }
             pending.timeout = Runnable {
-                finishPhoneUnwrap(pending.token, invoke, pending.timeoutReason("authentication_timeout"), true)
+                finishPhoneUnwrap(pending.token, invoke, deadline.timeoutReason, true)
             }
-            check(mainHandler.postDelayed(pending.timeout!!, timeoutMillis))
+            check(mainHandler.postDelayed(pending.timeout!!, deadline.timeoutMillis))
             synchronized(stateLock) {
                 if (!unwrapOperations.isActive(pending.token)) return
-                pending.deadlineUnixMs = now + timeoutMillis
+                pending.deadlineUnixMs = deadline.deadlineUnixMs
                 notifyRuntimeChanged()
             }
             prompt.authenticate(
                 cryptoObject,
                 pending.cancellation,
                 activity.mainExecutor,
-                phoneUnwrapAuthenticationCallback(pending, invoke),
+                phoneUnwrapAuthenticationCallback(pending, invoke, deadline),
             )
         } catch (_: Exception) {
             finishPhoneUnwrap(pending.token, invoke, "unsupported_api", true)
@@ -993,6 +1001,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
     private fun phoneUnwrapAuthenticationCallback(
         pending: PendingPhoneUnwrap,
         invoke: Invoke?,
+        deadline: UnwrapDeadline,
     ) = object : BiometricPrompt.AuthenticationCallback() {
         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
             if (!isPhoneUnwrapActive(pending.token)) return
@@ -1006,7 +1015,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                 finishPhoneUnwrap(pending.token, invoke, "agreement_failed", true)
                 return
             }
-            performPhoneUnwrap(pending, returned, invoke)
+            performPhoneUnwrap(pending, returned, invoke, deadline)
         }
 
         override fun onAuthenticationFailed() {
@@ -1021,7 +1030,9 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             finishPhoneUnwrap(
                 pending.token,
                 invoke,
-                authenticationErrorCategory(errorCode),
+                deadline.failureReason(
+                    authenticationErrorCategory(errorCode), System.currentTimeMillis(), SystemClock.elapsedRealtime(),
+                ),
                 false,
             )
         }
@@ -1031,13 +1042,15 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         pending: PendingPhoneUnwrap,
         agreement: KeyAgreement,
         invoke: Invoke?,
+        deadline: UnwrapDeadline,
     ) {
         var secret: ByteArray? = null
         var fileKey: ByteArray? = null
         var response: ByteArray? = null
         try {
-            if (System.currentTimeMillis() / 1_000 > pending.request.request.expiresAtUnix) {
-                finishPhoneUnwrap(pending.token, invoke, "request_expired", false)
+            if (!isPhoneUnwrapActive(pending.token)) return
+            deadline.elapsedReason(System.currentTimeMillis(), SystemClock.elapsedRealtime())?.let { reason ->
+                finishPhoneUnwrap(pending.token, invoke, reason, false)
                 return
             }
             agreement.doPhase(pending.ephemeralPublicKey, true)
@@ -1073,7 +1086,13 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun showUnwrapResponse(pending: PendingPhoneUnwrap, prepared: PreparedUnwrapResponse, invoke: Invoke) {
         // The native dialog keeps the QR frames. Only its public display model reaches runtimeStatus.
-        val display = pending.presentation("displaying_response", (pending.request.request.expiresAtUnix + 1) * 1_000)
+        val now = System.currentTimeMillis()
+        val left = pending.signedDeadline.remaining(now, SystemClock.elapsedRealtime())
+        if (left == 0L) {
+            finishPhoneUnwrap(pending.token, invoke, "request_expired", false)
+            return
+        }
+        val display = pending.presentation("displaying_response", now + left)
         lateinit var controller: NativeUnwrapResponseController
         fun finish(error: String?) {
             synchronized(stateLock) {
@@ -1084,7 +1103,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(phoneUnwrapReport(true, error == null, prepared.requestFingerprint, error))
         }
         controller = NativeUnwrapResponseController(
-            activity, prepared, display, onComplete = { finish(null) }, onFailure = ::finish,
+            activity, prepared, display, pending.signedDeadline, onComplete = { finish(null) }, onFailure = ::finish,
         )
         synchronized(stateLock) {
             val owned = unwrapOperations.takePending(pending.token) ?: return
@@ -1126,13 +1145,11 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
     ) {
         val token = owned.token
         owned.timeout?.let(mainHandler::removeCallbacks)
-        val now = System.currentTimeMillis()
-        val timeoutMillis = unwrapTimeoutMillis(
-            owned.request.request.expiresAtUnix,
-            now,
-            PhoneStreamSession.WRITE_TIMEOUT_MS,
+        val deadline = UnwrapDeadline(
+            owned.signedDeadline, System.currentTimeMillis(), SystemClock.elapsedRealtime(),
+            PhoneStreamSession.WRITE_TIMEOUT_MS, "send_timeout",
         )
-        val timeout = Runnable { finishStreamResponse(token, owned.timeoutReason("send_timeout")) }
+        val timeout = Runnable { finishStreamResponse(token, deadline.timeoutReason) }
         try {
             synchronized(stateLock) {
                 if (unwrapOperations.beginResponse(token) == null) {
@@ -1140,18 +1157,22 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                     return
                 }
                 owned.timeout = timeout
-                owned.deadlineUnixMs = now + timeoutMillis
+                owned.deadlineUnixMs = deadline.deadlineUnixMs
                 notifyRuntimeChanged()
             }
-            if (timeoutMillis == 0L) {
+            if (deadline.timeoutMillis == 0L) {
                 response.fill(0)
                 finishStreamResponse(token, "request_expired")
                 return
             }
-            check(mainHandler.postDelayed(timeout, timeoutMillis))
+            check(mainHandler.postDelayed(timeout, deadline.timeoutMillis))
             val failure = owned.streamFailureCategory ?: "agreement_failed"
-            session.sendUnwrapResponse(response) { sent ->
-                mainHandler.post { finishStreamResponse(token, if (sent) null else failure) }
+            session.sendUnwrapResponse(response, canWrite = {
+                deadline.elapsedReason(System.currentTimeMillis(), SystemClock.elapsedRealtime()) == null
+            }) { sent ->
+                val elapsed = deadline.elapsedReason(System.currentTimeMillis(), SystemClock.elapsedRealtime())
+                val result = elapsed ?: if (sent) null else failure
+                mainHandler.post { finishStreamResponse(token, result) }
             }
         } catch (_: Exception) {
             response.fill(0)
@@ -1206,6 +1227,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         var session: PhoneStreamSession? = null
         var cancelled = false
         synchronized(stateLock) {
+            replayBanner.clear()
             wifiEvaluationGeneration += 1
             streamPairing?.takeIf { it.wifi }?.cancel(error)
             val currentPending = if (includePendingAuthorization) {
@@ -1347,6 +1369,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         var listener: PhoneWifiListener? = null
         var discovery: WifiDiscoveryResponder? = null
         synchronized(stateLock) {
+            replayBanner.clear()
             if (streamPairing != null || activeWifiSession != null ||
                 activePhoneUnwrap?.transport == RequestTransport.WIFI ||
                 activeStreamResponse?.transport == RequestTransport.WIFI
@@ -2116,6 +2139,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         val identityPublicKey: PublicKey,
         val stanza: TaggedRecipientCrypto.Stanza,
         val request: OfflineEnvelopeCrypto.VerifiedRequest,
+        val signedDeadline: SignedRequestDeadline,
         val requestFingerprint: String,
         val callerHint: String?,
         val desktopLabel: String,
@@ -2130,9 +2154,6 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             RequestTransport.USB -> "usb_transport_failed"
             RequestTransport.QR -> null
         }
-
-        fun timeoutReason(fallback: String) =
-            if (System.currentTimeMillis() / 1_000 > request.request.expiresAtUnix) "request_expired" else fallback
 
         fun presentation(phase: String, deadline: Long) =
             RuntimeFeedback.Current(transport, desktopLabel, requestFingerprint, phase, deadline)

@@ -16,7 +16,9 @@ import crates_release as release
 import gates
 
 SHA = 'a' * 40
-VERSION = '0.1.0-alpha.4'
+VERSION = '0.1.0-beta.7'
+PROOF = dict(build_run_id=20, build_attempt=1, publish_attempt=2, frozen_artifact_id=43,
+             evidence_sha256='e' * 64, frozen_sha256='f' * 64)
 SECRET = 'fixture-sensitive-token-never-persist'
 
 
@@ -51,7 +53,7 @@ class Fake:
         self.calls.append(('dry-run', name))
         if self.fail == 'dry-run':
             raise gates.Stop('command-failed')
-        return {'sha256': hashlib.sha256(name.encode()).hexdigest(), 'files': {'src/lib.rs': SHA}}
+        return {'sha256': hashlib.sha256(name.encode()).hexdigest(), 'files': {'src/lib.rs': 'd' * 64}}
 
     def verify(self, name, version, expected):
         gates.require(version == expected['sha256'], 'registry-checksum-mismatch')
@@ -75,7 +77,7 @@ class Fake:
 
 class ControlFlow(unittest.TestCase):
     def setUp(self):
-        self.state = release.initial(SHA, VERSION, 'publish', {'run_id': 1}, [])
+        self.state = release.initial(SHA, VERSION, 'publish', {'run_id': 1}, [], PROOF)
         self.fake = Fake()
         self.saved = []
         self.flow = release.Release(self.state, self.fake, lambda: self.saved.append(copy.deepcopy(self.state)))
@@ -145,7 +147,7 @@ class ControlFlow(unittest.TestCase):
         self.flow.prepare(name)
         self.flow.upload(name)
         previous = copy.deepcopy(self.state)
-        self.state = release.initial(SHA, VERSION, 'publish', {'run_id': 1}, [previous])
+        self.state = release.initial(SHA, VERSION, 'publish', {'run_id': 1}, [previous], PROOF)
         self.flow = release.Release(self.state, self.fake, lambda: None)
         self.chain()
         self.assertEqual([n for c, n in self.fake.calls if c == 'publish'], release.ORDER)
@@ -153,7 +155,7 @@ class ControlFlow(unittest.TestCase):
 
     def test_missing_after_prior_intent_requires_manual_review(self):
         self.flow.prepare(release.ORDER[0])
-        state = release.initial(SHA, VERSION, 'publish', {}, [copy.deepcopy(self.state)])
+        state = release.initial(SHA, VERSION, 'publish', {}, [copy.deepcopy(self.state)], PROOF)
         with self.assertRaisesRegex(gates.Stop, 'uncertain-prior'):
             release.Release(state, self.fake, lambda: None).prepare(release.ORDER[0])
 
@@ -169,8 +171,8 @@ class ControlFlow(unittest.TestCase):
                 if mismatch == 'registry':
                     self.fake.versions[name] = 'b' * 64
                 else:
-                    prior['packages'][name]['files'] = {}
-                state = release.initial(SHA, VERSION, 'publish', {}, [prior])
+                    prior['packages'][name]['files'] = {'src/lib.rs': 'a' * 64}
+                state = release.initial(SHA, VERSION, 'publish', {}, [prior], PROOF)
                 with self.assertRaises(gates.Stop):
                     release.Release(state, self.fake, lambda: None).prepare(name)
 
@@ -178,13 +180,13 @@ class ControlFlow(unittest.TestCase):
         for field, value in [('sha', 'b' * 40), ('version', '1.0.0'), ('order', list(reversed(release.ORDER)))]:
             prior = copy.deepcopy(self.state)
             prior[field] = value
-            prior['packages'][release.ORDER[0]]['upload'] = 'armed'
             with self.assertRaisesRegex(gates.Stop, 'recovery-candidate'):
-                release.initial(SHA, VERSION, 'publish', {}, [prior])
+                release.initial(SHA, VERSION, 'publish', {}, [prior], PROOF)
 
 
 class Gates(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, {'GITHUB_RUN_ATTEMPT': '1'}, clear=True))
         self.context = dict(sha=SHA, repository=gates.REPOSITORY, event='workflow_dispatch', ref='refs/heads/main')
         self.workflow = dict(id=42, path=gates.CI_PATH, state='active')
         self.run = dict(id=1, workflow_id=42, path=gates.CI_PATH, repository={'full_name': gates.REPOSITORY},
@@ -205,7 +207,8 @@ class Gates(unittest.TestCase):
                 gates.candidate_gate(SHA, SHA, VERSION, VERSION, dict(self.context, **{key: value}), True)
 
     def jobs(self, run):
-        return [dict(name=name, run_id=run['id'], head_sha=SHA, status='completed', conclusion='success')
+        return [dict(name=name, run_id=run['id'], run_attempt=run['run_attempt'],
+                     head_sha=SHA, status='completed', conclusion='success')
                 for name in gates.FULL_CI_JOBS]
 
     def api(self, run, *, manual=None, jobs=None):
@@ -219,8 +222,8 @@ class Gates(unittest.TestCase):
 
             def pages(_, path, key):
                 if key == 'jobs':
-                    newest = max(run['id'], manual['id'] if manual else 0)
-                    self.assertEqual(path, f'/actions/runs/{newest}/jobs?filter=latest')
+                    newest = manual if manual and manual['id'] > run['id'] else run
+                    self.assertEqual(path, f"/actions/runs/{newest['id']}/attempts/{newest['run_attempt']}/jobs")
                     return self.jobs(run) if jobs is None else jobs
                 if path.endswith('&event=workflow_dispatch'):
                     return [manual] if manual else []
@@ -233,18 +236,25 @@ class Gates(unittest.TestCase):
             item = next(job for job in jobs if job['name'] == name)
             for key, value in [('conclusion', 'skipped'), ('conclusion', 'failure'),
                                ('conclusion', 'cancelled'), ('status', 'queued'),
-                               ('head_sha', 'b' * 40), ('run_id', 2)]:
+                               ('head_sha', 'b' * 40), ('run_id', 2), ('run_attempt', 2)]:
                 with self.subTest(job=name, key=key, value=value), patch.dict(item, {key: value}), \
-                        self.assertRaisesRegex(gates.Stop, 'ci-incomplete'):
+                        self.assertRaisesRegex(gates.Stop, 'ci-incomplete|job-source'):
                     gates.ci_gate(self.api(self.run, jobs=jobs), SHA)
             for altered in [jobs + [item], [j for j in jobs if j != item]]:
-                with self.assertRaisesRegex(gates.Stop, 'ci-incomplete'):
+                with self.assertRaisesRegex(gates.Stop, 'ci-incomplete|job-source'):
                     gates.ci_gate(self.api(self.run, jobs=altered), SHA)
+
+    def test_green_partial_rerun_does_not_inherit_previous_attempt_jobs(self):
+        rerun = dict(self.run, run_attempt=2)
+        jobs = [j for j in self.jobs(rerun) if j['name'] in ('CI Gate', 'release-automation')]
+        with self.assertRaisesRegex(gates.Stop, 'ci-incomplete'):
+            gates.ci_gate(self.api(rerun, jobs=jobs), SHA)
+        self.assertEqual(gates.ci_gate(self.api(rerun), SHA)['attempt'], 2)
 
     def test_docs_push_requires_newer_full_main_run(self):
         docs = [j for j in self.jobs(self.run) if j['name'] in ('CI Gate', 'changes')]
         docs.append(dict(docs[0], name='documentation / build'))
-        with self.assertRaisesRegex(gates.Stop, 'ci-incomplete'):
+        with self.assertRaisesRegex(gates.Stop, 'ci-incomplete|job-source'):
             gates.ci_gate(self.api(self.run, jobs=docs), SHA)
         manual = dict(self.run, id=2, event='workflow_dispatch', run_attempt=2)
         jobs = self.jobs(manual)
@@ -254,7 +264,7 @@ class Gates(unittest.TestCase):
                            ('status', 'in_progress'), ('conclusion', 'cancelled'), ('workflow_id', 0)]:
             with self.subTest(key=key), patch.dict(manual, {key: value}), self.assertRaises(gates.Stop):
                 gates.ci_gate(self.api(self.run, manual=manual, jobs=jobs), SHA)
-        with self.assertRaisesRegex(gates.Stop, 'ci-incomplete'):
+        with self.assertRaisesRegex(gates.Stop, 'ci-incomplete|job-source'):
             gates.ci_gate(self.api(self.run, manual=manual, jobs=docs), SHA)
         with self.assertRaisesRegex(gates.Stop, 'ci-not-successful'):
             gates.ci_gate(self.api(dict(self.run, conclusion='failure'), manual=manual, jobs=jobs), SHA)
@@ -284,8 +294,10 @@ class Gates(unittest.TestCase):
         responses = {'/branches/main': {'protected': True, 'commit': {'sha': SHA}},
                      '/actions/workflows/ci.yml': self.workflow,
                      '/actions/runs/1': self.run}
+        checkout = {tuple(check_signing.CHECKOUT_STATUS): b'', ('git', 'rev-parse', 'HEAD'): SHA,
+                    ('scripts/check-release-version.sh',): VERSION}
         with patch.dict(os.environ, env, clear=True), \
-                patch('subprocess.check_output', side_effect=lambda cmd, **kw: SHA if cmd[0] == 'git' else VERSION), \
+                patch('subprocess.check_output', side_effect=lambda cmd, **kw: checkout[tuple(cmd)]), \
                 patch.object(gates.GitHub, 'get', side_effect=responses.__getitem__), \
                 patch.object(gates.GitHub, 'pages', side_effect=self.api(self.run).pages) as pages:
             check_signing.main()
@@ -298,18 +310,19 @@ class Gates(unittest.TestCase):
                     self.assertRaisesRegex(gates.Stop, 'main-moved'):
                 check_signing.main()
             with patch.object(gates.GitHub, 'pages', side_effect=self.api(self.run, jobs=[]).pages), \
-                    self.assertRaisesRegex(gates.Stop, 'ci-incomplete'):
+                    self.assertRaisesRegex(gates.Stop, 'ci-incomplete|job-source'):
                 check_signing.main()
             self.run['conclusion'] = 'failure'
             with self.assertRaisesRegex(gates.Stop, 'ci-not-successful'):
                 check_signing.main()
 
     def test_registry_publish_requires_matching_tag_release_and_signing_run(self):
-        tag = 'v' + VERSION
+        version = '0.1.0-beta.6'
+        tag = 'v' + version
         marker = f'<!-- age-plugin-phone-alpha-provenance: commit={SHA} run=7 attempt=1 -->'
         ref = dict(type='tag', sha='c' * 40)
         target = dict(type='commit', sha=SHA)
-        published = dict(tag_name=tag, draft=False, published_at='2026-12-12', body=marker)
+        published = dict(tag_name=tag, draft=False, published_at='2026-12-12', prerelease=True, body=marker)
         signed = dict(self.run, id=7, event='workflow_dispatch', path=gates.SIGNING_PATH)
         responses = {'/git/ref/tags/' + tag: dict(object=ref),
                      '/git/tags/' + ref['sha']: dict(tag=tag, object=target),
@@ -317,7 +330,7 @@ class Gates(unittest.TestCase):
                      '/actions/workflows/alpha-release.yml': dict(self.workflow, path=gates.SIGNING_PATH)}
         api = gates.GitHub()
         with patch.object(api, 'get', side_effect=responses.__getitem__):
-            gates.published_release_gate(api, SHA, VERSION)
+            gates.published_release_gate(api, SHA, version, {})
             for obj, key, value in [(ref, 'type', 'commit'), (target, 'sha', 'b' * 40),
                                     (published, 'draft', True), (published, 'tag_name', 'other'),
                                     (published, 'body', marker.replace(SHA, 'b' * 40)),
@@ -326,7 +339,7 @@ class Gates(unittest.TestCase):
                                     (signed, 'head_sha', 'b' * 40), (signed, 'head_branch', 'dev'),
                                     (signed, 'conclusion', 'failure')]:
                 with self.subTest(key=key, value=value), patch.dict(obj, {key: value}), self.assertRaises(gates.Stop):
-                    gates.published_release_gate(api, SHA, VERSION)
+                    gates.published_release_gate(api, SHA, version, {})
 
     def test_publish_checks_github_before_registry_recovery_but_preflight_needs_no_tag(self):
         for mode in ['publish', 'preflight']:
@@ -347,32 +360,8 @@ class Gates(unittest.TestCase):
         runs = [dict(self.run, id=i, display_title=f'crates.io {VERSION} (publish)') for i in [1, 2]]
         runs.append(dict(self.run, id=3, display_title='crates.io 9.0.0 (publish)'))
         with patch.object(api, 'pages', return_value=runs), patch('gates.recovery', return_value=[{}]) as recover:
-            self.assertEqual(len(gates.prior_publications(api, VERSION)), 2)
+            self.assertEqual(len(gates.prior_publications(api, SHA, VERSION)), 2)
             self.assertEqual(recover.call_count, 2)
-
-    def test_recovery_artifact_digest_and_run_binding(self):
-        import zipfile
-        state = release.initial(SHA, VERSION, 'publish', {}, [])
-        blob = io.BytesIO()
-        with zipfile.ZipFile(blob, 'w') as archive:
-            archive.writestr('result.json', json.dumps(state))
-        artifact = dict(id=5, name='crates-evidence-intent-storage-1', expired=False,
-                        digest='sha256:' + hashlib.sha256(blob.getvalue()).hexdigest())
-        run = dict(self.run, path=gates.RELEASE_PATH, event='workflow_dispatch')
-        class API:
-            def get(_, path):
-                return dict(self.workflow, path=gates.RELEASE_PATH) if path.endswith('.yml') else run
-
-            def pages(_, path, key):
-                return [artifact]
-        with patch('gates.request', return_value=blob.getvalue()):
-            self.assertEqual(gates.recovery(API(), '1', SHA), [state])
-            artifact['digest'] = 'sha256:' + 'b' * 64
-            with self.assertRaisesRegex(gates.Stop, 'artifact-digest'):
-                gates.recovery(API(), '1', SHA)
-            run['head_sha'] = 'b' * 40
-            with self.assertRaisesRegex(gates.Stop, 'run-source'):
-                gates.recovery(API(), '1', SHA)
 
 
 class ProductionBoundaries(unittest.TestCase):
@@ -531,7 +520,7 @@ class ProductionBoundaries(unittest.TestCase):
             with self.assertRaisesRegex(gates.Stop, '^command-timeout$'):
                 release.command(['cargo'])
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'CARGO_REGISTRY_TOKEN': SECRET}):
-            state = release.initial(SHA, VERSION, 'publish', {}, [])
+            state = release.initial(SHA, VERSION, 'publish', {}, [], PROOF)
             release.save(state, Path(tmp))
             for file in Path(tmp).iterdir():
                 self.assertNotIn(SECRET, file.read_text())

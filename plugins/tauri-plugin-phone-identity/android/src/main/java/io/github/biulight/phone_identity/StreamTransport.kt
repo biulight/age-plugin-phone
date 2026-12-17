@@ -41,6 +41,20 @@ internal class PhoneStreamSession private constructor(
         return message.body
     }
 
+    /** Close identically for all failures before considering any phone-only feedback. */
+    @Synchronized
+    fun closeFailedWifiUnwrap(error: Exception, request: ByteArray?, now: Long): WifiReplayNotice? {
+        val id = sessionId?.copyOf()
+        close()
+        if (id == null) return null
+        try {
+            if (purpose != Purpose.UNWRAP || request == null) return null
+            return runCatching { WifiReplayNotice.fromFailure(error, id, request, now) }.getOrNull()
+        } finally {
+            id.fill(0)
+        }
+    }
+
     private fun writeResponse(response: ByteArray) {
         val id = synchronized(this) {
             check(!closed)
@@ -77,11 +91,17 @@ internal class PhoneStreamSession private constructor(
     }
 
     /** Takes ownership on successful start. The operation owner closes us on timeout. */
-    fun sendUnwrapResponse(response: ByteArray, completed: (Boolean) -> Unit) {
+    fun sendUnwrapResponse(
+        response: ByteArray,
+        canWrite: () -> Boolean = { true },
+        completed: (Boolean) -> Unit,
+    ) {
         Thread({
             val sent = try {
-                writeResponse(response)
-                true
+                if (canWrite()) {
+                    writeResponse(response)
+                    true
+                } else false
             } catch (_: Exception) {
                 false
             } finally {

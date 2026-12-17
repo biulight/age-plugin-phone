@@ -5,15 +5,60 @@ in this ZIP for compatibility and upgrade instructions. The online manual covers
 published releases. [English](https://biulight.github.io/age-plugin-phone/installation/windows)
 · [简体中文](https://biulight.github.io/age-plugin-phone/zh-Hans/installation/windows)
 
+## Already paired? Verify recovery before installing
+
+1. Keep the original public stub, desktop keys and phone identity. Open the
+   computer in Lumekey **Devices** and privately record all 64 characters of
+   the pairing fingerprint.
+2. Open each retained file with only the original stub and fresh approval.
+   Disconnect the phone and open each again with only the independent
+   recovery identity. Compare both outputs with the original. **Stop before
+   updating either device** if a check fails.
+3. Update the desktop first using the instructions below. Reconnect the
+   phone and test the original pairing with the old app before installing
+   the verified APK in place. Stop on a signer conflict. Never uninstall
+   or clear app data.
+4. Compare the original identity and full fingerprint. Stop on any change.
+   Skip pairing and repeat both decryption checks with retained and new files.
+
 ## Prerequisites
 
 Use Windows 11 x64 with TPM 2.0, age and a phone with
-StrongBox P-256 and strong biometrics. Check the ZIP and matching APK against
-their checksums and signature records. Keep the private test root out of the
-Windows trust store. Extract the ZIP, add its folder to `PATH` and run
-`age-plugin-phone --version` and `age-plugin-phone status`. Install the matching
-APK. In Lumekey, choose **Get started → Create identity** only on first use.
-When updating, keep existing app data and check the original pairing in **Devices**.
+StrongBox P-256 and strong biometrics. From Beta 7 the Windows EXE is unsigned.
+SmartScreen may warn on first use. Check the ZIP and matching APK against
+`SHA256SUMS.txt`, then verify the extracted `age-plugin-phone.exe` against
+its own entry. Compare the APK signer with `android-signature-verification.txt`
+and the installed app before updating. Keep SmartScreen enabled. SHA-256
+checks rely on the integrity of the Release and its checksum list.
+
+Alternatively, verify and review the separate `install.ps1` asset before
+running it in Windows PowerShell 5.1 or PowerShell 7. It installs just the EXE
+in `%LOCALAPPDATA%\Programs\age-plugin-phone` by default and leaves PATH
+unchanged. On failure, preserve the old executable and any reported backup.
+
+Add the chosen folder to your user `PATH` and reopen PowerShell. Inspect
+the lookup results before executing any plugin command.
+
+```powershell
+where.exe age-plugin-phone
+Get-Command age-plugin-phone.exe -All
+Get-Command age-plugin-phone -All
+```
+
+Stop if the first result of any lookup is missing, a wrapper, or a different
+file. Resolve the conflict and repeat the checks. Replace the example below
+with the absolute path of the verified EXE. Confirm the version matches
+the release notes and the platform checks report support.
+
+```powershell
+$pluginExe = 'C:\Tools\age-plugin-phone\age-plugin-phone.exe'
+& $pluginExe --version
+& $pluginExe status
+```
+
+Restart Shine and confirm both age and Shine use that same file.
+If upgrading, return to the in-place checks above. On first use, install the
+matching APK and choose **Get started → Create identity** in Lumekey.
 
 ## Pair
 

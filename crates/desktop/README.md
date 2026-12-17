@@ -12,7 +12,7 @@ decryption key off the desktop.
 ## User manual and companion phone app
 
 This crate installs only the **desktop plugin** (`age-plugin-phone`). You also
-need the matching **Android ARM64 APK** from the
+need the matching **signed Android ARM64 APK** from the
 [GitHub Releases page](https://github.com/biulight/age-plugin-phone/releases).
 
 - User manual: [English](https://biulight.github.io/age-plugin-phone/) ·
@@ -24,8 +24,12 @@ need the matching **Android ARM64 APK** from the
 
 - **Windows:** Windows 11 or later x64 client with TPM 2.0 and Microsoft
   Platform Crypto Provider. Building from source requires Rust 1.88+ (MSVC
-  toolchain) and Visual Studio C++ Build Tools with the Windows SDK. A prebuilt
-  test-signed Windows x64 ZIP is also available on GitHub Releases.
+  toolchain) and Visual Studio C++ Build Tools with the Windows SDK. From
+  Beta 7, you can also use the unsigned Windows x64 ZIP or `install.ps1`
+  from the matching GitHub Release. Follow the
+  [Windows installation guide](https://biulight.github.io/age-plugin-phone/installation/windows)
+  to check SHA-256 against `SHA256SUMS.txt` for the files you use, including
+  the extracted EXE. Checksums rely on a trusted Release. Keep SmartScreen enabled.
 - **macOS (experimental):** Apple Silicon Mac with Secure Enclave. Building from
   source requires Rust 1.88+ and Xcode Command Line Tools (`xcrun swiftc`); the
   Swift bridge is bundled in this crate. No mobile build tools or Developer ID

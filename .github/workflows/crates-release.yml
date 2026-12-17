@@ -39,6 +39,8 @@ jobs:
     if: github.repository == 'biulight/age-plugin-phone' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    outputs:
+      binary_proof: ${{ steps.gate.outputs.binary_proof }}
     permissions:
       contents: read
       actions: read
@@ -130,6 +132,7 @@ jobs:
       - name: Check candidate and complete exact-SHA CI
         id: gate
         env:
+          EXPECTED_BINARY_PROOF: ${{ needs.preflight.outputs.binary_proof }}
           GH_TOKEN: ${{ github.token }}
           EXPECTED_COMMIT: ${{ inputs.expected_commit }}
           EXPECTED_VERSION: ${{ inputs.expected_version }}

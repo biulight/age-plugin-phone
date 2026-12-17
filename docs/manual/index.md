@@ -15,9 +15,11 @@ Use **Lumekey** on your phone and `age-plugin-phone` on your computer to approve
 3. **Approve on Lumekey**—review the request and complete a fresh biometric prompt (authorization is never cached).
 4. **Computer decrypts the file**—your long-term key stays inside your phone's secure hardware.
 
-:::warning Beta 6 is for testing only
-Use **0.1.0-beta.6** only with files you can afford to lose. Do not use it to protect real secrets. When you encrypt a test file, include both the phone recipient and a recipient for an independent recovery key, and verify that the recovery key can open the file without the phone.
+:::warning For testing only
+Use these betas only with files you can afford to lose. Do not use them to protect real secrets. When you encrypt a test file, include both the phone recipient and a recipient for an independent recovery key, and verify that the recovery key can open the file without the phone.
 :::
+
+Check [which version to install](reference/releases.md) first. Beta 6 and Beta 7 use different Windows downloads and checksums.
 
 ## Key concepts
 

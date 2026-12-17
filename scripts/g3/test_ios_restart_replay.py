@@ -78,7 +78,7 @@ class WireTests(unittest.TestCase):
         peer.__enter__.return_value = peer
         peer.recv.return_value = b""
         with patch.object(socket, "create_connection", return_value=peer), \
-                patch.object(time, "time", side_effect=[100, 101, 111]), \
+                patch.object(time, "time", side_effect=[100, 100, 100, 101, 111]), \
                 patch.object(time, "monotonic", return_value=10):
             with self.assertRaisesRegex(probe.ProbeFailure, "expiry-or-clock"):
                 probe.replay("unused", frame, False, 110, 20)
@@ -105,7 +105,8 @@ class WireTests(unittest.TestCase):
 
 
 class CampaignTests(unittest.TestCase):
-    def campaign(self, snapshots, cancel_output=b"", recovery_output=b"synthetic", missing_observation=None):
+    def campaign(self, snapshots, cancel_output=b"", recovery_output=b"synthetic", missing_observation=None,
+                 cancel_exit=1):
         # Use the real phase controller, digest/expiry checks and child outcome checks.
         _, frame = fixture()
         payload = b"synthetic"
@@ -115,7 +116,7 @@ class CampaignTests(unittest.TestCase):
         @contextmanager
         def decrypt(_args, route):
             child = MagicMock()
-            outputs = [(0, payload), (1, cancel_output), (0, recovery_output)]
+            outputs = [(0, payload), (cancel_exit, cancel_output), (0, recovery_output)]
             child.returncode, output = outputs[len(seen)]
             child.poll.return_value = None
             child.communicate.return_value = (output, None)
@@ -175,6 +176,8 @@ class CampaignTests(unittest.TestCase):
 
     def test_original_must_produce_no_output_and_recovery_must_match(self):
         old, stopped, new = ({8}, [8]), ({7}, []), ({9}, [9])
+        with self.assertRaisesRegex(probe.ProbeFailure, "unexpected-age-exit"):
+            self.campaign([old, old, stopped, new, new, new, new], cancel_exit=-9)
         for cancelled, recovered in [(b"unexpected", b"synthetic"), (b"", b"wrong")]:
             with self.assertRaises(probe.ProbeFailure):
                 self.campaign([old, old, stopped, new, new, new, new], cancelled, recovered)

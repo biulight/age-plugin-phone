@@ -42,7 +42,7 @@ test("changing language refreshes status and retry guidance without changing the
   expect(lastRequest(runtime).title).toBe("Connection lost");
   expect(lastRequest(runtime).hint).toContain("Start a new decryption");
   expect(headline(null, runtime)[0]).toBe("Can't read phone identity");
-  expect(t("secondsLeft", { seconds: 5 })).toContain("5");
+  expect(t("verifySecondsLeft", { seconds: 5 })).toContain("5");
   expect(t(pairingFailureKey("user_cancelled"))).toContain("cancelled");
   expect(t(timeout)).toContain("timed out");
   expect(t(pairingFailureKey("usb_transport_failed"))).toContain("computer first");
@@ -51,6 +51,38 @@ test("changing language refreshes status and retry guidance without changing the
   runtime.lastRequest!.outcome = "response_sent";
   expect(lastRequest(runtime).title).toBe("Response sent");
   expect(lastRequest(runtime).hint).toContain("on your computer");
+});
+
+test("retries follow transport, failure stage and current Wi-Fi readiness in both locales", async () => {
+  for (const locale of ["en", "zh-CN"] as const) {
+    await i18n.changeLanguage(locale);
+    const status: PhoneRuntimeStatus = {
+      revision: 1, currentRequest: null,
+      wifi: { enabled: true, networkReady: true, state: "listening", errorCategory: null },
+      lastRequest: { transport: "wifi", outcome: "send_timed_out", finishedAtUnix: 1 },
+    };
+    const last = status.lastRequest!;
+    for (const outcome of ["connection_lost", "send_timed_out"] as const) {
+      last.outcome = outcome;
+      expect(lastRequest(status).hint).toContain("Wi-Fi");
+      status.wifi.state = "suspended";
+      expect(lastRequest(status).hint).toBe(t("retryLater"));
+      status.wifi.enabled = false;
+      expect(lastRequest(status).hint).toContain(locale === "en" ? "Turn on" : "开启");
+      last.transport = "usb";
+      expect(lastRequest(status).hint).toContain("USB");
+      last.transport = "wifi";
+      status.wifi.state = "listening";
+      status.wifi.enabled = true;
+    }
+    last.outcome = "timed_out";
+    const verify = lastRequest(status);
+    last.outcome = "request_expired";
+    expect(lastRequest(status).title).toBe(locale === "en" ? "Request expired" : "请求已过期");
+    expect(lastRequest(status).hint).not.toBe(verify.hint);
+    last.transport = "qr";
+    expect(lastRequest(status).hint).toBe(t("retryQr"));
+  }
 });
 
 test("onboarding exposes the picker and the two CLI recipient types are preserved", async () => {

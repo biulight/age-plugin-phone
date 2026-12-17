@@ -28,6 +28,10 @@ Shine (an age-based secrets manager) uses the standard `age` CLI and does not ne
 
 For Wi-Fi, open Lumekey, enable **Wi-Fi auto-listen**, and wait for **Ready for requests** before starting decryption in Shine. If you cancel, lose the connection, or time out, wait for readiness and retry in Shine. Always verify the decryption result in Shine even when Lumekey shows **Response sent**. See [Wi-Fi troubleshooting](../troubleshooting.md#wi-fi).
 
+Shine 2.14.2 can hide retry instructions for file groups and Hybrid when progress messages are off, over either Wi-Fi or Developer USB. Check **Last request** on the phone. For a delivery timeout or disconnection, check the desktop result and connection before starting a fresh request. If no new request appeared, check the selected plugin and transport first. A closed connection alone does not identify a cancellation. Keep progress off for normal use.
+
+After changing PATH on Windows, restart Shine. During a disposable decryption, check the running `age-plugin-phone.exe` image path while the phone is waiting for approval. Compare its SHA-256 with the EXE entry if using the Windows release package. Repeat with age directly. Shell lookup alone cannot confirm which copy Shine used.
+
 Other `age`-compatible applications need the same two values (public recipient and identity-stub path) plus an interactive plugin path. For [tag mode](recipients.md), check which `age` or `rage` version the application invokes.
 
 For GUI apps, check their inherited `PATH`, camera/network permissions, and transport environment variables separately from Terminal. USB and Wi-Fi progress hints are quiet by default; set `AGE_PLUGIN_PHONE_MESSAGES=1` to enable payload-free hints (QR stays visible because the phone must scan the request). See the [environment reference](../reference/commands.md).

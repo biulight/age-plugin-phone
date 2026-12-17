@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -166,6 +167,39 @@ class StreamTransportTest {
     }
 
     @Test
+    fun lateWriterCannotStartSendingEvenBeforeTheTimeoutCallbackClosesTheSession() {
+        val output = ByteArrayOutputStream()
+        val session = unwrapSession(output)
+        val deadline = UnwrapDeadline(SignedRequestDeadline(300, 1_000, 500), 1_000, 500, 30_000, "send_timeout")
+        val response = byteArrayOf(1, 2, 3)
+        val completed = CompletableFuture<Boolean>()
+        session.sendUnwrapResponse(response, canWrite = {
+            deadline.elapsedReason(31_000, 30_500) == null
+        }) { completed.complete(it) }
+        assertFalse(completed.get(1, TimeUnit.SECONDS))
+        assertEquals(0, output.size())
+        assertArrayEquals(ByteArray(3), response)
+    }
+
+    @Test
+    fun writerAfterClockRollbackCannotSendBeyondTheOriginalSignedWindow() {
+        val output = ByteArrayOutputStream()
+        val session = unwrapSession(output)
+        val signed = SignedRequestDeadline(100, 100_000, 0)
+        val auth = UnwrapDeadline(signed, 100_000, 0, 60_000, "authentication_timeout")
+        assertNull(auth.elapsedReason(99_900, 900))
+        val send = UnwrapDeadline(signed, 99_950, 950, PhoneStreamSession.WRITE_TIMEOUT_MS, "send_timeout")
+        val response = byteArrayOf(1, 2, 3)
+        val completed = CompletableFuture<Boolean>()
+        session.sendUnwrapResponse(response, canWrite = {
+            send.elapsedReason(100_100, 1_100) == null
+        }) { completed.complete(it) }
+        assertFalse(completed.get(1, TimeUnit.SECONDS))
+        assertEquals(0, output.size())
+        assertArrayEquals(ByteArray(3), response)
+    }
+
+    @Test
     fun sendTimeoutWinsOverQueuedSuccessAndNewRequestUsesItsOwnSession() {
         val operations = UnwrapOperationState<UUID> { it }
         val old = UUID.randomUUID()
@@ -233,6 +267,21 @@ class StreamTransportTest {
         assertArrayEquals(ByteArray(3), response)
         assertEquals(null, operations.takeResponse(old))
         assertEquals(replacement, operations.takeResponse(replacement))
+    }
+
+    @Test
+    fun wifiRejectionClosesWithoutWritingForEveryFailure() {
+        val body = byteArrayOf(1)
+        for (category in PairingStateStore.Category.values()) {
+            val output = ByteArrayOutputStream()
+            val session = unwrapSession(output)
+            val error = PairingStateStore.PairingStateException(category)
+            val notice = session.closeFailedWifiUnwrap(error, body, 100L)
+            assertEquals(category == PairingStateStore.Category.REPLAY, notice != null)
+            assertEquals(null, session.closeFailedWifiUnwrap(error, body, 101L))
+            assertThrows(IllegalStateException::class.java) { session.receiveRequest() }
+            assertEquals(0, output.size())
+        }
     }
 
     @Test

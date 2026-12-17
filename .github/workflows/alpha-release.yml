@@ -1,4 +1,4 @@
-name: Publish test-signed prerelease
+name: Build and publish release candidate
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       acceptance_only:
-        description: Build only the signed Android acceptance APK; no tag or release
+        description: Build only the signed Android acceptance APK, never publish
         required: false
         default: false
         type: boolean
@@ -16,316 +16,88 @@ on:
 permissions:
   contents: read
 
+env:
+  EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+  ACCEPTANCE_ONLY: ${{ inputs.acceptance_only }}
+  PYTHONDONTWRITEBYTECODE: '1'
+
 jobs:
   metadata:
-    runs-on: ubuntu-latest
+    if: github.repository == 'biulight/age-plugin-phone' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       actions: read
     outputs:
-      release_version: ${{ steps.version.outputs.release_version }}
-      candidate_commit: ${{ steps.version.outputs.candidate_commit }}
+      candidate: ${{ steps.check.outputs.candidate }}
+      version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - id: version
-        name: Validate immutable candidate and release version
+        with:
+          persist-credentials: false
+      - id: check
+        name: Validate candidate, channel and full CI
         env:
-          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
-          ACCEPTANCE_ONLY: ${{ inputs.acceptance_only }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          python3 -B scripts/release/check_signing.py
-          case "$ACCEPTANCE_ONLY" in
-            true|false) ;;
-            *) echo "::error::Invalid acceptance-only mode"; exit 1 ;;
-          esac
-          version="$(scripts/check-release-version.sh)"
-          if [[ "$ACCEPTANCE_ONLY" == true ]]; then
-            printf 'release_version=%s\n' "$version" >> "$GITHUB_OUTPUT"
-            printf 'candidate_commit=%s\n' "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-            echo 'Android acceptance artifact only; no tag or release will be created.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          tag="v$version"
-          tag_exists=false
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
-            tag_exists=true
-          fi
-          if ! status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header 'X-GitHub-Api-Version: 2022-11-28' \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$tag")"; then
-            echo "::error::Could not check whether the GitHub release already exists"
-            exit 1
-          fi
-          case "$status" in
-            200) release_exists=true ;;
-            404) release_exists=false ;;
-            *) echo "::error::Unexpected release lookup status for $tag: $status"; exit 1 ;;
-          esac
-          scripts/validate-alpha-release-candidate.sh \
-            "$EXPECTED_COMMIT" "$GITHUB_SHA" "$version" "$tag_exists" "$release_exists"
-          printf 'release_version=%s\n' "$version" >> "$GITHUB_OUTPUT"
-          printf 'candidate_commit=%s\n' "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+        run: python3 scripts/release/binary.py metadata
 
   windows:
     if: ${{ !inputs.acceptance_only }}
     needs: metadata
     runs-on: windows-latest
-    environment: alpha-release
-    permissions:
-      contents: read
+    env:
+      CANDIDATE: ${{ needs.metadata.outputs.candidate }}
+      RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.upload.outputs.artifact-digest }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ needs.metadata.outputs.candidate_commit }}
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
         with:
           toolchain: 1.88.0
-      - name: Build locked Windows x64 binary
+      - name: Check clean Windows checkout and build attempt
+        run: python scripts/release/binary.py before-windows
+      - name: Build locked Windows x64 executable
         run: cargo build --release --locked -p age-plugin-phone
-      - name: Restore and authenticate Windows test signing certificate
-        shell: pwsh
-        env:
-          WINDOWS_TEST_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_TEST_CERTIFICATE_BASE64 }}
-          WINDOWS_TEST_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_TEST_CERTIFICATE_PASSWORD }}
-          WINDOWS_TEST_CERTIFICATE_SHA256: ${{ vars.WINDOWS_TEST_CERTIFICATE_SHA256 }}
-          WINDOWS_TEST_ROOT_CERTIFICATE_BASE64: ${{ vars.WINDOWS_TEST_ROOT_CERTIFICATE_BASE64 }}
-          WINDOWS_TEST_ROOT_CERTIFICATE_SHA256: ${{ vars.WINDOWS_TEST_ROOT_CERTIFICATE_SHA256 }}
-        run: |
-          function Test-CodeSigningEku {
-            param([Security.Cryptography.X509Certificates.X509Certificate2]$Certificate)
-            foreach ($extension in $Certificate.Extensions) {
-              if ($extension.Oid.Value -eq "2.5.29.37") {
-                $eku = New-Object Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension($extension, $extension.Critical)
-                return @($eku.EnhancedKeyUsages | Where-Object Value -eq "1.3.6.1.5.5.7.3.3").Count -eq 1
-              }
-            }
-            return $false
-          }
-          function Test-CertificateAuthority {
-            param([Security.Cryptography.X509Certificates.X509Certificate2]$Certificate)
-            foreach ($extension in $Certificate.Extensions) {
-              if ($extension.Oid.Value -eq "2.5.29.19") {
-                $constraints = New-Object Security.Cryptography.X509Certificates.X509BasicConstraintsExtension($extension, $extension.Critical)
-                return $constraints.CertificateAuthority
-              }
-            }
-            return $false
-          }
-          function Get-CertificateSha256 {
-            param([Security.Cryptography.X509Certificates.X509Certificate2]$Certificate)
-            return [BitConverter]::ToString(
-              [Security.Cryptography.SHA256]::Create().ComputeHash($Certificate.RawData)
-            ).Replace("-", "")
-          }
-          $required = @(
-            "WINDOWS_TEST_CERTIFICATE_BASE64",
-            "WINDOWS_TEST_CERTIFICATE_PASSWORD",
-            "WINDOWS_TEST_CERTIFICATE_SHA256",
-            "WINDOWS_TEST_ROOT_CERTIFICATE_BASE64",
-            "WINDOWS_TEST_ROOT_CERTIFICATE_SHA256"
-          )
-          foreach ($name in $required) {
-            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
-              throw "Required Windows test-signing configuration is missing: $name"
-            }
-          }
-          $expected = $env:WINDOWS_TEST_CERTIFICATE_SHA256.Replace(":", "").Replace(" ", "").ToUpperInvariant()
-          $rootExpected = $env:WINDOWS_TEST_ROOT_CERTIFICATE_SHA256.Replace(":", "").Replace(" ", "").ToUpperInvariant()
-          if ($expected -notmatch "^[0-9A-F]{64}$" -or $rootExpected -notmatch "^[0-9A-F]{64}$") {
-            throw "Windows certificate fingerprints must each be one SHA-256 fingerprint"
-          }
-          $pfx = Join-Path $env:RUNNER_TEMP "alpha-test-signing.pfx"
-          $rootCertificate = Join-Path $env:RUNNER_TEMP "alpha-test-root.cer"
-          $imported = @()
-          try {
-            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_TEST_CERTIFICATE_BASE64))
-            [IO.File]::WriteAllBytes($rootCertificate, [Convert]::FromBase64String($env:WINDOWS_TEST_ROOT_CERTIFICATE_BASE64))
-            $password = ConvertTo-SecureString $env:WINDOWS_TEST_CERTIFICATE_PASSWORD -AsPlainText -Force
-            $imported = @(Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password)
-            $root = [Security.Cryptography.X509Certificates.X509Certificate2]::new($rootCertificate)
-            $signers = @($imported | Where-Object {
-              $_.HasPrivateKey -and (Test-CodeSigningEku -Certificate $_)
-            })
-            if ($signers.Count -ne 1) {
-              throw "Windows test PFX must contain exactly one code-signing certificate with a private key"
-            }
-            $signer = $signers[0]
-            if ($root.Subject -ne $root.Issuer -or -not (Test-CertificateAuthority -Certificate $root)) {
-              throw "Windows test root must be a self-signed certificate authority"
-            }
-            if ($signer.Issuer -ne $root.Subject) {
-              throw "Windows test signing certificate was not issued by the configured test root"
-            }
-            if (
-              $signer.NotBefore.ToUniversalTime() -gt [DateTime]::UtcNow -or
-              $signer.NotAfter.ToUniversalTime() -le [DateTime]::UtcNow -or
-              $root.NotBefore.ToUniversalTime() -gt [DateTime]::UtcNow -or
-              $root.NotAfter.ToUniversalTime() -le [DateTime]::UtcNow
-            ) {
-              throw "Windows test certificate chain is not currently valid"
-            }
-            $actual = Get-CertificateSha256 -Certificate $signer
-            $rootActual = Get-CertificateSha256 -Certificate $root
-            if ($actual -ne $expected -or $rootActual -ne $rootExpected) {
-              throw "Windows test certificate-chain fingerprint mismatch"
-            }
-            $chain = New-Object Security.Cryptography.X509Certificates.X509Chain
-            $chain.ChainPolicy.TrustMode = [Security.Cryptography.X509Certificates.X509ChainTrustMode]::CustomRootTrust
-            $chain.ChainPolicy.CustomTrustStore.Add($root) | Out-Null
-            $chain.ChainPolicy.RevocationMode = [Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
-            if (-not $chain.Build($signer) -or $chain.ChainElements.Count -ne 2) {
-              throw "Windows test signing certificate does not form the expected two-certificate chain"
-            }
-            $chainRoot = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate
-            if ((Get-CertificateSha256 -Certificate $chainRoot) -ne $rootExpected) {
-              throw "Windows test signing certificate chained to an unexpected root"
-            }
-            $windowsKits = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
-            $signTool = Get-ChildItem $windowsKits -Recurse -Filter signtool.exe |
-              Where-Object FullName -Match "\\x64\\signtool.exe$" |
-              Sort-Object FullName -Descending |
-              Select-Object -First 1
-            if ($null -eq $signTool) {
-              throw "Windows SDK x64 SignTool is unavailable"
-            }
-            "WINDOWS_TEST_CERTIFICATE_THUMBPRINT=$($signer.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append
-            "WINDOWS_TEST_CERTIFICATE_SHA256_VALIDATED=$($actual.ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append
-            "WINDOWS_TEST_ROOT_CERTIFICATE_SHA256_VALIDATED=$($rootActual.ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append
-            "SIGNTOOL_PATH=$($signTool.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
-          } catch {
-            foreach ($certificate in $imported) {
-              Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -Force -ErrorAction SilentlyContinue
-            }
-            Remove-Item -LiteralPath $pfx, $rootCertificate -Force -ErrorAction SilentlyContinue
-            throw
-          }
-          Remove-Item -LiteralPath $pfx -Force
-      - name: Sign with the Windows test certificate
+      - id: package
+        name: Verify unsigned x64 binary and package portable ZIP
         shell: pwsh
         run: |
-          if ($env:WINDOWS_TEST_CERTIFICATE_THUMBPRINT -notmatch "^[0-9A-Fa-f]{40}$") {
-            throw "Validated Windows test certificate thumbprint is unavailable"
-          }
-          if (-not (Test-Path -LiteralPath $env:SIGNTOOL_PATH -PathType Leaf)) {
-            throw "Validated Windows SDK SignTool path is unavailable"
-          }
-          & $env:SIGNTOOL_PATH sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /sha1 $env:WINDOWS_TEST_CERTIFICATE_THUMBPRINT target/release/age-plugin-phone.exe
-          if ($LASTEXITCODE -ne 0) {
-            throw "Windows test signing failed"
-          }
-      - name: Smoke and digest
-        shell: pwsh
-        run: |
-          target/release/age-plugin-phone.exe --help
-          target/release/age-plugin-phone.exe setup --help
-          # A private test root must make the system-trust verification return nonzero. Invoke
-          # SignTool through Start-Process so newer PowerShell runners cannot promote that
-          # expected native exit into a terminating error before the explicit checks below.
-          $verifyStdout = Join-Path $env:RUNNER_TEMP "alpha-signature-verify.stdout"
-          $verifyStderr = Join-Path $env:RUNNER_TEMP "alpha-signature-verify.stderr"
-          try {
-            $verificationProcess = Start-Process -FilePath $env:SIGNTOOL_PATH -ArgumentList @(
-              "verify", "/pa", "/all", "/v", "target/release/age-plugin-phone.exe"
-            ) -NoNewWindow -PassThru -Wait -RedirectStandardOutput $verifyStdout -RedirectStandardError $verifyStderr
-            $verifyExitCode = $verificationProcess.ExitCode
-            $verification = @()
-            foreach ($output in @($verifyStdout, $verifyStderr)) {
-              if (Test-Path -LiteralPath $output -PathType Leaf) {
-                $verification += Get-Content -LiteralPath $output
-              }
-            }
-          } finally {
-            Remove-Item -LiteralPath $verifyStdout, $verifyStderr -Force -ErrorAction SilentlyContinue
-          }
-          $verification | Set-Content -Encoding utf8NoBOM target/release/signature-verification.txt
-          $signature = Get-AuthenticodeSignature target/release/age-plugin-phone.exe
-          if ($null -eq $signature.SignerCertificate -or $null -eq $signature.TimeStamperCertificate) {
-            throw "Authenticode signer or timestamp certificate is unavailable"
-          }
-          $publicTrustStatus = $signature.Status.ToString()
-          if ($verifyExitCode -eq 0 -or $publicTrustStatus -notin @("UnknownError", "NotTrusted")) {
-            throw "Authenticode verification did not fail solely because the private test root is untrusted"
-          }
-          $certificateHash = [BitConverter]::ToString(
-            [Security.Cryptography.SHA256]::Create().ComputeHash($signature.SignerCertificate.RawData)
-          ).Replace("-", "").ToLowerInvariant()
-          if ($certificateHash -ne $env:WINDOWS_TEST_CERTIFICATE_SHA256_VALIDATED) {
-            throw "Authenticode signer fingerprint mismatch"
-          }
-          $rootCertificate = Join-Path $env:RUNNER_TEMP "alpha-test-root.cer"
-          $root = [Security.Cryptography.X509Certificates.X509Certificate2]::new($rootCertificate)
-          $chain = New-Object Security.Cryptography.X509Certificates.X509Chain
-          $chain.ChainPolicy.TrustMode = [Security.Cryptography.X509Certificates.X509ChainTrustMode]::CustomRootTrust
-          $chain.ChainPolicy.CustomTrustStore.Add($root) | Out-Null
-          $chain.ChainPolicy.RevocationMode = [Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
-          if (-not $chain.Build($signature.SignerCertificate) -or $chain.ChainElements.Count -ne 2) {
-            throw "Authenticode signer failed in-memory test-root chain validation"
-          }
-          $chainRoot = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate
-          $rootHash = [BitConverter]::ToString(
-            [Security.Cryptography.SHA256]::Create().ComputeHash($chainRoot.RawData)
-          ).Replace("-", "").ToLowerInvariant()
-          if ($rootHash -ne $env:WINDOWS_TEST_ROOT_CERTIFICATE_SHA256_VALIDATED) {
-            throw "Authenticode signer chained to an unexpected test root"
-          }
-          $releaseVersion = "${{ needs.metadata.outputs.release_version }}"
-          $releaseChannel = ($releaseVersion -split '-')[1].Split('.')[0]
-          $packageName = "age-plugin-phone-$releaseVersion-windows-x64-$releaseChannel-test-signed.zip"
-          $package = "target/release/$packageName"
-          ./scripts/package-windows.ps1 -Version $releaseVersion -DestinationPath $package
-          $exeHash = (Get-FileHash target/release/age-plugin-phone.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          $packageHash = (Get-FileHash $package -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$exeHash  age-plugin-phone.exe" | Set-Content -Encoding utf8NoBOM target/release/SHA256SUMS.txt
-          "$packageHash  $packageName" | Add-Content -Encoding utf8NoBOM target/release/SHA256SUMS.txt
-          @(
-            "commit: $env:GITHUB_SHA",
-            "release_version: $releaseVersion",
-            "workflow_run: $env:GITHUB_RUN_ID",
-            "workflow_run_attempt: $env:GITHUB_RUN_ATTEMPT",
-            "integrity_validation: Authenticode content and signature valid; public-trust verification rejected only the private test root",
-            "public_trust_status: $publicTrustStatus",
-            "custom_root_chain_validation: Valid",
-            "trust_scope: private test root validated in memory and not installed in a Windows trust store",
-            "certificate_subject: $($signature.SignerCertificate.Subject)",
-            "certificate_issuer: $($signature.SignerCertificate.Issuer)",
-            "certificate_sha256: $certificateHash",
-            "root_certificate_sha256: $rootHash"
-          ) | Add-Content -Encoding utf8NoBOM target/release/signature-verification.txt
-          $artifactDir = "target/release/alpha-release-artifact"
-          Remove-Item -LiteralPath $artifactDir -Recurse -Force -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Path $artifactDir | Out-Null
-          Copy-Item -LiteralPath $package -Destination $artifactDir
-          Copy-Item -LiteralPath target/release/SHA256SUMS.txt -Destination "$artifactDir/age-plugin-phone-$releaseVersion-windows-SHA256SUMS.txt"
-          Copy-Item -LiteralPath target/release/signature-verification.txt -Destination "$artifactDir/age-plugin-phone-$releaseVersion-windows-signature-verification.txt"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+          $dir = Join-Path $env:RUNNER_TEMP 'platform'
+          New-Item -ItemType Directory -Path $dir -ErrorAction Stop | Out-Null
+          $zip = Join-Path $dir "age-plugin-phone-$env:RELEASE_VERSION-windows-x64.zip"
+          ./scripts/package-windows.ps1 -Version $env:RELEASE_VERSION -DestinationPath $zip
+          python scripts/release/binary.py windows
+      - id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: age-plugin-phone-${{ needs.metadata.outputs.release_version }}-windows-x64-test-signed
+          name: ${{ steps.package.outputs.name }}
+          path: ${{ runner.temp }}/platform/
           if-no-files-found: error
-          path: target/release/alpha-release-artifact/*
-          retention-days: 30
-      - name: Remove restored Windows test certificate
-        if: always()
-        shell: pwsh
-        run: |
-          if ($env:WINDOWS_TEST_CERTIFICATE_THUMBPRINT -match "^[0-9A-Fa-f]{40}$") {
-            Remove-Item -LiteralPath "Cert:\CurrentUser\My\$env:WINDOWS_TEST_CERTIFICATE_THUMBPRINT" -Force -ErrorAction SilentlyContinue
-          }
-          $pfx = Join-Path $env:RUNNER_TEMP "alpha-test-signing.pfx"
-          $rootCertificate = Join-Path $env:RUNNER_TEMP "alpha-test-root.cer"
-          Remove-Item -LiteralPath $pfx, $rootCertificate -Force -ErrorAction SilentlyContinue
+          retention-days: 90
 
   android:
     needs: metadata
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: alpha-release
+    permissions:
+      contents: read
+      actions: read
+    env:
+      CANDIDATE: ${{ needs.metadata.outputs.candidate }}
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.upload.outputs.artifact-digest }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ needs.metadata.outputs.candidate_commit }}
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: apps/mobile/package.json
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -334,35 +106,27 @@ jobs:
         with:
           toolchain: 1.88.0
           targets: aarch64-linux-android
-      - name: Restore and authenticate Android signing key
+      - name: Install locked dependencies before restoring the signing key
+        working-directory: apps/mobile
+        run: bun install --frozen-lockfile
+      - name: Recheck approved checkout, build attempt and full CI before restoring the signing key
         env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release/binary.py before-sign
+      - name: Check registered Android signer and public certificate pin
+        env:
+          KEYSTORE: ${{ runner.temp }}/alpha-release.p12
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_CERTIFICATE_SHA256: ${{ secrets.ANDROID_CERTIFICATE_SHA256 }}
         run: |
           set -euo pipefail
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_STORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_CERTIFICATE_SHA256; do
-            test -n "${!name:-}" || { echo "::error::Required Android signing secret is missing: $name"; exit 1; }
-          done
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/alpha-release.p12"
-          chmod 600 "$RUNNER_TEMP/alpha-release.p12"
-          expected=$(printf '%s' "$ANDROID_CERTIFICATE_SHA256" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
-          [[ "$expected" =~ ^[0-9A-F]{64}$ ]] || { echo "::error::ANDROID_CERTIFICATE_SHA256 must be one SHA-256 certificate fingerprint"; exit 1; }
-          actual=$(
-            keytool -exportcert \
-              -keystore "$RUNNER_TEMP/alpha-release.p12" \
-              -storetype PKCS12 \
-              -storepass:env ANDROID_STORE_PASSWORD \
-              -alias "$ANDROID_KEY_ALIAS" \
-              | openssl dgst -sha256 -binary \
-              | od -An -vtx1 \
-              | tr -d ' \n' \
-              | tr '[:lower:]' '[:upper:]'
-          )
-          test "$actual" = "$expected" || { echo "::error::Android signing certificate fingerprint mismatch"; exit 1; }
-      - name: Build signed Android Alpha
+          umask 077
+          test -n "$ANDROID_STORE_PASSWORD" && test -n "$ANDROID_KEY_ALIAS" || exit 1
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          python3 scripts/release/binary.py check-key
+      - name: Build signed Android ARM64 APK
         working-directory: apps/mobile
         env:
           AGE_PLUGIN_PHONE_ANDROID_KEYSTORE: ${{ runner.temp }}/alpha-release.p12
@@ -370,67 +134,75 @@ jobs:
           AGE_PLUGIN_PHONE_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           AGE_PLUGIN_PHONE_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          bun install --frozen-lockfile
+          test -n "$AGE_PLUGIN_PHONE_ANDROID_KEY_PASSWORD"
           bun run tauri android build --apk --target aarch64
-      - name: Verify Android signature and digest
-        env:
-          ANDROID_CERTIFICATE_SHA256: ${{ secrets.ANDROID_CERTIFICATE_SHA256 }}
-          RELEASE_VERSION: ${{ needs.metadata.outputs.release_version }}
-        run: |
-          set -euo pipefail
-          outputs=apps/mobile/src-tauri/gen/android/app/build/outputs/apk
-          mapfile -t apks < <(find "$outputs" -type f -path '*/release/*.apk')
-          test "${#apks[@]}" -eq 1
-          apksigner=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
-          test -x "$apksigner"
-          evidence_dir=$(dirname "${apks[0]}")
-          evidence="$evidence_dir/signature-verification.txt"
-          "$apksigner" verify --verbose --print-certs "${apks[0]}" | tee "$evidence"
-          expected=$(printf '%s' "$ANDROID_CERTIFICATE_SHA256" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
-          mapfile -t signer_digests < <(
-            sed -n -E \
-              -e 's/^Signer #[0-9]+ certificate SHA-256 digest: //p' \
-              -e 's/^V[0-9.]+ Signer: certificate SHA-256 digest: //p' \
-              "$evidence" \
-              | tr -d ':[:space:]' \
-              | tr '[:lower:]' '[:upper:]' \
-              | sort -u
-          )
-          test "${#signer_digests[@]}" -eq 1 || { echo "::error::Expected exactly one Android APK signing certificate"; exit 1; }
-          test "${signer_digests[0]}" = "$expected" || { echo "::error::Signed APK certificate fingerprint mismatch"; exit 1; }
-          release_apk="$evidence_dir/age-plugin-phone-$RELEASE_VERSION-android-arm64.apk"
-          mv "${apks[0]}" "$release_apk"
-          sha256sum "$release_apk" | tee "$evidence_dir/SHA256SUMS.txt"
-          {
-            echo "commit: $GITHUB_SHA"
-            echo "release_version: $RELEASE_VERSION"
-            echo "workflow_run: $GITHUB_RUN_ID"
-            echo "workflow_run_attempt: $GITHUB_RUN_ATTEMPT"
-            echo "certificate_sha256: ${expected,,}"
-          } >> "$evidence"
-          artifact_dir="$RUNNER_TEMP/alpha-release-artifact"
-          rm -rf "$artifact_dir"
-          mkdir -p "$artifact_dir"
-          cp "$release_apk" "$artifact_dir/"
-          cp "$evidence_dir/SHA256SUMS.txt" "$artifact_dir/age-plugin-phone-$RELEASE_VERSION-android-SHA256SUMS.txt"
-          cp "$evidence" "$artifact_dir/age-plugin-phone-$RELEASE_VERSION-android-signature-verification.txt"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: age-plugin-phone-${{ needs.metadata.outputs.release_version }}-android-${{ inputs.acceptance_only && 'acceptance' || 'prerelease' }}
-          if-no-files-found: error
-          path: ${{ runner.temp }}/alpha-release-artifact/*
-          retention-days: 30
       - name: Remove restored Android signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/alpha-release.p12"
+      - id: package
+        name: Verify APK signer, version, package and ABI
+        run: python3 scripts/release/binary.py android
+      - id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: ${{ runner.temp }}/platform/
+          if-no-files-found: error
+          retention-days: 90
+
+  assemble:
+    if: ${{ !inputs.acceptance_only }}
+    needs: [metadata, windows, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      id: ${{ steps.freeze.outputs.artifact-id }}
+      digest: ${{ steps.freeze.outputs.artifact-digest }}
+      evidence: ${{ steps.verify.outputs.evidence_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - id: verify
+        name: Verify this build attempt and assemble the device candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ needs.metadata.outputs.candidate }}
+          WINDOWS_ID: ${{ needs.windows.outputs.id }}
+          WINDOWS_DIGEST: ${{ needs.windows.outputs.digest }}
+          ANDROID_ID: ${{ needs.android.outputs.id }}
+          ANDROID_DIGEST: ${{ needs.android.outputs.digest }}
+        run: python3 scripts/release/binary.py assemble
+      - id: freeze
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.verify.outputs.name }}
+          path: ${{ runner.temp }}/candidate/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Record candidate for physical acceptance
+        env:
+          ARTIFACT_ID: ${{ steps.freeze.outputs.artifact-id }}
+          ARCHIVE: ${{ steps.freeze.outputs.artifact-digest }}
+          EVIDENCE: ${{ steps.verify.outputs.evidence_sha256 }}
+        run: |
+          {
+            echo "## Device acceptance required before publication"
+            echo "Commit $GITHUB_SHA, run $GITHUB_RUN_ID, build attempt $GITHUB_RUN_ATTEMPT"
+            echo "Artifact $ARTIFACT_ID, archive SHA-256 $ARCHIVE"
+            echo "Evidence SHA-256 $EVIDENCE"
+            echo "Verify the exact unsigned Windows package, installer and signed APK before approving."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     if: ${{ !inputs.acceptance_only }}
-    needs: [metadata, windows, android]
-    runs-on: ubuntu-latest
+    needs: [metadata, assemble]
+    runs-on: ubuntu-24.04
     environment: alpha-release-publish
     concurrency:
-      group: alpha-release-publish-${{ needs.metadata.outputs.release_version }}
+      group: alpha-release-publish-${{ needs.metadata.outputs.version }}
       cancel-in-progress: false
     permissions:
       contents: write
@@ -438,97 +210,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ needs.metadata.outputs.candidate_commit }}
-          fetch-depth: 0
-      - name: Download exact signed artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: age-plugin-phone-${{ needs.metadata.outputs.release_version }}-*
-          path: ${{ runner.temp }}/alpha-release-artifacts
-      - name: Verify and stage release assets
+          persist-credentials: false
+      - name: Verify accepted bytes and publish through a checked draft
         env:
           GH_TOKEN: ${{ github.token }}
-          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
-          RELEASE_VERSION: ${{ needs.metadata.outputs.release_version }}
-          CANDIDATE_COMMIT: ${{ needs.metadata.outputs.candidate_commit }}
-        run: |
-          python3 -B scripts/release/check_signing.py
-          test "$(git rev-parse HEAD)" = "$CANDIDATE_COMMIT"
-          scripts/prepare-alpha-release-publish.sh \
-            "$RUNNER_TEMP/alpha-release-artifacts" \
-            "$RUNNER_TEMP/alpha-release-assets" \
-            "$RUNNER_TEMP/alpha-release-body.md" \
-            "$RELEASE_VERSION" \
-            "$CANDIDATE_COMMIT" \
-            "$GITHUB_RUN_ID"
-      - name: Create immutable tag and private draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ needs.metadata.outputs.release_version }}
-          CANDIDATE_COMMIT: ${{ needs.metadata.outputs.candidate_commit }}
-        run: |
-          set -euo pipefail
-          tag="v$RELEASE_VERSION"
-          tag_object="$(git ls-remote origin "refs/tags/$tag" | awk 'NR == 1 { print $1 }')"
-          remote_commit="$(git ls-remote origin "refs/tags/$tag^{}" | awk 'NR == 1 { print $1 }')"
-          if [[ -z "$tag_object" ]]; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git tag -a "$tag" "$CANDIDATE_COMMIT" -m "$tag developer prerelease"
-            git push origin "refs/tags/$tag"
-          elif [[ -z "$remote_commit" ]]; then
-            echo "::error::Existing tag is not an annotated tag"
-            exit 1
-          elif [[ "$remote_commit" != "$CANDIDATE_COMMIT" ]]; then
-            echo "::error::Existing tag does not resolve to the candidate commit"
-            exit 1
-          fi
-          if gh release view "$tag" --json isDraft,body > "$RUNNER_TEMP/existing-release.json" 2>/dev/null; then
-            test "$(jq --raw-output .isDraft "$RUNNER_TEMP/existing-release.json")" = true
-            expected_provenance="$(grep --fixed-strings '<!-- age-plugin-phone-alpha-provenance:' "$RUNNER_TEMP/alpha-release-body.md")"
-            test -n "$expected_provenance"
-            jq --raw-output .body "$RUNNER_TEMP/existing-release.json" | grep --fixed-strings "$expected_provenance" >/dev/null
-          else
-            gh release create "$tag" \
-              --verify-tag \
-              --target "$CANDIDATE_COMMIT" \
-              --draft \
-              --prerelease \
-              --title "$tag developer prerelease" \
-              --notes-file "$RUNNER_TEMP/alpha-release-body.md"
-          fi
-      - name: Upload and verify draft assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ needs.metadata.outputs.release_version }}
-        run: |
-          set -euo pipefail
-          tag="v$RELEASE_VERSION"
-          assets_json="$RUNNER_TEMP/release-assets.json"
-          for file in "$RUNNER_TEMP/alpha-release-assets"/*; do
-            name="$(basename "$file")"
-            expected="sha256:$(sha256sum "$file" | awk '{ print $1 }')"
-            gh release view "$tag" --json assets > "$assets_json"
-            actual="$(jq --raw-output --arg name "$name" '.assets[] | select(.name == $name) | .digest' "$assets_json")"
-            if [[ -n "$actual" ]]; then
-              test "$actual" = "$expected"
-            else
-              gh release upload "$tag" "$file"
-            fi
-          done
-          gh release view "$tag" --json assets > "$assets_json"
-          test "$(jq '[.assets[]] | length' "$assets_json")" = 6
-          for file in "$RUNNER_TEMP/alpha-release-assets"/*; do
-            name="$(basename "$file")"
-            expected="sha256:$(sha256sum "$file" | awk '{ print $1 }')"
-            actual="$(jq --raw-output --arg name "$name" '.assets[] | select(.name == $name) | .digest' "$assets_json")"
-            test "$actual" = "$expected"
-          done
-      - name: Publish verified prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ needs.metadata.outputs.release_version }}
-          CANDIDATE_COMMIT: ${{ needs.metadata.outputs.candidate_commit }}
-        run: |
-          test "$(git ls-remote origin "refs/tags/v$RELEASE_VERSION^{}" | awk 'NR == 1 { print $1 }')" = "$CANDIDATE_COMMIT"
-          gh release edit "v$RELEASE_VERSION" --draft=false --prerelease
+          CANDIDATE: ${{ needs.metadata.outputs.candidate }}
+          FROZEN_ID: ${{ needs.assemble.outputs.id }}
+          FROZEN_DIGEST: ${{ needs.assemble.outputs.digest }}
+          EVIDENCE_DIGEST: ${{ needs.assemble.outputs.evidence }}
+        run: python3 scripts/release/binary.py publish

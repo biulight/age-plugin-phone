@@ -1,0 +1,102 @@
+# Binary release evidence v1
+
+The [binary workflow](../../.github/workflows/alpha-release.yml) calls
+[binary.py](binary.py). Only the separately approved promotion job may write
+to GitHub. Historical Beta 6 staging remains isolated in legacy fixtures.
+
+## Build inputs
+
+1. Use [candidate.py](candidate.py) to validate the manifests and select
+   the channel and exact payload names. Only stable goes to a regular Release.
+   Beta 8, RC and stable also require macOS. Local assembly stops until the
+   macOS archive verifier is implemented.
+2. Build the expected context with `evidence.context` from the protected
+   checkout, the build run ID and attempt, and the successful `ci_gate` result.
+   All required CI jobs must pass in one attempt. A green partial rerun needs
+   a new [full CI dispatch](../../docs/crates-io-release.md#workflow-and-trust-boundary).
+   Pass the context unchanged to each platform job. Keep the build attempt fixed across
+   a publish-only retry. After approval, `before-sign` checks the current
+   attempt and CI again before the Android job restores any signing material.
+3. Each platform produces a private record with `candidate` (the context),
+   `assets` (each filename mapped to byte size and lowercase SHA-256) and
+   `verification` (platform fields and tool versions). Use
+   [the synthetic fixture](test_candidate.py) for the exact fields.
+   Each desktop job includes its versioned installer.
+   The repository-root `install.ps1` template must contain exactly one
+   `__AGE_PLUGIN_PHONE_VERSION__` token. The Windows job replaces the token
+   with the exact version without a leading `v` and normalizes CRLF to LF.
+   Assembly and promotion compare the resulting bytes with the checkout.
+   Use the [Windows installation checks](../../docs/release-signing.md#windows-installer)
+   for each candidate. Android-only acceptance uses a separate artifact name. The Windows job must
+   check the EXE is unsigned. The Android job must verify the APK with
+   apksigner and check its single signer, package, ABI and version before
+   generating the fixed-field `android_report`. The receipt alone cannot
+   authenticate an APK.
+4. Upload each platform under `artifact_name(context, platform)`. Collect
+   artifact IDs from the upload steps independently of the records.
+   The `assemble` job verifies the source IDs and attempt, then calls
+   `evidence.assemble` with the flat payload directory, expected context,
+   platform records, IDs, registered certificate digest and manifest version
+   code. Supply both Android expectations independently of the artifacts.
+
+## Freeze and verify
+
+Write both returned byte strings unchanged beside the payloads. Evidence covers
+the payloads, source IDs, build and CI. Checksums cover the payloads, evidence
+and inner executables. Neither file hashes itself. Publish the exact bytes used
+in device acceptance. Keep the approval and device reports separate.
+
+Upload exactly one flat ZIP of the delivery files under
+`frozen_name(context, evidence_bytes)`. Record its Actions artifact ID and
+outer ZIP SHA-256 from the upload step. Use
+`marker(context, evidence_bytes, frozen_id, frozen_sha256)` exactly once in
+the release body and as the annotated tag message. Supply lowercase hex without the API's `sha256:` prefix.
+The crates gate downloads the artifact by ID, verifies the outer digest and
+checks every inner file against the public Release inventory, including the
+checksums and evidence. Before making the draft public, compare live platform
+and frozen artifact metadata with the snapshot taken before uploading.
+Retain all platform and candidate artifacts through
+crates publication and recovery.
+
+The build attempt must include the platform jobs, `assemble` and one
+`publish` job. After a failed, cancelled or timed-out publication, each retry
+may run only `publish`. A successful publication blocks further promotion.
+The read-only gate keeps that unique successful attempt across subsequent
+[rejected reruns](../../docs/crates-io-release.md#failure-and-recovery).
+A rebuild requires new acceptance.
+Schema 2 of the crates report pins both attempt numbers and the frozen
+artifact identity across [recovery](../../docs/crates-io-release.md#failure-and-recovery).
+
+Run offline checks from the repository root with Python 3.11 or newer.
+
+```console
+scripts/test-validate-alpha-release-candidate.sh
+scripts/test-prepare-alpha-release-publish.sh
+python3 -B -m unittest discover -s scripts/release -p 'test_*.py'
+```
+
+On Windows, run the [offline installer tests](../test-install-windows.py)
+with Python 3.11+, Rust and both PowerShell hosts. They use the rendered
+script, local HTTP command doubles, disposable directories and a synthetic
+executable. No GitHub downloads or real configuration files are required.
+
+```powershell
+python -B scripts/test-install-windows.py -v
+$env:TEST_POWERSHELL = 'powershell.exe'
+python -B scripts/test-install-windows.py -v
+```
+
+The Windows tests exercise junctions on both sides of the directory check,
+locked executables and PATH conflicts with a `.cmd` file. The Windows
+PowerShell run also loads the oldest available PSReadLine assembly before
+parsing the installer and exercises the 32-bit host on x64 Windows.
+Record the PSReadLine version for acceptance and verify the interactive
+entry point with Windows PowerShell 5.1 and inbox PSReadLine 2.0.0.
+
+Other hosts use symbolic links and a bare command in place of junctions
+and Windows command extensions. They substitute the host, drive-root and
+executable permission checks for the Windows success paths. Before
+publication, repeat the installation checks using
+the verified frozen script, ZIP and checksum list with the download commands
+mapped to those exact local files. Keep the script unchanged. Verify the
+public URLs separately after publication.

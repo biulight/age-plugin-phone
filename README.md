@@ -35,6 +35,12 @@ any third-party service.
   [Beta 6 release packages (Windows x64 ZIP & Android ARM64 APK)](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6) ·
   [Desktop CLI on crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.6)
 
+**Preparing Beta 7.** The [Beta 7 notes](docs/releases/v0.1.0-beta.7.md)
+cover the unsigned Windows ZIP, optional PowerShell installer, signed APK
+and upgrade from Beta 6. Use those instructions only with the matching
+published [GitHub Release](https://github.com/biulight/age-plugin-phone/releases).
+The repository's `install.ps1` is a build template.
+
 **Platform boundaries:** Beta 6 provides a test-signed Windows x64 ZIP,
 Windows/macOS source installation, and a signed Android ARM64 APK. macOS remains
 experimental, iOS has no public distribution, Linux desktop hardware setup is

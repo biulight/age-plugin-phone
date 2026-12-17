@@ -113,7 +113,7 @@ test("QR and USB retries do not depend on Wi-Fi recovery", () => {
   for (const enabled of [false, true]) {
     const runtime = { ...status, wifi: { ...status.wifi, enabled } };
     const qr = lastRequest({ ...runtime, lastRequest: { transport: "qr", outcome: "request_expired", finishedAtUnix: 1 } });
-    expect(qr.title).toBe("请求已超时");
+    expect(qr.title).toBe("请求已过期");
     expect(qr.hint).toContain("新的二维码");
     const usb = lastRequest({ ...runtime, lastRequest: { transport: "usb", outcome: "connection_lost", finishedAtUnix: 2 } });
     expect(usb.title).toBe("连接中断");
@@ -131,11 +131,13 @@ test("delivery, signed expiry and verification have different retry guidance", (
   for (const transport of ["wifi", "usb"] as const) {
     for (const [outcome, title] of [
       ["timed_out", "验证已超时"], ["send_timed_out", "响应发送超时"],
-      ["request_expired", "请求已超时"], ["cancelled", "请求已取消"],
+      ["request_expired", "请求已过期"], ["cancelled", "请求已取消"],
     ] as const) {
       const result = lastRequest({ ...status, lastRequest: { transport, outcome, finishedAtUnix: 1 } });
       expect(result.title).toBe(title);
-      expect(result.hint).not.toContain("ADB");
+      if (outcome === "timed_out") expect(result.hint).toContain("及时验证");
+      if (outcome === "send_timed_out") expect(result.hint).toContain(transport === "usb" ? "USB" : "Wi-Fi");
+      if (outcome !== "send_timed_out") expect(result.hint).not.toContain("ADB");
       expect(result.hint).toContain("重新发起");
     }
   }

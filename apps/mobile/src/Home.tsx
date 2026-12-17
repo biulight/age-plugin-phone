@@ -19,7 +19,9 @@ function CurrentRequest({ request }: { request: NonNullable<PhoneRuntimeStatus["
     <small>{transportLabel(request.transport)} · {t("untrusted")}</small>
     <strong><bdi>{request.desktopLabel || t("unnamed")}</bdi></strong>
     {request.phase !== "displaying_response" &&
-      <p>{remaining > 0 ? t("secondsLeft", { seconds: remaining }) : t("waitingResult")}</p>}
+      <p>{remaining > 0
+        ? t(request.phase === "sending_response" ? "sendSecondsLeft" : "verifySecondsLeft", { seconds: remaining })
+        : t("waitingResult")}</p>}
     <details><summary>{t("requestFingerprint")}</summary><Fingerprint value={request.requestFingerprint} /></details>
   </section>;
 }
