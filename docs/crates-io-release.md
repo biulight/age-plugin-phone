@@ -183,10 +183,10 @@ run. HTTP errors other than a registry 404 never count as “not published”. A
 preflight can include explicitly blocked production dry-runs: inspect result.json.
 The alternate-registry evidence is separate and its archives are never uploaded.
 
-For Beta 7 use `0.1.0-beta.7` without a leading `v` for both dispatches.
+For Beta 8 use `0.1.0-beta.8` without a leading `v` for both dispatches.
 Retain the successful first-attempt preflight for that exact commit. The
 binary workflow checks the most recent matching preflight. Complete the
-[candidate checklist](release-signing.md#beta-7-candidate-checklist) before
+[candidate checklist](release-signing.md#beta-8-candidate-checklist) before
 approving the GitHub Release. Neither a preflight nor a signed acceptance-only
 APK authorizes publishing crates.
 

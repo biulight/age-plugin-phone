@@ -137,7 +137,8 @@ def publish(api, expected):
                     'release-artifacts-changed')
 
         evidence.check_frozen(blob, records, document)
-        require(archive.read('install.ps1') == build.installer(version), 'installer-mismatch')
+        for name, script in build.installers(version).items():
+            require(archive.read(name) == script, 'installer-mismatch')
         code = android_code()
         android = document['sources']['android']
         require(android['version_code'] == code and android['signer_certificate_sha256'] == ANDROID_SIGNER,

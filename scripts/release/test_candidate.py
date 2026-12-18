@@ -31,10 +31,10 @@ def windows_fixture():
     return bytes(image)
 
 
-def windows_archive(path, image):
+def windows_archive(path, image, version=VERSION):
     with zipfile.ZipFile(path, 'w') as archive:
         archive.writestr(EXE, image)
-        for name in ('LICENSE', f'v{VERSION}.md', 'windows-beta-quickstart.md', 'windows-wifi.md',
+        for name in ('LICENSE', f'v{version}.md', 'windows-beta-quickstart.md', 'windows-wifi.md',
                      'windows-wifi-firewall.ps1', 'windows-minimal-acceptance.ps1'):
             archive.writestr(name, b'fixture')
 

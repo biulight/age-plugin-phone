@@ -30,7 +30,11 @@ need the matching **signed Android ARM64 APK** from the
   [Windows installation guide](https://biulight.github.io/age-plugin-phone/installation/windows)
   to check SHA-256 against `SHA256SUMS.txt` for the files you use, including
   the extracted EXE. Checksums rely on a trusted Release. Keep SmartScreen enabled.
-- **macOS (experimental):** Apple Silicon Mac with Secure Enclave. Building from
+- **macOS (experimental):** macOS 14+ on Apple Silicon with Secure Enclave.
+  For Beta 8, check the matching Release for the ARM64 tar.gz and `install.sh`.
+  Verify the archive and inner executable against `SHA256SUMS.txt`. The linker
+  ad-hoc signature has no Developer ID or notarization. Keep Gatekeeper enabled.
+  Building from
   source requires Rust 1.88+ and Xcode Command Line Tools (`xcrun swiftc`); the
   Swift bridge is bundled in this crate. No mobile build tools or Developer ID
   certificate are needed. Broader macOS hardware/OS combinations remain

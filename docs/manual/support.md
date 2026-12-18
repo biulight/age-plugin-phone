@@ -10,7 +10,7 @@ Before installing, check whether your computer and phone combination is supporte
 | Platform | Status | Requirements and limits |
 | --- | --- | --- |
 | **Windows** | Beta | Windows 11 (or later) x64 with TPM 2.0 and Microsoft Platform Crypto Provider. Provided via PowerShell installer, portable ZIP, or source build. Windows Server and software-key fallbacks are not supported. |
-| **macOS** | Experimental | Apple Silicon Mac with Secure Enclave, built from source. The minimum deployment target is macOS 14. See the tested configuration below. Intel/T2 Macs are unverified. |
+| **macOS** | Experimental | Apple Silicon Mac with Secure Enclave, with a [prebuilt plugin or source build](installation/macos.md). The minimum deployment target is macOS 14. See the tested configuration below. Intel/T2 Macs are unverified. |
 | **Android** | Beta | Signed ARM64 APK. Requires StrongBox (P-256) security hardware and strong biometrics (fingerprint or secure face unlock). A recent Android version alone does not guarantee StrongBox support. |
 | **iOS** | Not publicly available | Internal development testing only (iOS 17+ with Secure Enclave and Face ID/Touch ID). No App Store or TestFlight distribution; Developer USB is unavailable. |
 | **Linux desktop** | Not supported | No supported hardware-backed desktop setup path in this beta. |
@@ -45,7 +45,7 @@ Already paired with an earlier beta? Check [versions and known limitations](refe
 ## Required tools and network notes
 
 - **age client**: Install `age` 1.3.1 or 1.4.0 (the default `phone` examples work with both). For native `tag` addresses, check the [encrypting client version](guides/recipients.md).
-- **Building from source** (optional on Windows, required on macOS): Rust 1.88+, plus Windows MSVC C++ Build Tools / Windows SDK on Windows or Xcode Command Line Tools on macOS.
+- **Building from source** (optional on Windows and macOS): Rust 1.88+, plus Windows MSVC C++ Build Tools / Windows SDK on Windows or Xcode Command Line Tools on macOS.
 - **Foreground Wi-Fi**: Because Lumekey uses no cloud push server, it must remain open in the foreground on a reachable local IPv4 network and cannot wake in the background.
 - **Developer USB**: Requires Android Platform-Tools (`adb`), USB debugging, and explicit ADB authorization. Note that an authorized ADB computer has broader access to your phone than this plugin needs.
 - **QR & Bluetooth**: QR requires working cameras and camera permissions on both devices and remains experimental. Bluetooth (BLE) is reserved in the CLI but not yet implemented.

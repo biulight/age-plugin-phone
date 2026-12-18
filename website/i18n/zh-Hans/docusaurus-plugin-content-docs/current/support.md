@@ -10,7 +10,7 @@ sidebar_position: 2
 | 平台 | 当前状态 | 要求与限制 |
 | --- | --- | --- |
 | **Windows** | Beta 测试 | Windows 11（或更新版本）x64 系统，配备 TPM 2.0 与 Microsoft Platform Crypto Provider。提供 PowerShell 安装脚本、便携 ZIP 与源码安装方式。不支持 Windows Server，也不回退到软件密钥。 |
-| **macOS** | 实验性 | 配备 Secure Enclave 的 Apple Silicon Mac，需从源码安装。最低部署目标为 macOS 14，实测配置见下表。Intel/T2 Mac 尚未验证。 |
+| **macOS** | 实验性 | 配备 Secure Enclave 的 Apple Silicon Mac，可[使用预编译包或从源码安装](installation/macos.md)。最低部署目标为 macOS 14，实测配置见下表。Intel/T2 Mac 尚未验证。 |
 | **Android** | Beta 测试 | 已签名的 ARM64 APK。需要设备具备 StrongBox（P-256）安全硬件并开启强生物识别（指纹或安全面容解锁）。仅满足 Android 系统版本不代表一定具备 StrongBox。 |
 | **iOS** | 暂未公开分发 | 仅限内部开发测试（iOS 17+，使用 Secure Enclave 与 Face ID/Touch ID）。暂无 App Store 或 TestFlight 安装包，不支持开发者 USB。 |
 | **Linux 桌面** | 暂不支持 | 当前 Beta 尚未提供受支持的桌面硬件密钥配置路径。 |
@@ -45,7 +45,7 @@ sidebar_position: 2
 ## 所需工具与网络说明
 
 - **age 客户端**：安装 `age` 1.3.1 或 1.4.0（默认 `phone` 示例均适用）。使用原生 `tag` 地址时，请核对[加密端版本](guides/recipients.md)。
-- **从源码编译**（Windows 可选、macOS 必需）：需要 Rust 1.88+，以及 Windows MSVC C++ Build Tools / Windows SDK 或 macOS Xcode Command Line Tools。
+- **从源码编译**（Windows 和 macOS 均可选）：需要 Rust 1.88+，以及 Windows MSVC C++ Build Tools / Windows SDK 或 macOS Xcode Command Line Tools。
 - **前台 Wi-Fi**：因为 Lumekey 不依赖云端推送服务器，所以使用时需保持应用在前台并连在可互通的本地 IPv4 网络中，不支持后台唤醒。
 - **开发者 USB**：需要 Android Platform-Tools（`adb`）、USB 调试和明确的 ADB 授权。请注意，获准使用 ADB 的电脑对手机拥有比本应用所需更广的访问能力。
 - **二维码与蓝牙**：二维码方式要求两端摄像头及权限正常，仍属实验性。蓝牙（BLE）在命令行中仅保留选项，尚未实现。

@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Commands and environment variables
 
-Use this reference with **0.1.0-beta.7**. For everyday use, prefer `setup` (which manages local file paths automatically). Run `age-plugin-phone --help` or `age-plugin-phone <command> --help` for full CLI usage. Running `age-plugin-phone` without a subcommand is equivalent to `status`.
+Use this reference with **0.1.0-beta.8**. For everyday use, prefer `setup` (which manages local file paths automatically). Run `age-plugin-phone --help` or `age-plugin-phone <command> --help` for full CLI usage. Running `age-plugin-phone` without a subcommand is equivalent to `status`.
 
 ## Everyday commands
 
@@ -65,7 +65,7 @@ Set these in the process that launches `age`. `setup` and explicit diagnostic co
 | `AGE_PLUGIN_PHONE_MESSAGES` | Off | Enables payload-free desktop progress hints for `1`, `true`, `yes`, or `on` (case-insensitive, surrounding whitespace ignored); QR is still visible when off |
 | `AGE_PLUGIN_PHONE_CONFIG_DIR` | `%LOCALAPPDATA%\age-plugin-phone` (Windows) or `~/Library/Application Support/age-plugin-phone` (macOS) | Absolute alternate configuration root; use the same value for pairing and subsequent `age` calls |
 
-Only the [Windows installer](../installation/windows.md#powershell-installer) reads `AGE_PLUGIN_PHONE_INSTALL_DIR` and `AGE_PLUGIN_PHONE_VERSION`. By default it installs its own release version. Explicit versions accept an optional `v` prefix for `0.1.0-beta.7` and later (including RC builds and `0.1.0`); `latest` is reserved for stable releases and never selects a beta or RC.
+Both the [Windows](../installation/windows.md#powershell-installer) and [Mac](../installation/macos.md#install-plugin) installers read `AGE_PLUGIN_PHONE_INSTALL_DIR` and `AGE_PLUGIN_PHONE_VERSION`. By default they install their own release. An optional `v` prefix is accepted. In the 0.1.0 series Windows supports Beta 7 onward and macOS Beta 8 onward. Both accept RCs and the stable version. Explicit `latest` requires a published stable version.
 
 Managed `setup` writes public identity stubs (`identity-<hex>.txt`) and private pairing files under the configuration root above.
 

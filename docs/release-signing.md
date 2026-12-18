@@ -1,7 +1,8 @@
 # Release builds and Android signing
 
 The manual [binary workflow](../.github/workflows/alpha-release.yml) runs on protected
-`main`. It produces an unsigned Windows x64 ZIP and a signed Android ARM64 APK.
+`main`. It produces an unsigned Windows x64 ZIP, a macOS ARM64 tar.gz,
+both versioned installers and a signed Android ARM64 APK.
 TPM and StrongBox operations still require the original keys and protocol checks.
 Historical releases retain their original test-signature records.
 
@@ -9,11 +10,11 @@ Configure two separate environments restricted to protected `main`. Require
 reviewers for both. Only the Android build uses `alpha-release`, which holds the
 signing credentials. Only `publish` uses `alpha-release-publish`, which must have
 **no signing secrets**. Confirm that both approval rules are actually enforced
-before dispatch. Windows and assembly jobs have read-only access.
+before dispatch. Desktop and assembly jobs have read-only access.
 
 Use a clean checkout. The binary and crates workflows reject staged,
 unstaged and non-ignored untracked files. The binary workflow checks
-before Windows compilation, after Android dependency installation and
+before desktop compilation, after Android dependency installation and
 before restoring the signing key. It checks again at packaging, assembly
 and promotion. Keep build products in ignored paths or outside the checkout.
 Stop on unexpected changes and investigate the generating step.
@@ -31,7 +32,7 @@ signing. A missing or failed push still blocks release.
 For an in-place phone acceptance update, dispatch `alpha-release.yml` on `main`
 with its full `expected_commit` and `acceptance_only=true`. This mode validates the checkout
 SHA and manifest versions, builds only Android using the existing `alpha-release` signing
-configuration, and uploads a 90-day `age-plugin-phone-VERSION-android-acceptance-ATTEMPT` artifact. Windows, assembly and
+configuration, and uploads a 90-day `age-plugin-phone-VERSION-android-acceptance-ATTEMPT` artifact. Desktop builds, assembly and
 publication are skipped. No tag or Release is created. Never promote this
 artifact or reuse its device results for a full candidate.
 
@@ -60,10 +61,10 @@ plugin. It leaves `age`, Shine, ADB, phone updates and `setup` to the user.
 Manual installation from the [portable ZIP](windows-beta-quickstart.md)
 remains available.
 
-Once Beta 7 has shipped, the fixed-version entry point is
+Once Beta 8 has shipped, the fixed-version entry point is
 
 ```powershell
-irm -UseBasicParsing https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.7/install.ps1 | iex
+irm -UseBasicParsing https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.ps1 | iex
 ```
 
 Use the following stable entry point only after v0.1.0 is published as latest.
@@ -82,7 +83,7 @@ Each published script embeds its release version, including beta and RC
 versions. In a fresh session, optional overrides look like this
 
 ```powershell
-$env:AGE_PLUGIN_PHONE_VERSION = '0.1.0-beta.7'
+$env:AGE_PLUGIN_PHONE_VERSION = '0.1.0-beta.8'
 $env:AGE_PLUGIN_PHONE_INSTALL_DIR = 'C:\Users\Example\Tools\phone'
 .\install.ps1
 ```
@@ -118,6 +119,29 @@ During device acceptance, confirm the running plugin's image path for both
 an `age` request and a Shine request while waiting for phone approval.
 Compare its SHA-256 with the frozen EXE entry. Shell lookup alone cannot
 establish which file another process launched.
+
+## macOS installer
+
+Use the [Mac installation guide](manual/installation/macos.md). Once Beta 8
+ships, the fixed script URL is
+`https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.sh`.
+Use `https://github.com/biulight/age-plugin-phone/releases/latest/download/install.sh`
+only after stable publication. Verify and inspect a saved copy before running
+`sh ./install.sh`. A direct pipe executes remote code before user inspection.
+
+The release script embeds its version. Explicit `AGE_PLUGIN_PHONE_VERSION`
+accepts the same series as Windows starting at Beta 8. An explicit `latest`
+resolves the stable release once. All subsequent downloads use that tag.
+Keep the local user-owned `AGE_PLUGIN_PHONE_INSTALL_DIR` separate from
+Cargo and configuration. A bin directory below a root with `.crates.toml`
+or `.crates2.json` stays reserved even after clearing Cargo environment
+overrides. The installer uses system Perl for Unicode path comparisons and
+rejects extra access grants, shared write permissions and special file modes.
+The script locks a private staging directory, checks
+the archive, executable, ad-hoc signature and version, then renames the
+verified file on the same volume. It does not edit shell profiles.
+On an interrupted installation confirm no installer is active before inspecting
+a leftover `.age-plugin-phone.install` folder. Never touch the replay lock.
 
 ## Android signing key
 
@@ -207,19 +231,59 @@ claims. Test each advertised integration through that caller. Limit release note
 the verified scope and document user-facing restrictions. See the
 [roadmap](roadmap.md#before-expanding-support) for wider rollout criteria.
 
-### Beta 7 candidate checklist
+### Beta 8 candidate checklist
 
-Prepare the [versioned notes](releases/v0.1.0-beta.7.md), rendered installer
-and six-file inventory from the same checkout. Before signing, check build
-`1003` against prior signed builds, including acceptance-only builds. The
-local comparison with Beta 6 (`1002`) cannot establish that the number is
+Prepare the [versioned notes](releases/v0.1.0-beta.8.md), rendered installers
+and eight-file inventory from the same checkout. Before signing, check build
+`1004` against prior signed builds, including acceptance-only builds. The
+local comparison with Beta 7 (`1003`) cannot establish that the number is
 unused. Resolve any conflict in source before freezing the candidate.
 
 Use one frozen artifact throughout. Record the commit, CI run and attempt,
 binary run and build attempt, frozen artifact ID and outer SHA-256, evidence
-SHA-256, EXE and APK hashes and signer fingerprint. Record the client,
+SHA-256, both desktop hashes, APK hash and signer fingerprint. Record the client,
 platform, route, expected result and observation per case. Mark unavailable
-checks explicitly. Keep observations private and separate from the six assets.
+checks explicitly. Keep observations private and separate from the eight assets.
+
+#### Apple Silicon distribution and physical acceptance
+
+Use the Mac tar.gz with the linker ad-hoc signature. There is no Developer ID
+or Apple notarization. No Apple signing credentials belong in CI. Test the
+frozen archive, inner CLI and rendered script on a standard account without
+Rust, Xcode or Command Line Tools. Include macOS 14 for the deployment floor.
+Keep evidence of first-run behavior separate from a development host smoke test.
+
+- Download the frozen candidate through a browser. Verify the independently
+  approved digests. Test the manual download with normal quarantine and
+  Archive Utility. Record the actual quarantine state and Gatekeeper result.
+  An unquarantined transfer cannot close this check. Never remove quarantine,
+  change system security policy or claim a local build passes this gate.
+- Test the exact script via local download mapping before publication.
+  Test fresh installation, repeat, upgrade and failed replacement, bad hashes,
+  custom directories and Cargo precedence. Keep both copies. Verify the
+  actual running image path and hash through age and Shine separately.
+  After publication repeat both real download paths from the versioned Release
+  on a clean system before crates publication. Check both stable latest URLs
+  separately at 0.1.0.
+- Before updating Android, test the original Beta 7 Cargo pairing with the new
+  desktop. Establish this baseline on the Mac before either update if needed.
+  Use a separate fresh pairing with full fingerprint confirmation on both ends.
+  Exercise both Secure Enclave roles, process reopen, reboot and unlock,
+  original stub, retained files and offline recovery. A status probe alone
+  does not exercise keys. Run the native role tests on the candidate commit.
+- Verify Wi-Fi pairing, authenticated discovery, foreground transitions and
+  reconnect. Test camera permission denial and recovery in the actual caller.
+  Pair and decrypt over QR with preview off, visible and hidden. Check window
+  closure before fingerprint entry, Escape, expiry, old response rejection
+  and fresh retry. Record frame collection and authenticated decryption separately.
+- Run the Windows-hosted Android restart cases against this same APK. Also
+  check Mac contention with the workspace and packaged core tests. On a
+  recurrence preserve the failed operation and OS code only. Block on lost
+  consumption, repeated response acceptance or output under uncertainty.
+  Do not reset state to work around an error.
+
+Both desktop archives and scripts, the signed APK and physical Mac checks are
+mandatory before RC feature freeze. Do not carry over Beta 7 exceptions.
 
 #### Prepare independent upgrade samples
 
@@ -233,7 +297,7 @@ The tag address is the same for both tag revisions.
 Check the actual stanza type. A matching tag takes precedence over a paired
 phone stanza, so a mixed file cannot establish paired `phone` compatibility.
 
-| Only phone stanza | Client pair (age / rage) | Retain from Beta 6 | Create with Beta 7 |
+| Only phone stanza | Client pair (age / rage) | Retain from Beta 7 | Create with Beta 8 |
 | --- | --- | --- | --- |
 | `phone-p256-v2` | 1.3.1 / 0.12.1 | `old-phone-13` | `new-phone-13` |
 | `phone-p256-v2` | 1.4.0 / 0.13.0 | `old-phone-14` | `new-phone-14` |
@@ -258,10 +322,10 @@ Recovery with rage does not establish phone-assisted rage support.
 
 | Stage | Required observations |
 | --- | --- |
-| Beta 6 baseline | On the original Windows TPM pairing and signed Android build 1002, check the identity, device list, full pairing fingerprint and public stub. Open each retained file with the phone, then independently with the phone disconnected. Stop on any failure. |
+| Beta 7 baseline | On the original Windows TPM and Mac Secure Enclave pairings and signed Android build 1003, check the identity, device list, full pairing fingerprint and public stub. Open each retained file with the phone, then independently with the phone disconnected. Stop on any failure. |
 | Windows only | Check manual ZIP and [installer](#windows-installer) paths, including clean install, upgrade, custom path, conflicts, interrupted download, bad digest and locked EXE. Use the [offline download mapping](../scripts/release/README.md) before publication. Verify the previous EXE survives failure and configuration remains intact. |
-| Transition | With Beta 7 on Windows and Beta 6 still on Android, check the live EXE path and hash in age and Shine. Open retained files through the original pairing. Record this transitional check separately. |
-| Android in place | Verify package, ARM64, build and the single signer against the installed APK and pinned certificate. Install over Beta 6. Compare the original identity, devices, all 64 fingerprint characters and unchanged stub. Never uninstall, clear data, re-pair or restore a replay snapshot to make a check pass. |
+| Transition | With Beta 8 on each desktop and Beta 7 still on Android, check the live executable path and hash in age and Shine. Open retained files through the original pairing. Record this transitional check separately. |
+| Android in place | Verify package, ARM64, build and the single signer against the installed APK and pinned certificate. Install over Beta 7. Compare the original identity, devices, all 64 fingerprint characters and unchanged stub. Never uninstall, clear data, re-pair or restore a replay snapshot to make a check pass. |
 | Both endpoints | Open retained and newly encrypted files with the original pairing and fresh verification for each. Disconnect the phone and repeat independent recovery for every file. Compare bytes with the disposable originals. |
 | Failure and recovery | Complete [restart rejection](../scripts/g3/android-restart.md) for cancellation, timeout and Wi-Fi loss. Repeat [foreground recovery and Shine](../scripts/p1/README.md#beta-7-recovery-and-feedback) with the frozen packages over Wi-Fi and Developer USB. Confirm failed operations release no plaintext, old callbacks cannot finish a replacement and retries require fresh approval. |
 
@@ -290,8 +354,7 @@ published releases.
 1. Prepare the exact release versions, increase Android `versionCode` beyond
    the installed build and commit `docs/releases/vVERSION.md`. The full build
    also requires the [versioned installer template](../scripts/release/README.md#build-inputs).
-   Beta 8 and later need macOS assembly support. Until then these builds stop
-   before the signing job.
+   Check the ARM64 packaging CI and both installer templates before signing.
 2. Merge into protected `main`. Keep the branch at that SHA through publication.
    Run full CI and the [registry preflight](crates-io-release.md#dispatch-a-preflight).
    The most recent matching preflight must pass on its first attempt.
@@ -302,7 +365,7 @@ published releases.
    ZIP, its outer SHA-256 and the evidence digest. Download that artifact by
    ID, verify the outer ZIP, then check the internal `release-evidence.json`,
    `SHA256SUMS.txt`, desktop executable and Android signer. Verify the
-   unsigned ZIP, script and signed APK **together** on hardware. Record
+   ZIP, tar.gz, both scripts and signed APK **together** on hardware. Record
    SHA, run, build attempt, artifact ID, digests and device observations
    separately. Never approve with missing [device checks](#device-checks-by-release-scope).
 5. Approve `alpha-release-publish` only for that frozen candidate. The job
@@ -313,7 +376,7 @@ published releases.
    making the draft public, it rechecks the availability, names, IDs, sizes and
    digests of the original platform and frozen Actions artifacts. Beta and RC versions
    remain prereleases. Only the stable version can become latest.
-6. After a successful workflow, dispatch [crates publication](crates-io-release.md#normal-publication)
+6. After a successful workflow and public download checks, dispatch [crates publication](crates-io-release.md#normal-publication)
    for the same SHA and version. Retain the source and frozen artifacts
    through recovery. The workflow requests 90 days of retention.
 

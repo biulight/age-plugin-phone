@@ -58,7 +58,7 @@ impl FileReplayGuard {
         let (directory, child, pending, lock) = open_storage(path.as_ref())?;
         let encoded = directory
             .read(&child, MAX_STATE_BYTES)
-            .map_err(|_| Error::ReplayState)?;
+            .map_err(|error| open_error("state read", &error))?;
         let state = ReplayState::decode(&encoded, capacity)?;
         if state.scope != expected_scope {
             return Err(Error::ReplayState);
@@ -162,9 +162,25 @@ impl ReplayStore for FileReplayGuard {
     }
 }
 
+#[cfg(test)]
+std::thread_local! {
+    static OPEN_IO: std::cell::Cell<Option<(&'static str, i32)>> = const { std::cell::Cell::new(None) };
+}
+
+fn open_error(operation: &str, error: &StorageError) -> Error {
+    #[cfg(test)]
+    if let StorageError::Io(name, code) = error {
+        OPEN_IO.set(Some((*name, *code)));
+    }
+    if cfg!(test) {
+        eprintln!("macOS replay open: {operation}: {error:?}");
+    }
+    Error::ReplayState
+}
+
 fn open_storage(path: &Path) -> Result<(Directory, PathBuf, PathBuf, PrivateLock), Error> {
     let directory = Directory::open(path.parent().ok_or(Error::ReplayState)?)
-        .map_err(|_| Error::ReplayState)?;
+        .map_err(|error| open_error("directory open", &error))?;
     let child = PathBuf::from(path.file_name().ok_or(Error::ReplayState)?);
     let mut pending = OsString::from(child.as_os_str());
     pending.push(".pending");
@@ -173,10 +189,11 @@ fn open_storage(path: &Path) -> Result<(Directory, PathBuf, PathBuf, PrivateLock
     lock.push(".lock");
     let lock = directory
         .lock(Path::new(&lock))
-        .map_err(|_| Error::ReplayState)?;
+        .map_err(|error| open_error("lock acquire/validate", &error))?;
     match directory.read(&pending, 64) {
         Err(StorageError::Missing) => {}
-        _ => return Err(Error::ReplayState),
+        Err(error) => return Err(open_error("pending check", &error)),
+        Ok(_) => return Err(Error::ReplayState),
     }
     Ok((directory, child, pending, lock))
 }
@@ -286,7 +303,13 @@ mod tests {
             let scope = ReplayScope::new(ReplayRole::DesktopResponses, [1; 16], [2; 16]);
             let result = FileReplayGuard::open(Path::new(&root).join("responses"), scope, 2);
             if std::env::var_os("AGE_PHONE_M2_LOCKED").is_some() {
-                assert!(result.is_err());
+                assert!(matches!(result, Err(Error::ReplayState)));
+                let (operation, errno) = OPEN_IO.take().expect("missing lock diagnostic");
+                assert_eq!(operation, "flock");
+                assert_eq!(
+                    std::io::Error::from_raw_os_error(errno).kind(),
+                    std::io::ErrorKind::WouldBlock
+                );
             } else {
                 let mut guard = result.unwrap();
                 assert_eq!(
@@ -316,7 +339,18 @@ mod tests {
         guard
             .consume_response([1; 16], [2; 16], [3; 32], 110, 100)
             .unwrap();
+        // Exercise the replacement lock with an already consumed response.
+        // The child finishes under contention before the parent releases it.
+        let path = root.join("responses");
+        std::fs::rename(root.join("responses.lock"), root.join("old.lock")).unwrap();
+        let replacement = FileReplayGuard::open(&path, scope, 2).unwrap();
+        assert_eq!(
+            guard.consume_response([1; 16], [2; 16], [4; 32], 110, 100),
+            Err(Error::ReplayState)
+        );
         drop(guard);
+        run(true);
+        drop(replacement);
         run(false);
         std::fs::remove_dir_all(root).unwrap();
     }

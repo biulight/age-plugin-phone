@@ -2,7 +2,20 @@
 
 All notable changes to this project are documented here.
 
-## 0.1.0-beta.7 — Unreleased
+## 0.1.0-beta.8 — Unreleased
+
+- Prepare an experimental macOS 14+ Apple Silicon tar.gz and user-level
+  installer. Keep the Cargo installation separate and check both the archive
+  and the plugin before replacement.
+- Verify the Mac package and both installers with the Windows ZIP and signed
+  Android APK in one frozen candidate. Add macOS replay lock diagnostics and
+  a contention regression.
+
+## [0.1.0-beta.7] - 2026-12-18
+
+[Release packages](https://github.com/biulight/age-plugin-phone/actions/runs/50179369634)
+and [four crates](https://github.com/biulight/age-plugin-phone/actions/runs/50316247281)
+were published from `c41c21a`.
 
 - Replace Windows test signing with an unsigned portable x64 ZIP and a
   versioned PowerShell installer. Publish a common SHA-256 list and build

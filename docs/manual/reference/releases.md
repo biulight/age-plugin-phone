@@ -7,14 +7,18 @@ sidebar_position: 2
 
 Use only disposable or synthetic data. Check the [official releases](https://github.com/biulight/age-plugin-phone/releases) for the latest downloads.
 
-## Beta 7 (current) {#beta-7}
+## Beta 8 {#beta-8}
+
+Check the official release listing before upgrading. Beta 8 adds the [Apple Silicon archive and installer](../installation/macos.md#install-plugin). It keeps protocol v2 and all three formats. [Upgrade the desktop first](../guides/recovery.md#upgrade-in-place), then install Android build `1004` over `1003`. Keep your original pairing and independent recovery key.
+
+## Beta 7 {#beta-7}
 
 [Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7) keeps the Lumekey app name and Android signing identity (build `1003`), the `age-plugin-phone` CLI, protocol v2, and existing recipient formats. Check **Settings → About Lumekey** on your phone and `age-plugin-phone --version` on your computer.
 
-- **Simpler Windows installation**: adds a [PowerShell installer](../installation/windows.md#powershell-installer) alongside the portable ZIP, with a single `SHA256SUMS.txt` checksum list for the release. macOS remains source-only.
+- **Simpler Windows installation**: adds a [PowerShell installer](../installation/windows.md#powershell-installer) alongside the portable ZIP, with a single `SHA256SUMS.txt` checksum list for the release. Beta 7 on macOS requires a source build.
 - **Clearer expiry and retry handling**: Lumekey distinguishes verification and response-delivery countdowns, enforces signed request deadlines, and gives clearer retry guidance for Wi-Fi, Developer USB, and QR.
 - **Stricter USB checks**: verifies the selected Android device and reverse-port mapping before accepting results, and flags uncertain cleanup instead of ignoring it.
-- **In-place upgrades**: [upgrade from Beta 3–6](../guides/recovery.md#upgrade-in-place) by updating the desktop plugin first and installing Android build `1003` over the existing app—your keys, pairing, and existing `phone`, `p256tag`, and `p256tagv2` files stay intact. (Upgrading in place from Beta 1 or Beta 2 remains unverified.)
+- **In-place upgrades**: upgrade from Beta 3–6 by updating the desktop plugin first and installing Android build `1003` over the existing app—your keys, pairing, and existing `phone`, `p256tag`, and `p256tagv2` files stay intact. (Upgrading in place from Beta 1 or Beta 2 remains unverified.)
 
 ## Current limitations
 

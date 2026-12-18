@@ -15,6 +15,7 @@ from unittest.mock import MagicMock, patch
 
 import android_restart_acceptance as probe
 from android_restart_acceptance import ProbeFailure, candidate, evidence, g3, windows
+import test_binary
 import test_candidate
 from test_ios_restart_replay import fixture
 
@@ -83,6 +84,27 @@ class CandidateTests(unittest.TestCase):
         for key, value in [("commit", "1" * 40), ("run_id", 21), ("attempt", 3)]:
             with patch.object(self.args, key, value), self.assertRaises(candidate.Stop):
                 self.prepare(self.sample.frozen)
+
+
+class MacInclusiveCandidate(unittest.TestCase):
+    def test_restart_driver_checks_three_platform_freeze(self):
+        pipeline = test_binary.Pipeline()
+        self.addCleanup(pipeline.doCleanups)
+        pipeline.setUp()
+        pipeline.freeze()
+        archive = Path("candidate.zip")
+        archive.write_bytes(pipeline.api.downloads[
+            f"https://api.github.com/repos/{candidate.REPOSITORY}/actions/artifacts/44/zip"])
+        doc = evidence.read(Path("candidate", candidate.EVIDENCE).read_bytes())
+        args = SimpleNamespace(candidate=archive, artifact_id=44, archive_sha256=evidence.digest(archive.read_bytes()),
+                               evidence_sha256=evidence.digest(evidence.encode(doc)),
+                               commit=test_candidate.SHA, run_id=20, attempt=1)
+        with patch.object(args, "artifact_id", doc["sources"]["macos"]["artifact_id"]), \
+                self.assertRaisesRegex(ProbeFailure, "frozen-source-id-collision"):
+            probe.prepare_candidate(args, Path.cwd())
+        record = probe.prepare_candidate(args, Path.cwd())
+        self.assertEqual(record["version"], test_binary.VERSION)
+        self.assertEqual(evidence.digest(args.plugin.read_bytes()), record["windows"]["executable_sha256"])
 
 
 class DeviceTests(unittest.TestCase):

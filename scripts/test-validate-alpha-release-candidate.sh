@@ -29,7 +29,7 @@ mkdir -p "$fixture/scripts/release" "$fixture/apps/mobile/src-tauri" "$fixture/d
 cp scripts/check-release-version.sh "$fixture/scripts/"
 cp scripts/release/candidate.py "$fixture/scripts/release/"
 validator="$repo_root/scripts/validate-alpha-release-candidate.sh"
-for candidate in 0.1.0-alpha.5 0.1.0-beta.7 0.1.0 0.1.0-rc.1 0.1.0-beta 0.1.0-beta.2.extra \
+for candidate in 0.1.0-alpha.5 0.1.0-beta.7 0.1.0-beta.8 0.1.0 0.1.0-rc.1 0.1.0-beta 0.1.0-beta.2.extra \
   0.1.0-beta.0 0.1.0-beta.07 0.1.0-rc.01 0.1.0-rc.0 0.1.0+build 0.2.0; do
   cat > "$fixture/Cargo.toml" <<EOF
 [workspace.package]
@@ -43,7 +43,7 @@ EOF
   cp "$fixture/apps/mobile/package.json" "$fixture/apps/mobile/src-tauri/tauri.conf.json"
   touch "$fixture/docs/releases/v$candidate.md"
   case "$candidate" in
-    0.1.0-beta.7|0.1.0|0.1.0-rc.1)
+    0.1.0-beta.7|0.1.0-beta.8|0.1.0|0.1.0-rc.1)
       (cd "$fixture" && "$validator" "$commit" "$commit" "$candidate" false false)
       rm "$fixture/docs/releases/v$candidate.md"
       (cd "$fixture" && expect_failure "$validator" "$commit" "$commit" "$candidate" false false)

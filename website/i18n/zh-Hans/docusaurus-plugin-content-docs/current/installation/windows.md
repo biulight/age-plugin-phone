@@ -7,53 +7,90 @@ sidebar_position: 1
 
 安装桌面 CLI 与对应的 Android 应用，并在创建配对之前检查设备硬件能力。请先阅读[支持范围与前置条件](../support.md)。
 
+:::note Beta 8 安装包
+请先确认[官方发布页](https://github.com/biulight/age-plugin-phone/releases)已提供 Beta 8 及相应下载文件。使用 [Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7) 时请按照该版本的发布说明操作。
+:::
+
 :::tip 正在从旧测试版升级？
 如果你已有旧版配对，请先阅读[升级时保留配对](../guides/recovery.md#upgrade-in-place)再安装。保留现有电脑状态和手机应用数据，升级后无需重新运行 `setup`。
 :::
 
 ## 安装桌面 CLI
 
-下方文件均来自 [Beta 7 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7)。
+下方文件均来自 [Beta 8 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8)。
+
+下列安装方式任选一种。使用脚本或便携包时，请先从同一可信发布页下载 [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt)。逐一核对 SHA-256 与清单中唯一的同名条目是否一致，可忽略大小写。条目缺失、重复或摘要不符时请停止。若整个发布版本被替换，同一发布页上的清单也无法证明来源。
 
 ### PowerShell 安装脚本（推荐） {#powershell-installer}
 
-使用普通用户账户打开 Windows PowerShell 5.1 或 PowerShell 7，执行：
+在新建文件夹中，以普通用户身份打开 Windows PowerShell 5.1 或 PowerShell 7。先下载脚本，暂不运行。
 
 ```powershell
-Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.7/install.ps1' -OutFile .\install.ps1
-.\install.ps1
+Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.ps1' -OutFile .\install.ps1
 ```
 
-脚本会自动下载对应的 `v0.1.0-beta.7` 安装包、核对 SHA-256 摘要和版本号，并将 `age-plugin-phone.exe` 安装到 `%LOCALAPPDATA%\Programs\age-plugin-phone`，不会改动你原有的 `PATH` 和配对数据。如果系统禁止运行 `.ps1` 脚本，请直接改用下方的便携 ZIP。
-
-<details>
-<summary>可选：运行前核对脚本摘要或自定义安装目录</summary>
-
-运行 `.\install.ps1` 前，可以先下载 [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.7/SHA256SUMS.txt)、查看脚本内容，并将下方输出的 SHA-256 与清单中的 `install.ps1` 一行逐位比对（忽略大小写）：
+查看脚本内容，将以下摘要与清单中的 `install.ps1` 条目比对。
 
 ```powershell
 Get-FileHash .\install.ps1 -Algorithm SHA256
 ```
 
-如需更改安装位置，可在运行 `.\install.ps1` 前将 `AGE_PLUGIN_PHONE_INSTALL_DIR` 设为专用的本地绝对路径（位于插件配置目录之外，且不包含符号链接或目录联接）。脚本默认安装所属版本（`0.1.0-beta.7`），也可以通过 `AGE_PLUGIN_PHONE_VERSION` 指定其他受支持版本。如果正在升级，请先关闭正在运行的 `age-plugin-phone.exe`。
+校验通过后，关闭正在运行的插件，再运行脚本。脚本会检查压缩包、EXE 和版本号，默认安装到 `%LOCALAPPDATA%\Programs\age-plugin-phone`，并保留 PATH 和配对数据。
 
-</details>
+如需自定义目录，请在运行前将 `AGE_PLUGIN_PHONE_INSTALL_DIR` 设为配置目录之外的本地专用绝对路径，路径中不能有符号链接或目录联接。默认安装 `0.1.0-beta.8`，也可以用 `AGE_PLUGIN_PHONE_VERSION` 指定其他受支持版本。
+
+```powershell
+.\install.ps1
+```
+
+安装成功后继续[检查 PATH](#check-path)。如果 PowerShell 策略阻止脚本运行，请保留策略并改用便携 ZIP。
+
+### 便携 ZIP
+
+下载 [`age-plugin-phone-0.1.0-beta.8-windows-x64.zip`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/age-plugin-phone-0.1.0-beta.8-windows-x64.zip)。在下载目录中先核对 ZIP 摘要，暂不解压。
+
+```powershell
+Get-FileHash .\age-plugin-phone-0.1.0-beta.8-windows-x64.zip -Algorithm SHA256
+```
+
+仅在摘要一致后，才解压到名为 `plugin` 的**新目录**。
+
+```powershell
+Expand-Archive -LiteralPath .\age-plugin-phone-0.1.0-beta.8-windows-x64.zip -DestinationPath .\plugin
+```
+
+仍在同一个 PowerShell 窗口中，将 EXE 摘要与清单中单独的 `age-plugin-phone.exe` 条目比对。
+
+```powershell
+Get-FileHash .\plugin\age-plugin-phone.exe -Algorithm SHA256
+```
+
+校验通过后，将文件夹移到固定位置，例如 `C:\Tools\age-plugin-phone`。保留 EXE 文件名和随包提供的 Wi-Fi 辅助脚本。用这个目录[检查 PATH](#check-path)。
 
 :::note Windows SmartScreen 提示
-测试版暂未购买商业代码签名证书，首次运行时 **Windows SmartScreen** 可能会提示「未知发布者」。请确认文件来自官方 GitHub Releases 页面（也可按需核对 SHA-256 摘要）后再放行，无需关闭 Windows 安全防护。
+EXE 未签名，SmartScreen 可能提示「未知发布者」。请保持 Windows 安全防护开启。
 :::
 
 ### 加入 PATH 并验证 {#check-path}
 
 1. 在**编辑账户的环境变量**中，将 `%LOCALAPPDATA%\Programs\age-plugin-phone`（或你的自定义安装目录）加入用户 **Path**，然后重新打开一个 PowerShell 窗口。如果你配合 **Shine** 使用，修改 `PATH` 后请重启 Shine。
-2. 检查已安装的版本与硬件支持状态：
+2. 运行插件前，先检查下列命令各自的第一项结果。
 
 ```powershell
-age-plugin-phone --version
-age-plugin-phone status
+where.exe age-plugin-phone
+Get-Command age-plugin-phone.exe -All
+Get-Command age-plugin-phone -All
 ```
 
-确认 `--version` 输出为 `age-plugin-phone 0.1.0-beta.7`，且只读的 `status` 检查中以下平台行均为 `supported`：
+如果任一命令找不到插件或优先匹配其他副本、包装脚本，请先调整 PATH。下方命令使用已核验的 EXE 绝对路径。自定义目录或便携 ZIP 用户请改成实际路径。
+
+```powershell
+$pluginExe = "$env:LOCALAPPDATA\Programs\age-plugin-phone\age-plugin-phone.exe"
+& $pluginExe --version
+& $pluginExe status
+```
+
+确认 `--version` 输出为 `age-plugin-phone 0.1.0-beta.8`，且只读的 `status` 检查中以下平台行均为 `supported`：
 
 ```text
 status: common-transport-adb-alpha
@@ -66,7 +103,7 @@ microsoft_platform_crypto_provider: supported
 ```
 
 :::note 关于 `status` 中的历史 `alpha` 字段名
-`status` 中的 `alpha` 字段名（`common-transport-adb-alpha`、`windows_alpha_support`）为历史沿用名称。请以 `age-plugin-phone --version`（`0.1.0-beta.7`）为准核对桌面插件版本。
+`status` 中的 `alpha` 字段名（`common-transport-adb-alpha`、`windows_alpha_support`）为历史沿用名称。请以 `age-plugin-phone --version`（`0.1.0-beta.8`）为准核对桌面插件版本。
 :::
 
 <details>
@@ -78,32 +115,11 @@ microsoft_platform_crypto_provider: supported
 $env:Path = '<plugin-folder>;' + $env:Path
 ```
 
-若电脑上残留旧版插件、包装脚本或 Cargo 编译版导致调用了错误文件，请在新 PowerShell 窗口检查排在前面的路径：
-
-```powershell
-where.exe age-plugin-phone
-Get-Command age-plugin-phone -All
-```
-
-处理 `PATH` 冲突时不要删除配对数据，调整后重新运行 `age-plugin-phone --version`。详情见[故障排查](../troubleshooting.md#plugin-not-found)。
+重新执行上方三条路径检查命令。保留配对数据，详情见[故障排查](../troubleshooting.md#plugin-not-found)。
 
 </details>
 
-### 其他方式：便携 ZIP 或从源码安装
-
-<details>
-<summary>便携 ZIP</summary>
-
-从 [Beta 7 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7)下载 [`age-plugin-phone-0.1.0-beta.7-windows-x64.zip`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.7/age-plugin-phone-0.1.0-beta.7-windows-x64.zip)，解压到一个固定目录（例如 `C:\Tools\age-plugin-phone`），并保留文件名 `age-plugin-phone.exe`。如需使用 Wi-Fi 防火墙配置指南，请保留随包的 `windows-wifi-firewall.ps1` 辅助脚本。完成后按[加入 PATH 并验证](#check-path)操作。
-
-运行前如需对照 [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.7/SHA256SUMS.txt) 校验完整性（在对应文件所在目录分别执行）：
-
-```powershell
-Get-FileHash .\age-plugin-phone-0.1.0-beta.7-windows-x64.zip -Algorithm SHA256
-Get-FileHash .\age-plugin-phone.exe -Algorithm SHA256
-```
-
-</details>
+### 从源码安装
 
 <details>
 <summary>从源码安装（Cargo）</summary>
@@ -112,7 +128,7 @@ Get-FileHash .\age-plugin-phone.exe -Algorithm SHA256
 
 ```powershell
 rustup default stable-x86_64-pc-windows-msvc
-cargo install age-plugin-phone --version '=0.1.0-beta.7' --locked
+cargo install age-plugin-phone --version '=0.1.0-beta.8' --locked
 ```
 
 `rustup default` 会更改默认 Rust 工具链。Cargo 会将 `age-plugin-phone.exe` 安装到 `%USERPROFILE%\.cargo\bin`；请确保该目录位于 `age` 继承的 `PATH` 中，修改 `PATH` 后重新打开终端。
@@ -121,21 +137,16 @@ cargo install age-plugin-phone --version '=0.1.0-beta.7' --locked
 
 ## 安装手机应用和 age
 
-从 [Beta 7 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7)下载 [`age-plugin-phone-0.1.0-beta.7-android-arm64.apk`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.7/age-plugin-phone-0.1.0-beta.7-android-arm64.apk)（已签名的 Android ARM64 APK，构建号 `1003`）。
+从 [Beta 8 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8)下载 [`age-plugin-phone-0.1.0-beta.8-android-arm64.apk`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/age-plugin-phone-0.1.0-beta.8-android-arm64.apk)（已签名的 Android ARM64 APK，构建号 `1004`）。
 
-<details>
-<summary>可选：核对 APK 校验和与签名记录</summary>
-
-从同一发布页下载 [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.7/SHA256SUMS.txt) 和 [`android-signature-verification.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.7/android-signature-verification.txt)，比对两个文件的 SHA-256（忽略大小写）：
+从同一发布页下载 [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt) 和 [`android-signature-verification.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/android-signature-verification.txt)，比对两个文件的 SHA-256（忽略大小写）：
 
 ```powershell
-Get-FileHash .\age-plugin-phone-0.1.0-beta.7-android-arm64.apk -Algorithm SHA256
+Get-FileHash .\age-plugin-phone-0.1.0-beta.8-android-arm64.apk -Algorithm SHA256
 Get-FileHash .\android-signature-verification.txt -Algorithm SHA256
 ```
 
-确认 `android-signature-verification.txt` 中的 `release_version` 为 `0.1.0-beta.7`、`version_code` 为 `1003`、`signature_verification` 为 `passed`。升级时也可以将 `certificate_sha256` 与上一版本的可信记录比对，若不同请停止。
-
-</details>
+确认 `android-signature-verification.txt` 中的 `release_version: 0.1.0-beta.8`、`version_code: 1004`、`signature_verification: passed` 均与上述信息一致。升级时请将 `certificate_sha256` 与上一版本的可信记录比对，若不同请停止。
 
 安装 [age](https://github.com/FiloSottile/age#installation) 1.3 或更高版本，运行 `age --version` 确认版本。使用 Wi-Fi 或二维码时，将 APK 传到手机即可，跳过下方 USB 步骤。参见[选择连接方式](../guides/transports.md)。
 
@@ -157,13 +168,13 @@ adb devices -l
 将 APK 安装到手机：
 
 - **不用 USB**：把 APK 传到手机本地打开安装。Android 可能会提示为文件管理器或浏览器开启「安装未知应用」权限。
-- **通过 USB（`adb`）**：直接运行 `adb install -r .\age-plugin-phone-0.1.0-beta.7-android-arm64.apk`。
+- **通过 USB（`adb`）**：直接运行 `adb install -r .\age-plugin-phone-0.1.0-beta.8-android-arm64.apk`。
 
 如果手机上已有旧版，直接覆盖安装；若 Android 提示签名冲突，请立即停止，不要卸载应用或清除数据。
 
 打开 **Lumekey**。点欢迎页的地球图标，可选择简体中文、英语或跟随系统（以后可在**设置 → 语言**中切换）。
 
 - **首次安装**：先在系统设置中开启锁屏并录入强生物识别信息。点**开始使用 → 创建身份**，看到**身份已创建**后点**添加电脑**。
-- **原地升级**：在**设置 → 关于 Lumekey**中核对版本 `0.1.0-beta.7`，再到**设备**查看原电脑。若应用要求重新创建身份，请停止操作并保留应用数据。原配对还在时，跳过配对步骤，按[升级指南](../guides/recovery.md#upgrade-in-place)验证原配对。
+- **原地升级**：在**设置 → 关于 Lumekey**中核对版本 `0.1.0-beta.8`，再到**设备**查看原电脑。若应用要求重新创建身份，请停止操作并保留应用数据。原配对还在时，跳过配对步骤，按[升级指南](../guides/recovery.md#upgrade-in-place)验证原配对。
 
 首次配对请继续阅读[第一次加密与解密](../quick-start.md)。

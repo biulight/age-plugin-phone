@@ -17,7 +17,7 @@ from evidence import digest, metadata  # noqa: E402
 
 WINDOWS = os.name == 'nt'
 SHELL = os.environ.get('TEST_POWERSHELL', 'pwsh')
-BETA = '0.1.0-beta.7'
+BETA = '0.1.0-beta.8'
 RC = '0.1.0-rc.1'
 STABLE = '0.1.0'
 BASE = 'https://github.com/biulight/age-plugin-phone/releases/download'
@@ -122,6 +122,9 @@ class Installer(unittest.TestCase):
             self.archive.write_bytes(b'invalid zip')
         doc = dict(assets={self.archive.name: dict(sha256=digest(self.archive.read_bytes()))},
                    sources={'windows': dict(executable_sha256=digest(self.binary))})
+        if 'macos' in payloads(version):
+            doc['sources']['macos'] = dict(executable_sha256=digest(b'Mac executable'))
+            doc['assets'][payloads(version)['macos'][0]] = dict(sha256=digest(b'Mac archive'))
         self.sums = self.root / SUMS
         self.sums.write_bytes(metadata(doc)[SUMS])
 
@@ -181,6 +184,13 @@ class Installer(unittest.TestCase):
                          {n: b'untouched' for n in ['identity-stub', 'locator', 'replay']})
         self.assertFalse(self.config.exists())
         return output
+
+    def test_previous_release_and_current_layout(self):
+        self.package('0.1.0-beta.7')
+        self.install(embedded='0.1.0-beta.7')
+        self.package()
+        self.install()
+        self.assertEqual((self.directory / EXE).read_bytes(), self.binary)
 
     def test_fresh_repeat_and_upgrade(self):
         self.assertIn('Add the installation directory', self.install())

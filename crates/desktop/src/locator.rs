@@ -1052,7 +1052,7 @@ impl From<age_plugin_phone_platform_storage::macos::Error> for LocatorError {
             Error::Missing => Self::Missing,
             Error::AlreadyExists => Self::AlreadyExists,
             Error::Invalid => Self::Invalid,
-            Error::Storage => Self::Storage,
+            Error::Storage | Error::Io(..) => Self::Storage,
         }
     }
 }

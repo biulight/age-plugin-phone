@@ -7,14 +7,18 @@ sidebar_position: 2
 
 只使用可丢弃或合成的测试数据。前往[官方发布页](https://github.com/biulight/age-plugin-phone/releases)获取最新安装包。
 
-## Beta 7（当前版本） {#beta-7}
+## Beta 8 {#beta-8}
+
+升级前请先确认官方发布页已提供相应文件。Beta 8 增加 [Apple Silicon 预编译包和安装脚本](../installation/macos.md#install-plugin)，沿用协议 v2 和三种密文格式。[先升级桌面插件](../guides/recovery.md#upgrade-in-place)，再用 Android 构建 `1004` 覆盖安装 `1003`。请保留原配对和独立恢复密钥。
+
+## Beta 7 {#beta-7}
 
 [Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7) 沿用 Lumekey 应用名称与 Android 签名身份（构建号 `1003`）、桌面命令 `age-plugin-phone`、协议 v2 及现有收件人格式。手机版本可在**设置 → 关于 Lumekey**查看，电脑端运行 `age-plugin-phone --version`。
 
-- **更简洁的 Windows 安装方式**：新增 [PowerShell 安装脚本](../installation/windows.md#powershell-installer)与便携 ZIP，整个发布提供统一的 `SHA256SUMS.txt` 校验清单。macOS 仍需从源码安装。
+- **更简洁的 Windows 安装方式**：新增 [PowerShell 安装脚本](../installation/windows.md#powershell-installer)与便携 ZIP，整个发布提供统一的 `SHA256SUMS.txt` 校验清单。Beta 7 的 macOS 版本需从源码安装。
 - **更清晰的超时与重试提示**：Lumekey 区分验证倒计时和响应发送倒计时，强制执行签名请求过期时间，并为 Wi-Fi、开发者 USB 和二维码提供更明确的重试引导。
 - **更严格的 USB 检查**：在接受结果前核对目标 Android 设备和反向端口映射，并在无法确认清理状态时明确提示。
-- **支持原地升级**：[从 Beta 3–6 升级](../guides/recovery.md#upgrade-in-place)时先更新桌面插件，再用 Android 构建 `1003` 覆盖安装即可——原密钥、配对以及已有的 `phone`、`p256tag`、`p256tagv2` 文件均保持可用。（从 Beta 1 或 Beta 2 原地升级仍未验证。）
+- **支持原地升级**：从 Beta 3–6 升级时先更新桌面插件，再用 Android 构建 `1003` 覆盖安装即可——原密钥、配对以及已有的 `phone`、`p256tag`、`p256tagv2` 文件均保持可用。（从 Beta 1 或 Beta 2 原地升级仍未验证。）
 
 ## 当前已知限制
 

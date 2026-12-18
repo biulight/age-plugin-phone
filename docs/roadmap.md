@@ -1,9 +1,9 @@
 # Roadmap
 
-[Beta 6](releases/v0.1.0-beta.6.md) shipped on December 16, 2026 as a
-limited technical prerelease for synthetic or disposable data. See the
-[device results](#shipped-in-beta-6), [current support](manual/support.md)
-and [upgrade guide](manual/guides/recovery.md) for what is available today.
+[Beta 7](releases/v0.1.0-beta.7.md) shipped on December 18, 2026 for
+synthetic or disposable data. See [what shipped](#shipped-in-beta-7),
+[current support](manual/support.md) and the [upgrade guide](manual/guides/recovery.md).
+Beta 8 is in development.
 
 ## Target scope for v0.1.0
 
@@ -26,72 +26,12 @@ Foreground Wi-Fi with broadcast discovery is the primary route. Developer USB
 remains an Android developer option. QR pairing and decryption stay experimental,
 with the desktop viewfinder off by default. Bonjour stays opt-in for development.
 
-## Beta 7 — Windows distribution and Android recovery
-
-### Release workflow and Windows installer
-
-- Replace Windows test signing with an unsigned portable ZIP. Remove the
-  test certificate dependencies and explain possible SmartScreen warnings.
-  Public Windows signing is no longer a prerequisite for v0.1.0. Keep
-  historical releases intact. Retain APK signing and verify the Android
-  signer against the registered certificate on every release.
-- Extend candidate validation, packaging and device acceptance to support
-  `0.1.0-beta.N`, `0.1.0-rc.N` and `0.1.0`. Publish betas and RCs as
-  prereleases. Keep [full CI for the exact commit](crates-io-release.md#workflow-and-trust-boundary),
-  separate publication approval and the link between the annotated tag,
-  GitHub Release and four crates. Take the desktop archives, APK and their
-  verification records from a single build workflow run and attempt.
-- Record the commit, version, workflow, run and attempt, artifact and
-  executable hashes, Android signer fingerprint and unsigned Windows
-  status in `release-evidence.json`. Include installers in the audit.
-  Compare uploaded assets with local SHA-256 digests before publishing.
-  Evaluate GitHub artifact attestations for independent origin verification.
-- Ship `install.ps1` for Windows x64. Default to
-  `%LOCALAPPDATA%\Programs\age-plugin-phone`. Test fresh installation,
-  upgrade and failed verification against the [installer requirements](#installer-requirements).
-
-### Foreground Wi-Fi and recovery
-
-- **P0 · Replay after restart remains unverified on the signed APK.**
-  Wi-Fi loss during verification dismissed the prompt and Shine returned
-  no plaintext. After an app process restart, no old prompt appeared and a
-  new request succeeded with fresh verification. The device check skipped
-  resubmitting the consumed request. JVM tests cover duplicate rejection
-  after reopening the store. On hardware, verify that consumption survives
-  cancellation, timeout and disconnection. After restart, a previously
-  consumed request must be rejected while still within its validity window,
-  without another prompt or response. Late callbacks must leave the next
-  request untouched.
-- Exercise persistent Android socket failures on hardware. JVM tests cover
-  withdrawal of readiness and listener rebinding with bounded backoff.
-  Only the listener may retry automatically. Keep requests single-use.
-- Check long idle periods, foreground transitions, same-network reconnects,
-  access point roaming and subnet changes separately. Verify reachability
-  from the desktop after recovery.
-
-### Feedback on both devices
-
-- Distinguish delivery timeouts from verification timeouts. Check phone
-  messages and retry guidance for each Android transport. Keep failures
-  before verification out of the last request result. Only the desktop
-  can confirm decryption.
-- Check retry instructions with progress off and on. Record the
-  [Shine 2.14.2 limitation](#shine-3x-follow-up) separately. Failed
-  attempts must leave standard output empty in both modes. A closed
-  connection alone cannot establish that the user cancelled.
-
-**Beta 7 acceptance** requires the audited ZIP and installer to pass the
-installation checks and the signed APK to pass the restart check. Upgrade
-from Beta 6 in place, verify the original identity and pairing, open
-retained files and confirm independent recovery. Repeat the Shine checks
-for Wi-Fi and Developer USB with the candidate packages.
-
 ## Beta 8 — macOS ARM64 distribution and installation
 
 - Build `aarch64-apple-darwin` for macOS 14+ and ship a precompiled
   `.tar.gz` and `install.sh` through the same approval and audit process.
-  Default to `~/.local/bin/age-plugin-phone`. Decide the macOS signing and
-  notarization policy separately. Check Gatekeeper and runtime dependencies
+  Default to `~/.local/bin/age-plugin-phone`. Keep the linker ad-hoc signature
+  without Developer ID or notarization. Check Gatekeeper and runtime dependencies
   on an actual download without Rust or Xcode installed.
 - Test fresh setup and switching from a Cargo installation on Apple Silicon.
   Confirm the original pairing and public stub still work. Exercise
@@ -204,6 +144,25 @@ Proceed directly to the final candidate if RC 1 passes.
 | Installers | `install.ps1`, `install.sh` |
 | Mobile | `age-plugin-phone-0.1.0-android-arm64.apk`, `android-signature-verification.txt` |
 | Integrity and audit | `SHA256SUMS.txt`, `release-evidence.json` |
+
+## Shipped in Beta 7
+
+The [six release assets](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7)
+and four crates share commit `c41c21a`. The unsigned Windows ZIP and PowerShell
+installer passed installation, upgrade and PATH checks. Android build 1003
+replaced 1002 in place. The original pairing opened retained and new files
+in all three formats. Independent recovery passed with age and rage.
+
+On the signed APK, cancellation, verification timeout and Wi-Fi loss each
+survived a process restart. Six still-valid duplicate deliveries were rejected
+with phone-local confirmation and no new prompt or response. Fresh requests
+succeeded. Foreground recovery included same-address reconnects and separate
+30-minute and two-hour idle checks. These results apply to that candidate.
+
+Remaining network and feedback cases, Developer USB and dedicated Shine
+checks were waived for this release only. Persistent UDP faults, late callbacks,
+delivery deadlines, address changes, roaming and subnet changes need separate
+hardware evidence. Track [Shine 2.14.2 feedback](#shine-3x-follow-up) separately.
 
 ## Shipped in Beta 6
 
