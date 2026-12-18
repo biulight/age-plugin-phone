@@ -28,9 +28,14 @@ Shine (an age-based secrets manager) uses the standard `age` CLI and does not ne
 
 For Wi-Fi, open Lumekey, enable **Wi-Fi auto-listen**, and wait for **Ready for requests** before starting decryption in Shine. If you cancel, lose the connection, or time out, wait for readiness and retry in Shine. Always verify the decryption result in Shine even when Lumekey shows **Response sent**. See [Wi-Fi troubleshooting](../troubleshooting.md#wi-fi).
 
-Shine 2.14.2 can hide retry instructions for file groups and Hybrid when progress messages are off, over either Wi-Fi or Developer USB. Check **Last request** on the phone. For a delivery timeout or disconnection, check the desktop result and connection before starting a fresh request. If no new request appeared, check the selected plugin and transport first. A closed connection alone does not identify a cancellation. Keep progress off for normal use.
+On Windows, restart Shine after changing `PATH` so it picks up the updated plugin. If Shine still calls an older copy, see [Troubleshooting](../troubleshooting.md#plugin-not-found).
 
-After changing PATH on Windows, restart Shine. During a disposable decryption, check the running `age-plugin-phone.exe` image path while the phone is waiting for approval. Compare its SHA-256 with the EXE entry if using the Windows release package. Repeat with age directly. Shell lookup alone cannot confirm which copy Shine used.
+<details>
+<summary>Note for Shine 2.14.2</summary>
+
+When progress messages are off (the default), Shine 2.14.2 may omit retry guidance after a failed decryption over Wi-Fi or Developer USB. Check **Last request** on Lumekey and verify whether decryption succeeded in Shine before starting a fresh request. If no prompt appeared on the phone, check the selected plugin and transport first.
+
+</details>
 
 Other `age`-compatible applications need the same two values (public recipient and identity-stub path) plus an interactive plugin path. For [tag mode](recipients.md), check which `age` or `rage` version the application invokes.
 

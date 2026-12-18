@@ -11,8 +11,7 @@ sidebar_position: 4
 
 | 情况 | 对已有文件的影响 | 怎么处理 |
 | --- | --- | --- |
-| **Beta 6 升至 Beta 7** | 保留三种格式的文件和原配对 | 等配套安装包发布后，[验证恢复并原地升级](#beta-7-upgrade)。 |
-| **从 Beta 3、4 或 5 升级到 Beta 6** | 原有 `phone`、`p256tag`、`p256tagv2` 文件仍可直接打开 | 先更新桌面插件，再用已签名 APK 原地覆盖安装（见[下方步骤](#upgrade-in-place)）。 |
+| **从 Beta 3–6 升级到 Beta 7** | 原有 `phone`、`p256tag`、`p256tagv2` 文件仍可直接打开，原配对保持不变 | 先更新桌面插件，再用新版 APK 原地覆盖安装（见[下方步骤](#upgrade-in-place)）。 |
 | **手机丢失、恢复出厂或卸载 Lumekey** | 可能无法再使用原手机密钥 | 用**独立恢复密钥**解密旧文件，再为新配对重新加密。重装应用无法找回旧密钥。 |
 | **电脑丢失、重装系统或换新电脑** | 旧 `phone`（`age1phone1…`）文件需要用独立恢复密钥打开；旧 `tag`（`age1tag1…`）文件在用新电脑重新配对仍可用的原手机身份后，可能仍可打开 | 用独立恢复密钥解密需保留的 `phone` 文件，并为新配对重新加密。 |
 | **在同一电脑上配对第二部手机** | 仍依赖这台电脑的硬件密钥 | **不能**替代独立的离线恢复密钥。 |
@@ -25,26 +24,22 @@ Beta 仍处于技术测试阶段，不承诺自动迁移或降级支持。更换
 
 ## 升级时保留配对 {#upgrade-in-place}
 
-### 从 Beta 6 升级到 Beta 7 {#beta-7-upgrade}
+从 Beta 3–6 升级到 **Beta 7** 时，请保留原有的协议 v2 配对、电脑状态、公开身份存根、手机密钥和 tag 地址，已有文件无需重新加密。
 
-1. 保留原桌面密钥、配置、公开存根和手机身份。进入**设备**，私下记下原电脑的完整配对指纹。**只使用原存根**逐个打开保留的文件，每次都在手机上验证。
-2. 断开手机连接，**只使用独立恢复密钥**逐个打开同一批文件。每次使用新的输出文件名，将两次结果分别与原文件逐字节比对。任一文件验证失败，请在更新任一设备前停止。
-3. Beta 7 发布后，[核对 Windows 下载文件](../installation/windows.md#beta-7)，先更新桌面插件，[检查路径](../installation/windows.md#check-path)并确认 age 和 Shine 实际调用的文件。[macOS](../installation/macos.md) 用户请等对应的源码包发布。确认已核对的插件显示 `age-plugin-phone 0.1.0-beta.7`。重新连接手机，先测试原配对，再更新 Android。
-4. 将 Android 签名证书指纹与 Beta 6 记录比对，通过后用构建 `1003` 覆盖安装 `1002`。遇到签名冲突请停止。不要卸载、清除数据或重新运行 `setup`。
-5. 在**设置**里检查**关于 Lumekey**和**我的身份**。在**设备**中逐位核对原配对指纹的全部 64 位字符。若有变化，请停止并保留两端状态。对未经替换的旧文件和新测试文件重复第 1、2 步中的两种解密检查。无需转换密文。
+1. **先确认恢复密钥可用** — 断开手机连接，确认独立恢复密钥能正常解开你需要保留的文件。任一文件打不开时请先暂停升级。
+2. **先更新桌面插件** — 按 [Windows](../installation/windows.md) 或 [macOS](../installation/macos.md) 指南安装 Beta 7，保持原有配置目录和公开存根不变。确认 `age-plugin-phone --version` 输出 `0.1.0-beta.7`（在 Windows 上修改 `PATH` 后请重启 Shine）。
+3. **用 Beta 7 Android APK 原地覆盖安装** — 直接覆盖安装（构建号 `1003`），不要卸载 Lumekey 或清除应用数据。Android 会自动校验签名证书是否一致；若提示签名冲突或 Lumekey 要求重新创建身份，请立即停止并保留两端状态。
+4. **验证原配对** — 在**设置 → 关于 Lumekey**中确认版本为 `0.1.0-beta.7`，在**设备**中查看原电脑仍在，并用原存根试解一份文件确认正常。切勿重新运行 `setup`——新配对无法解开旧的 `phone` 文件。
 
-若要分别验证 `phone`、`p256tag` 和 `p256tagv2`，每种格式单独准备测试文件，每个文件只含一个手机收件人和一个恢复收件人。请核对[写入密文的客户端](recipients.md)。若同一文件同时包含 phone 和 tag 收件人，仅通过 tag 就可能解密成功。
+<details>
+<summary>可选：严格升级核对清单</summary>
 
-### 从 Beta 3、4 或 5 升级到 Beta 6
+- 升级前，在 Lumekey 的**设备**页私下记下原电脑的完整 64 位配对指纹，并分别用原存根和独立恢复密钥试解保留文件。
+- 更新桌面插件后、安装新版 APK 前，先用原配对测试一次解密。
+- 安装 APK 前，将 `android-signature-verification.txt` 中的 `certificate_sha256` 与上一版本的可信记录比对。
+- 更新 Lumekey 后，在**设备**中逐位核对全部 64 位配对指纹，并对旧文件和新测试文件复测。如需分别验证 `phone`、`p256tag` 和 `p256tagv2`，每种格式单独准备测试文件，每个文件只含该手机收件人和一个恢复收件人（参见[收件人选择](recipients.md)）。
 
-从 Beta 3、4 或 5 升级到 Beta 6 时，请保留协议 v2 配对、电脑上的状态、公开身份存根、手机密钥和 tag 地址，已有文件无需重新加密。
-
-1. 断开手机连接，用独立恢复密钥逐个打开需要保留的测试文件。任一文件打不开都请暂停升级。
-2. 从 [Beta 6 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6)下载安装包，并对照校验文件和签名记录核对（核对 Android APK；使用 Windows ZIP 时同时核对压缩包和解压后的 EXE；具体校验命令见 [Windows](../installation/windows.md) 或 [macOS](../installation/macos.md) 安装页）。切勿将 Windows 私有测试根证书加入系统信任库。
-3. 先更新桌面插件，替换掉 `age` 或 Shine 实际调用的可执行文件（Windows PowerShell 可运行 `Get-Command age-plugin-phone -All`，macOS 可运行 `which -a age-plugin-phone` 检查是否装有多份）。对实际调用的插件运行 `--version`，确认输出为 `age-plugin-phone 0.1.0-beta.6`。
-4. 用校验过的 Beta 6 Android APK 直接覆盖安装到现有应用上，不要卸载或清除应用数据。Android 会自动校验签名证书是否一致（也可以在安装前比对上一版与 Beta 6 的 Android 签名记录中的 `certificate_sha256`，例如 [Beta 5](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5)）。若 Android 提示签名冲突或 Lumekey 要求重新创建身份，请立即停止并保留两端状态。
-5. 在**设置 → 关于 Lumekey**中确认版本为 `0.1.0-beta.6`。进入**设备**，打开原电脑详情并逐位核对全部 64 位配对指纹。原配对缺失或指纹不符时请停下。重新运行 `setup` 无法恢复原配对的 `phone` 文件。
-6. 用原存根打开保留的文件，再加密并打开一份同时包含独立恢复收件人的新测试文件，每次都要在手机上重新验证（使用 Wi-Fi 时先等首页显示**等待验证请求**）。再断开手机连接，用独立恢复密钥打开这些文件并比对结果。
+</details>
 
 `cargo uninstall age-plugin-phone` 只删除可执行文件，不会删除配对状态。切勿从旧备份快照恢复重放文件、用设备迁移工具复制配对状态，或手动删除配置目录里的文件来试图让请求继续。
 

@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # 命令与环境变量
 
-本参考适用于 **0.1.0-beta.6** 和 **0.1.0-beta.7**。日常使用优先选择自动管理本地文件路径的 `setup`。运行 `age-plugin-phone --help` 或 `age-plugin-phone <command> --help` 查看完整用法；不带子命令执行等同于 `status`。
+本参考适用于 **0.1.0-beta.7**。日常使用优先选择自动管理本地文件路径的 `setup`。运行 `age-plugin-phone --help` 或 `age-plugin-phone <command> --help` 查看完整用法；不带子命令执行等同于 `status`。
 
 ## 常用命令
 
@@ -65,7 +65,7 @@ Windows 要求电脑状态、重放状态、自动生成的重放锁文件（`<r
 | `AGE_PLUGIN_PHONE_MESSAGES` | 关闭 | 设为 `1`、`true`、`yes` 或 `on`（不区分大小写并忽略首尾空白）启用不含载荷的电脑端进度提示；关闭时仍显示 QR |
 | `AGE_PLUGIN_PHONE_CONFIG_DIR` | `%LOCALAPPDATA%\age-plugin-phone`（Windows）或 `~/Library/Application Support/age-plugin-phone`（macOS） | 绝对路径形式的替代配置根目录；配对和后续 `age` 调用必须使用相同值 |
 
-只有 [Windows 安装脚本](../installation/windows.md#beta-7)读取 `AGE_PLUGIN_PHONE_INSTALL_DIR` 和 `AGE_PLUGIN_PHONE_VERSION`。默认安装脚本所属发布版本。显式版本号可带 `v` 前缀，支持从 7 开始的 `0.1.0-beta.N`、从 1 开始的 `0.1.0-rc.N` 和 `0.1.0`。等稳定版发布后才能用 `latest`，它不会选择 Beta 或 RC。
+只有 [Windows 安装脚本](../installation/windows.md#powershell-installer)会读取 `AGE_PLUGIN_PHONE_INSTALL_DIR` 和 `AGE_PLUGIN_PHONE_VERSION`。默认安装脚本对应的发布版本；手动指定版本时可带可选的 `v` 前缀，支持 `0.1.0-beta.7` 及更高版本（含 RC 和 `0.1.0`）；`latest` 仅在正式版发布后可用，不会选择 Beta 或 RC。
 
 `setup` 会将公开身份存根（`identity-<hex>.txt`）和私有配对状态保存在上述配置根目录中。
 
