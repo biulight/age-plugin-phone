@@ -11,7 +11,10 @@ sidebar_position: 6
 
 在实际调用 `age` 的终端或应用环境中运行 `age-plugin-phone --version`。可执行文件必须保留 `age-plugin-phone` 名称（Windows 上为 `age-plugin-phone.exe`）。修改 `PATH` 后需要重新打开终端；图形应用需单独检查。确认公开存根是通过 `-i` 传入，而不是 `-R`。
 
-如果你使用了 [Windows PowerShell 安装脚本](installation/windows.md#powershell-installer)，请注意它不会修改 `PATH`。将安装目录加入用户 `Path` 后，在新 PowerShell 窗口运行 `where.exe age-plugin-phone` 和 `Get-Command age-plugin-phone -All`，确认排在前面的不是旧版插件或包装脚本。若升级替换失败，请保留提示中的备份，关闭正在运行的插件进程后再重试。若系统禁止执行脚本，请改用便携 ZIP。
+[Windows PowerShell 安装脚本](installation/windows.md#powershell-installer)和 [macOS 安装脚本](installation/macos.md#install-plugin)都不会修改 `PATH`：
+
+- **Windows**：将安装目录（默认 `%LOCALAPPDATA%\Programs\age-plugin-phone`）加入用户 `Path` 后，在新 PowerShell 窗口运行 `where.exe age-plugin-phone` 和 `Get-Command age-plugin-phone -All`，确认排在前面的不是旧版插件或包装脚本。若升级替换失败，请保留提示中的备份，关闭正在运行的插件进程后再重试。若系统禁止执行脚本，请改用便携 ZIP。
+- **macOS**：将安装目录（默认 `~/.local/bin`）写入终端配置（例如 `~/.zshrc`）后，在新终端窗口运行 `type -a age-plugin-phone`。如果 `~/.cargo/bin` 中的旧版 Cargo 副本排在前面，请将 `~/.local/bin` 放到前面，或执行 `cargo uninstall age-plugin-phone`（不会删除配对状态）。若 macOS 阻止预编译插件运行，请保持 Gatekeeper 开启并改用源码编译。
 
 ## 忘了存根路径或收件人地址
 

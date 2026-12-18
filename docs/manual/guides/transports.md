@@ -7,11 +7,11 @@ sidebar_position: 1
 
 In Lumekey, open **Devices → Add computer**. For any new pairing, compare all 64 fingerprint characters before confirming on either device. Every decryption requires fresh native verification.
 
-| Route | Which device goes first? | Before decrypting |
-| --- | --- | --- |
-| **Foreground Wi-Fi (`wifi`)** | **Phone first.** Tap **Wi-Fi pairing → Start waiting**, then run `setup` on the computer. | Keep Lumekey open on screen with **Wi-Fi auto-listen** enabled. |
-| **Developer USB (`adb`, Android only)** | **Computer first.** Run `setup` before tapping **Developer USB pairing → Connect to computer**. | Connect and authorize ADB. The computer launches the phone approval flow. |
-| **QR (`qr`, experimental)** | **Computer first.** Run `setup --transport qr`, scan the screen with Lumekey (**QR pairing → Scan pairing code**), then scan the phone's response with your computer's webcam. | Tap the scan icon on **Home** to scan the computer's QR code, then hold the phone's response up to your computer's webcam. |
+| Route | Best for | Which device goes first? | Before decrypting |
+| --- | --- | --- | --- |
+| **Foreground Wi-Fi (`wifi`)** | Everyday use on the same local network, no cable needed | **Phone first.** Tap **Wi-Fi pairing → Start waiting**, then run `setup` on the computer. | Keep Lumekey open on screen with **Wi-Fi auto-listen** enabled. |
+| **Developer USB (`adb`, Android only)** | Wired use when USB debugging and ADB are enabled | **Computer first.** Run `setup` before tapping **Developer USB pairing → Connect to computer**. | Connect and authorize ADB. The computer launches the phone approval flow. |
+| **QR (`qr`)** | Offline or cross-network fallback (depends on camera, lighting, and screen size) | **Computer first.** Run `setup --transport qr`, scan the screen with Lumekey (**QR pairing → Scan pairing code**), then scan the phone's response with your computer's webcam. | Tap the scan icon on **Home** to scan the computer's QR code, then hold the phone's response up to your computer's webcam. |
 
 :::tip Remember the opposite pairing order
 - **Wi-Fi**: **Phone first** (**Wi-Fi pairing → Start waiting**) → **Computer second** (`setup --transport wifi`).

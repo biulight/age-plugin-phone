@@ -5,76 +5,90 @@ sidebar_position: 2
 
 # 在 macOS 上安装
 
-需要配备 Secure Enclave 的 Apple Silicon Mac 和 macOS 14 或更高版本。详见[实验性支持范围](../support.md)。
-
-:::note Beta 8 安装包
-请先确认[官方发布页](https://github.com/biulight/age-plugin-phone/releases)已提供 Beta 8 及相应下载文件。使用 [Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7) 时请按照该版本的发布说明操作。
-:::
+需要配备 Secure Enclave 的 Apple Silicon Mac 和 macOS 14 或更高版本。请先阅读[支持范围与前置条件](../support.md)。
 
 :::tip 正在从旧测试版升级？
-如果你已有旧版配对，请先阅读[升级时保留配对](../guides/recovery.md#upgrade-in-place)再安装。保留现有电脑状态和手机应用数据，升级后无需重新运行 `setup`。
+如果你已有旧版配对，请先阅读[升级时保留配对](../guides/recovery.md#upgrade-in-place)再安装。不要先卸载手机应用或清除数据，升级后无需重新运行 `setup`。
 :::
 
 ## 安装插件 {#install-plugin}
 
-从 [Beta 8 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8)下载 `install.sh` 和 `SHA256SUMS.txt`。预编译插件无需 Rust、Xcode 或管理员权限。它采用 Ad-hoc 签名，没有 Developer ID 签名，也未经过 Apple 公证。若 macOS 阻止运行，请停止安装并保持 Gatekeeper 开启。
+下方文件均来自 [Beta 8 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8)。
 
-检查脚本内容，将以下摘要与可信校验清单中唯一的同名条目比对。不一致时请停止。若整个发布版本被替换，同一发布页上的清单也无法证明来源。
+下列安装方式任选**一种**。无论选择哪种下载方式，都请从同一发布页保存 [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt)，以便在运行或解压前核对文件摘要。
+
+### 安装脚本（推荐）
+
+预编译插件无需 Rust、Xcode 或管理员权限。在新建的空目录中先下载 [`install.sh`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.sh)，暂不运行：
+
+```sh
+curl -fsSL 'https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.sh' -o install.sh
+```
+
+检查脚本内容（例如确认下载地址指向 `github.com/biulight/age-plugin-phone`，且不会修改 `PATH` 或配对目录），再将以下摘要与 `SHA256SUMS.txt` 中唯一的 `install.sh` 条目比对。不一致时请停止。
 
 ```sh
 shasum -a 256 install.sh
 ```
 
-校验通过后再运行脚本。脚本会在替换插件前检查压缩包和可执行文件。
+校验通过后再运行脚本。脚本会核对压缩包、可执行文件摘要、签名和版本号，然后安装到 `~/.local/bin/age-plugin-phone`，并保留原有 `PATH` 和配对数据：
 
 ```sh
 sh ./install.sh
 ```
 
-默认安装到 `~/.local/bin/age-plugin-phone`。如需更改，请将 `AGE_PLUGIN_PHONE_INSTALL_DIR` 设为当前用户拥有的绝对目录，路径中不能包含符号链接，且应避开 Cargo 和配对目录。脚本不会修改 PATH。若检测到 Cargo 管理的 bin 目录或文件权限不安全，请保留原副本和 Cargo 安装记录，另选安装目录。
+安装成功后继续[加入 PATH 并验证](#check-path)。
+
+<details>
+<summary>可选：自定义安装目录、版本或校验说明</summary>
+
+- **自定义目录（`AGE_PLUGIN_PHONE_INSTALL_DIR`）**：运行 `install.sh` 前设为当前用户拥有的绝对目录，路径中不能包含符号链接，且应避开 Cargo（`~/.cargo/bin`）和配对目录。脚本不会写入 Cargo 管理的 bin 目录，也不会覆盖权限不安全的文件；若遇提示，请保留原副本并另选独立目录。
+- **指定版本（`AGE_PLUGIN_PHONE_VERSION`）**：默认安装 `0.1.0-beta.8`，支持 `0.1.0` 系列中的 `0.1.0-beta.8` 及后续版本。
+- **校验范围**：`SHA256SUMS.txt` 中条目缺失、重复或摘要不符时请停止。该清单依赖对官方发布页的信任，若整个发布版本被替换，清单本身无法证明来源。
+
+</details>
 
 ### 手动下载
 
-从同一发布页下载 `age-plugin-phone-0.1.0-beta.8-darwin-arm64.tar.gz`。解压前先核对压缩包摘要。
+从同一发布页下载 [`age-plugin-phone-0.1.0-beta.8-darwin-arm64.tar.gz`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/age-plugin-phone-0.1.0-beta.8-darwin-arm64.tar.gz) 到新建目录中，解压前先与 `SHA256SUMS.txt` 核对压缩包摘要：
 
 ```sh
 shasum -a 256 age-plugin-phone-0.1.0-beta.8-darwin-arm64.tar.gz
 ```
 
-确认一致后再解压到新建的空目录。进入该目录，将可执行文件摘要与清单中单独的 `age-plugin-phone` 条目比对。确认一致后再使用，将已核验的副本放在 PATH 中的独立目录下。
+确认一致后再解压到名为 `plugin` 的**新目录**，并将可执行文件摘要与 `SHA256SUMS.txt` 中单独的 `age-plugin-phone` 条目比对：
 
 ```sh
-shasum -a 256 age-plugin-phone
+mkdir -p plugin
+tar -xzf age-plugin-phone-0.1.0-beta.8-darwin-arm64.tar.gz -C plugin
+shasum -a 256 plugin/age-plugin-phone
 ```
 
-### 检查 PATH 和版本
+校验通过后，将 `plugin/age-plugin-phone` 移到 `PATH` 中的用户独立目录（例如 `~/.local/bin`，保留文件名 `age-plugin-phone`），再继续[加入 PATH 并验证](#check-path)。
 
-使用默认目录时，执行下列命令让当前终端优先使用该目录。其他安装方式请替换路径。继续之前，请检查旧副本或包装脚本是否排在前面。
+:::note Ad-hoc 签名与 macOS Gatekeeper
+预编译插件采用 Ad-hoc 签名，没有 Developer ID 签名，也未经过 Apple 公证。`install.sh` 通过 `curl` 下载，通常不会添加浏览器隔离标记；而通过浏览器手动下载的压缩包可能会被 Gatekeeper 拦截。若 macOS 阻止运行预编译插件，**请保持 Gatekeeper 开启**，停止使用该副本，改用下方的[从源码编译](#build-from-source)。
+:::
+
+### 加入 PATH 并验证 {#check-path}
+
+1. 使用默认目录时，将 `~/.local/bin` 放到 `PATH` 最前面，并检查是否有旧副本或包装脚本排在前面（自定义目录请替换路径）：
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
 type -a age-plugin-phone
 ```
 
-直接检查已核验的文件。在终端配置中保留相同的 PATH 顺序，重启 Shine，并确认 age 和 Shine 都使用这一副本。图形应用可能继承不同的 PATH。
+如需在默认的 `zsh` 终端中长期生效，请将 `export PATH="$HOME/.local/bin:$PATH"` 写入 `~/.zshrc` 并重新打开终端。如果你此前通过 Cargo（`~/.cargo/bin`）安装过 Beta 7，请确认 `~/.local/bin/age-plugin-phone` 排在**第一项**，或执行 `cargo uninstall age-plugin-phone` 仅移除旧版可执行文件（不会删除配对状态）。如果你配合 [**Shine**](../guides/applications.md) 或其他图形应用使用，修改 `PATH` 后请重启应用并确认它调用的副本（macOS 图形应用继承的 `PATH` 可能与终端不同）。
+
+2. 直接用绝对路径测试新装文件，确认版本号为 `0.1.0-beta.8` 且硬件检查输出正常（自定义目录请改为实际路径）：
 
 ```sh
 "$HOME/.local/bin/age-plugin-phone" --version
 "$HOME/.local/bin/age-plugin-phone" status
 ```
 
-### 可选的源码安装
-
-Cargo 默认安装到 `~/.cargo/bin`。此方式需要 Rust 1.88+ 和包含 macOS SDK、Swift 编译器的 Xcode Command Line Tools。
-
-```sh
-xcrun swiftc --version
-cargo install age-plugin-phone --version '=0.1.0-beta.8' --locked
-```
-
-### 核对 `status` 输出
-
-在 Apple Silicon Mac 上，`age-plugin-phone status` 会输出类似如下的行：
+在 Apple Silicon Mac 上，`status` 会输出类似如下的行：
 
 ```text
 status: common-transport-adb-alpha
@@ -87,14 +101,37 @@ secure_enclave_usability: unverified_no_key_operation_performed
 ```
 
 :::note 核对桌面插件版本
-`status` 中的 `alpha` 字段值（`common-transport-adb-alpha`）为历史沿用名称。这项只读检查不会创建密钥或打开摄像头，因此出现 `unverified_no_key_operation_performed` 和 `experimental_acceptance_incomplete` 属于正常情况，Secure Enclave 会在 `setup` 配对时实际验证。请运行 `age-plugin-phone --version`，确认输出包含 `0.1.0-beta.8`。
+`status` 中的 `alpha` 字段值（`common-transport-adb-alpha`）为历史沿用名称。这项只读检查不会创建密钥或打开摄像头，因此出现 `unverified_no_key_operation_performed` 和 `experimental_acceptance_incomplete` 属于正常情况，Secure Enclave 会在 `setup` 配对时实际验证。请以 `age-plugin-phone --version`（`0.1.0-beta.8`）为准核对桌面插件版本。
 :::
+
+<details>
+<summary>找不到命令或版本号不对？</summary>
+
+在新打开的终端窗口重新运行 `type -a age-plugin-phone`，确认没有旧副本（例如 `~/.cargo/bin/age-plugin-phone`）排在 `~/.local/bin/age-plugin-phone` 前面。保留所有配对数据，详情见[故障排查](../troubleshooting.md#plugin-not-found)。
+
+</details>
+
+### 从源码编译 {#build-from-source}
+
+<details>
+<summary>从源码编译（Cargo）</summary>
+
+Cargo 默认安装到 `~/.cargo/bin`。此方式需要 Rust 1.88+ 和包含 macOS SDK、Swift 编译器的 Xcode Command Line Tools：
+
+```sh
+xcrun swiftc --version
+cargo install age-plugin-phone --version '=0.1.0-beta.8' --locked
+```
+
+请确保 `~/.cargo/bin` 位于 `age` 继承的 `PATH` 中，修改 `PATH` 后重新打开终端。
+
+</details>
 
 ## 准备 Android 和 age
 
-从 [Beta 8 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8)下载 [`age-plugin-phone-0.1.0-beta.8-android-arm64.apk`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/age-plugin-phone-0.1.0-beta.8-android-arm64.apk)（已签名的 Android ARM64 APK，构建号 `1004`）。
+从 [Beta 8 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8)下载 [`age-plugin-phone-0.1.0-beta.8-android-arm64.apk`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/age-plugin-phone-0.1.0-beta.8-android-arm64.apk)（已签名的 Android ARM64 APK）。
 
-从同一发布页下载 [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt) 和 [`android-signature-verification.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/android-signature-verification.txt)，比对两个文件的 SHA-256：
+安装前从同一发布页下载 [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt) 和 [`android-signature-verification.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/android-signature-verification.txt)，比对两个文件的 SHA-256：
 
 ```sh
 shasum -a 256 age-plugin-phone-0.1.0-beta.8-android-arm64.apk android-signature-verification.txt

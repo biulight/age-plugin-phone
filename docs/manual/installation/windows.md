@@ -7,65 +7,68 @@ sidebar_position: 1
 
 Install the desktop CLI and the matching Android application, then verify your hardware capabilities before creating a pairing. Review [support and prerequisites](../support.md) first.
 
-:::note Beta 8 packages
-Use these instructions only when the [official releases](https://github.com/biulight/age-plugin-phone/releases) list Beta 8 and its downloads. For [Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7), follow that release's instructions.
-:::
-
 :::tip Upgrading an existing pairing?
-If you already paired an earlier beta, follow the [in-place upgrade steps](../guides/recovery.md#upgrade-in-place) before installing. Keep your existing desktop state and phone app data; you do not need to run `setup` again.
+If you already paired an earlier beta, follow the [in-place upgrade steps](../guides/recovery.md#upgrade-in-place) before installing. Do not uninstall the phone app or clear its data; you do not need to run `setup` again.
 :::
 
 ## Install the desktop CLI
 
 All files below come from the [Beta 8 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8).
 
-Choose **one** method below. For either download, save [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt) from that same trusted release. Compare each SHA-256 value with the single entry for that filename, ignoring letter case. Stop if an entry is missing, repeated or different. The list cannot authenticate a replacement of the entire release.
+Choose **one** method below. For either download, also save [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt) from the same release so you can verify file hashes (ignoring letter case) before running or extracting.
 
 ### PowerShell installer (recommended) {#powershell-installer}
 
-In a new folder, open Windows PowerShell 5.1 or PowerShell 7 as a standard user. Download the script without running it.
+In a new folder, open Windows PowerShell 5.1 or PowerShell 7 as a standard user and download `install.ps1` without running it:
 
 ```powershell
 Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.ps1' -OutFile .\install.ps1
 ```
 
-Review the saved script and compare its hash with the `install.ps1` entry.
+Inspect the saved script (for example, confirm downloads come from `github.com/biulight/age-plugin-phone` and it leaves `PATH` and your pairing folder untouched), then compare its SHA-256 hash against the unique `install.ps1` entry in `SHA256SUMS.txt`. Stop on a mismatch.
 
 ```powershell
 Get-FileHash .\install.ps1 -Algorithm SHA256
 ```
 
-Once verified, close any running plugin and run the script. It checks the archive, EXE and version before installing to `%LOCALAPPDATA%\Programs\age-plugin-phone`. It leaves PATH and pairing data unchanged.
-
-To customize the installation, set `AGE_PLUGIN_PHONE_INSTALL_DIR` to a dedicated absolute local folder outside the configuration directory, without symlinks or junctions. The script defaults to `0.1.0-beta.8` unless you set `AGE_PLUGIN_PHONE_VERSION`.
+Once verified, close any running plugin and run the script. It checks the archive, EXE, and version before installing to `%LOCALAPPDATA%\Programs\age-plugin-phone`, leaving `PATH` and pairing data unchanged:
 
 ```powershell
 .\install.ps1
 ```
 
-Continue to [PATH checks](#check-path). If PowerShell policy blocks the script, keep the policy enabled and use the portable ZIP.
+Continue to [Add to PATH and verify](#check-path). If PowerShell policy blocks the script, keep the policy enabled and use the portable ZIP below.
+
+<details>
+<summary>Optional: customize install directory, version, or verification notes</summary>
+
+- **Custom directory (`AGE_PLUGIN_PHONE_INSTALL_DIR`)**: Set this before running `.\install.ps1` to a dedicated absolute local folder outside the configuration directory, without symlinks or junctions.
+- **Specific version (`AGE_PLUGIN_PHONE_VERSION`)**: Defaults to `0.1.0-beta.8`; supports `0.1.0-beta.7` and later in the `0.1.0` series.
+- **Checksum scope**: Stop if an entry in `SHA256SUMS.txt` is missing, repeated, or different. The checksum list depends on trusting the official release and cannot by itself authenticate a replacement of the entire release.
+
+</details>
 
 ### Portable ZIP
 
-Download [`age-plugin-phone-0.1.0-beta.8-windows-x64.zip`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/age-plugin-phone-0.1.0-beta.8-windows-x64.zip). In its folder, compare the ZIP hash before extracting.
+Download [`age-plugin-phone-0.1.0-beta.8-windows-x64.zip`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/age-plugin-phone-0.1.0-beta.8-windows-x64.zip). In its folder, compare the ZIP hash against `SHA256SUMS.txt` before extracting:
 
 ```powershell
 Get-FileHash .\age-plugin-phone-0.1.0-beta.8-windows-x64.zip -Algorithm SHA256
 ```
 
-Only after a match, extract to a **new** folder named `plugin`.
+Only after a match, extract to a **new** folder named `plugin`:
 
 ```powershell
 Expand-Archive -LiteralPath .\age-plugin-phone-0.1.0-beta.8-windows-x64.zip -DestinationPath .\plugin
 ```
 
-From the same PowerShell window, compare the EXE hash with the separate `age-plugin-phone.exe` entry.
+From the same PowerShell window, compare the EXE hash against the separate `age-plugin-phone.exe` entry in `SHA256SUMS.txt`:
 
 ```powershell
 Get-FileHash .\plugin\age-plugin-phone.exe -Algorithm SHA256
 ```
 
-After verification, move the folder to a permanent location such as `C:\Tools\age-plugin-phone`. Keep the filename and the bundled Wi-Fi helpers. Use this location in the [PATH checks](#check-path).
+After verification, move the folder to a permanent location such as `C:\Tools\age-plugin-phone`. Keep the filename and the [bundled Wi-Fi firewall helper](../troubleshooting.md#wi-fi). Use this location in [Add to PATH and verify](#check-path).
 
 :::note Windows SmartScreen
 The EXE is unsigned. SmartScreen may warn about an unknown publisher. Keep Windows protections enabled.
@@ -73,8 +76,8 @@ The EXE is unsigned. SmartScreen may warn about an unknown publisher. Keep Windo
 
 ### Add to PATH and verify {#check-path}
 
-1. Add `%LOCALAPPDATA%\Programs\age-plugin-phone` (or your custom install folder) to your user **Path** in **Edit environment variables for your account**, then open a new PowerShell window. If you use **Shine**, restart Shine after changing `PATH`.
-2. Check the first result of each lookup before running the plugin.
+1. Add `%LOCALAPPDATA%\Programs\age-plugin-phone` (or your custom install folder) to your user **Path** in **Edit environment variables for your account**, then open a new PowerShell window. If you use [**Shine**](../guides/applications.md), restart Shine after changing `PATH`.
+2. Check that the new installation appears first on `PATH` and no older copy or wrapper takes precedence:
 
 ```powershell
 where.exe age-plugin-phone
@@ -82,7 +85,7 @@ Get-Command age-plugin-phone.exe -All
 Get-Command age-plugin-phone -All
 ```
 
-If any result is missing or points to another copy or wrapper, fix PATH first. Use the verified EXE’s absolute path below. Adjust it for a custom directory or portable ZIP.
+If any result is missing or points to another copy or wrapper, fix `PATH` first. Then test the newly installed EXE directly by absolute path to confirm its version and hardware capability report (adjust the path for a custom directory or portable ZIP):
 
 ```powershell
 $pluginExe = "$env:LOCALAPPDATA\Programs\age-plugin-phone\age-plugin-phone.exe"
@@ -137,9 +140,9 @@ cargo install age-plugin-phone --version '=0.1.0-beta.8' --locked
 
 ## Install the phone app and age
 
-Download [`age-plugin-phone-0.1.0-beta.8-android-arm64.apk`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/age-plugin-phone-0.1.0-beta.8-android-arm64.apk) (signed Android ARM64 APK, build `1004`) from the [Beta 8 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8).
+Download [`age-plugin-phone-0.1.0-beta.8-android-arm64.apk`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/age-plugin-phone-0.1.0-beta.8-android-arm64.apk) (signed Android ARM64 APK) from the [Beta 8 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8).
 
-Download [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt) and [`android-signature-verification.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/android-signature-verification.txt) from the same release, then compare both hashes (ignoring letter case):
+Verify the APK before installing by downloading [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt) and [`android-signature-verification.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/android-signature-verification.txt) from the same release and comparing both hashes (ignoring letter case):
 
 ```powershell
 Get-FileHash .\age-plugin-phone-0.1.0-beta.8-android-arm64.apk -Algorithm SHA256

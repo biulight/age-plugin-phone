@@ -11,7 +11,10 @@ Start with read-only checks and preserve your pairing state. **Do not manually d
 
 Check `age-plugin-phone --version` in the exact shell or app environment calling `age`. The executable must stay named `age-plugin-phone` (`age-plugin-phone.exe` on Windows). Reopen your terminal after updating `PATH`, and check GUI callers separately. Confirm the public identity stub is passed with `-i`, not `-R`.
 
-If you used the [Windows PowerShell installer](installation/windows.md#powershell-installer), remember it leaves `PATH` unchanged. After adding the install folder to your user `Path`, check `where.exe age-plugin-phone` and `Get-Command age-plugin-phone -All` in a new PowerShell window to make sure an older copy or wrapper does not take precedence. If replacement failed during an upgrade, keep any reported backup, close running plugin processes, and retry. If scripts are blocked on your system, use the portable ZIP instead.
+Both the [Windows PowerShell installer](installation/windows.md#powershell-installer) and the [macOS install script](installation/macos.md#install-plugin) leave `PATH` unchanged:
+
+- **Windows**: After adding the install folder (`%LOCALAPPDATA%\Programs\age-plugin-phone` by default) to your user `Path`, check `where.exe age-plugin-phone` and `Get-Command age-plugin-phone -All` in a new PowerShell window to make sure an older copy or wrapper does not take precedence. If replacement failed during an upgrade, keep any reported backup, close running plugin processes, and retry. If scripts are blocked on your system, use the portable ZIP instead.
+- **macOS**: After adding the install folder (`~/.local/bin` by default) to your shell configuration (such as `~/.zshrc`), run `type -a age-plugin-phone` in a new Terminal window. If an older Cargo copy in `~/.cargo/bin` appears first, put `~/.local/bin` ahead of it or run `cargo uninstall age-plugin-phone` (this keeps your pairing state intact). If macOS blocks the prebuilt plugin, keep Gatekeeper enabled and build from source instead.
 
 ## Lost track of your stub path or recipient address
 

@@ -5,76 +5,90 @@ sidebar_position: 2
 
 # Install on macOS
 
-Use an Apple Silicon Mac with Secure Enclave and macOS 14 or later. Support is [experimental](../support.md).
-
-:::note Beta 8 packages
-Use these instructions only when the [official releases](https://github.com/biulight/age-plugin-phone/releases) list Beta 8 and its downloads. For [Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7), follow that release's instructions.
-:::
+Use an Apple Silicon Mac with Secure Enclave and macOS 14 or later. Review [support and prerequisites](../support.md) first.
 
 :::tip Upgrading an existing pairing?
-If you already paired an earlier beta, follow the [in-place upgrade steps](../guides/recovery.md#upgrade-in-place) before installing. Keep your existing desktop state and phone app data; you do not need to run `setup` again.
+If you already paired an earlier beta, follow the [in-place upgrade steps](../guides/recovery.md#upgrade-in-place) before installing. Do not uninstall the phone app or clear its data; you do not need to run `setup` again.
 :::
 
 ## Install the plugin {#install-plugin}
 
-Download `install.sh` and `SHA256SUMS.txt` from the [Beta 8 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8). The prebuilt plugin needs no Rust, Xcode or administrator access. It has an ad-hoc signature without Developer ID or Apple notarization. If macOS blocks it, stop and keep Gatekeeper enabled.
+All files below come from the [Beta 8 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8).
 
-Inspect the script and compare the following hash with its unique entry in the trusted checksum list. Stop on a mismatch. The list cannot authenticate a replacement of the entire release.
+Choose **one** method below. For either download, also save [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt) from the same release so you can verify file hashes before running or extracting.
+
+### Install script (recommended)
+
+The prebuilt plugin needs no Rust, Xcode, or administrator access. In a new empty folder, download [`install.sh`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.sh) without running it:
+
+```sh
+curl -fsSL 'https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.sh' -o install.sh
+```
+
+Inspect the script (for example, confirm downloads come from `github.com/biulight/age-plugin-phone` and it leaves `PATH` and your pairing folder untouched), then compare its SHA-256 hash against the unique `install.sh` entry in `SHA256SUMS.txt`. Stop on a mismatch.
 
 ```sh
 shasum -a 256 install.sh
 ```
 
-Run the saved script after verification. It checks the archive and executable before replacing the plugin.
+Once verified, run the script. It checks the archive, executable hash, signature, and version before installing to `~/.local/bin/age-plugin-phone`, leaving `PATH` and pairing data unchanged:
 
 ```sh
 sh ./install.sh
 ```
 
-The default is `~/.local/bin/age-plugin-phone`. To change it, set `AGE_PLUGIN_PHONE_INSTALL_DIR` to a user-owned absolute directory without symlinks, outside Cargo and pairing directories. The script leaves PATH unchanged. If it detects a Cargo-managed bin directory or unsafe file permissions, keep the old copy and choose a separate directory. Preserve Cargo’s installation records.
+Continue to [Add to PATH and verify](#check-path).
+
+<details>
+<summary>Optional: customize install directory, version, or verification notes</summary>
+
+- **Custom directory (`AGE_PLUGIN_PHONE_INSTALL_DIR`)**: Set this before running `install.sh` to a user-owned absolute directory without symlinks, outside Cargo (`~/.cargo/bin`) and pairing directories. The script refuses to write into a Cargo-managed bin directory or replace files with unsafe permissions—if prompted, keep your existing copy and choose a separate directory.
+- **Specific version (`AGE_PLUGIN_PHONE_VERSION`)**: Defaults to `0.1.0-beta.8`; supports `0.1.0-beta.8` and later in the `0.1.0` series.
+- **Checksum scope**: Stop if an entry in `SHA256SUMS.txt` is missing, repeated, or different. The checksum list depends on trusting the official release and cannot by itself authenticate a replacement of the entire release.
+
+</details>
 
 ### Manual download
 
-Download `age-plugin-phone-0.1.0-beta.8-darwin-arm64.tar.gz` from the same release. Check its hash before extracting.
+Download [`age-plugin-phone-0.1.0-beta.8-darwin-arm64.tar.gz`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/age-plugin-phone-0.1.0-beta.8-darwin-arm64.tar.gz) into a new folder and check its SHA-256 hash against `SHA256SUMS.txt` before extracting:
 
 ```sh
 shasum -a 256 age-plugin-phone-0.1.0-beta.8-darwin-arm64.tar.gz
 ```
 
-Only after a match, extract into a new empty folder. In that folder, compare the executable hash with the separate `age-plugin-phone` entry before use. Keep the verified copy in a separate directory on PATH.
+Only after a match, extract into a **new** folder named `plugin` and compare the executable hash against the separate `age-plugin-phone` entry in `SHA256SUMS.txt`:
 
 ```sh
-shasum -a 256 age-plugin-phone
+mkdir -p plugin
+tar -xzf age-plugin-phone-0.1.0-beta.8-darwin-arm64.tar.gz -C plugin
+shasum -a 256 plugin/age-plugin-phone
 ```
 
-### Check PATH and version
+After verification, move `plugin/age-plugin-phone` into a dedicated user-owned directory on `PATH` (such as `~/.local/bin`, keeping the filename `age-plugin-phone`), then continue to [Add to PATH and verify](#check-path).
 
-For the default installation, put the directory first in this shell. Adapt the path for other locations. Check for older copies or wrappers before proceeding.
+:::note Ad-hoc signature and macOS Gatekeeper
+The prebuilt plugin has an ad-hoc signature without a Developer ID or Apple notarization. `install.sh` downloads via `curl` without adding a browser quarantine attribute, whereas a browser-downloaded archive may be blocked by Gatekeeper. If macOS blocks the prebuilt plugin, **keep Gatekeeper enabled**, stop using that copy, and use [Build from source](#build-from-source) below instead.
+:::
+
+### Add to PATH and verify {#check-path}
+
+1. For the default install location, put `~/.local/bin` first in `PATH` and check whether any older copy or wrapper appears ahead of it (adapt the path if you installed elsewhere):
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
 type -a age-plugin-phone
 ```
 
-Check the verified file directly. Keep the same PATH order in your shell settings, restart Shine and confirm that both age and Shine use this file. GUI apps may inherit a different PATH.
+To make this persist across new Terminal windows in the default `zsh` shell, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` and reopen Terminal. If you previously installed Beta 7 via Cargo (`~/.cargo/bin`), ensure `~/.local/bin/age-plugin-phone` appears **first**—or run `cargo uninstall age-plugin-phone` to remove only the old executable (your pairing state stays untouched). If you use [**Shine**](../guides/applications.md) or another GUI app, restart it after changing `PATH` and check which copy it invokes (macOS GUI apps may inherit a different `PATH` than Terminal).
+
+2. Test the newly installed file directly by absolute path to confirm both its version (`0.1.0-beta.8`) and hardware capability report (adjust the path if you installed elsewhere):
 
 ```sh
 "$HOME/.local/bin/age-plugin-phone" --version
 "$HOME/.local/bin/age-plugin-phone" status
 ```
 
-### Optional source build
-
-Cargo installs into `~/.cargo/bin` by default. This route requires Rust 1.88+ and Xcode Command Line Tools with the macOS SDK and Swift compiler.
-
-```sh
-xcrun swiftc --version
-cargo install age-plugin-phone --version '=0.1.0-beta.8' --locked
-```
-
-### Check `status` output
-
-On an Apple Silicon Mac, `age-plugin-phone status` prints lines like:
+On an Apple Silicon Mac, `status` prints lines like:
 
 ```text
 status: common-transport-adb-alpha
@@ -87,14 +101,37 @@ secure_enclave_usability: unverified_no_key_operation_performed
 ```
 
 :::note Check the CLI version
-The `alpha` label (`common-transport-adb-alpha`) in `status` is historical. This read-only check does not create keys or open the camera, so `unverified_no_key_operation_performed` and `experimental_acceptance_incomplete` are expected. Secure Enclave operations are verified during `setup`. Run `age-plugin-phone --version` and check for `0.1.0-beta.8`.
+The `alpha` label (`common-transport-adb-alpha`) in `status` is historical. This read-only check does not create keys or open the camera, so `unverified_no_key_operation_performed` and `experimental_acceptance_incomplete` are expected. Secure Enclave operations are verified during `setup`. Rely on `age-plugin-phone --version` (`0.1.0-beta.8`) for the CLI version.
 :::
+
+<details>
+<summary>Command not found or wrong version?</summary>
+
+Re-run `type -a age-plugin-phone` in a fresh Terminal window and confirm no older copy (such as `~/.cargo/bin/age-plugin-phone`) appears ahead of `~/.local/bin/age-plugin-phone`. Keep all pairing data intact. See [Troubleshooting](../troubleshooting.md#plugin-not-found).
+
+</details>
+
+### Build from source {#build-from-source}
+
+<details>
+<summary>Build from source (Cargo)</summary>
+
+Cargo installs into `~/.cargo/bin` by default. This route requires Rust 1.88+ and Xcode Command Line Tools with the macOS SDK and Swift compiler:
+
+```sh
+xcrun swiftc --version
+cargo install age-plugin-phone --version '=0.1.0-beta.8' --locked
+```
+
+Make sure `~/.cargo/bin` is on the `PATH` inherited by `age` and reopen Terminal after changing `PATH`.
+
+</details>
 
 ## Prepare Android and age
 
-Download [`age-plugin-phone-0.1.0-beta.8-android-arm64.apk`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/age-plugin-phone-0.1.0-beta.8-android-arm64.apk) (signed Android ARM64 APK, build `1004`) from the [Beta 8 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8).
+Download [`age-plugin-phone-0.1.0-beta.8-android-arm64.apk`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/age-plugin-phone-0.1.0-beta.8-android-arm64.apk) (signed Android ARM64 APK) from the [Beta 8 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8).
 
-Download [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt) and [`android-signature-verification.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/android-signature-verification.txt) from the same release, then compare both hashes:
+Verify the APK before installing by downloading [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt) and [`android-signature-verification.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/android-signature-verification.txt) from the same release and comparing both hashes:
 
 ```sh
 shasum -a 256 age-plugin-phone-0.1.0-beta.8-android-arm64.apk android-signature-verification.txt

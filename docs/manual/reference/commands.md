@@ -65,10 +65,17 @@ Set these in the process that launches `age`. `setup` and explicit diagnostic co
 | `AGE_PLUGIN_PHONE_MESSAGES` | Off | Enables payload-free desktop progress hints for `1`, `true`, `yes`, or `on` (case-insensitive, surrounding whitespace ignored); QR is still visible when off |
 | `AGE_PLUGIN_PHONE_CONFIG_DIR` | `%LOCALAPPDATA%\age-plugin-phone` (Windows) or `~/Library/Application Support/age-plugin-phone` (macOS) | Absolute alternate configuration root; use the same value for pairing and subsequent `age` calls |
 
-Both the [Windows](../installation/windows.md#powershell-installer) and [Mac](../installation/macos.md#install-plugin) installers read `AGE_PLUGIN_PHONE_INSTALL_DIR` and `AGE_PLUGIN_PHONE_VERSION`. By default they install their own release. An optional `v` prefix is accepted. In the 0.1.0 series Windows supports Beta 7 onward and macOS Beta 8 onward. Both accept RCs and the stable version. Explicit `latest` requires a published stable version.
-
 Managed `setup` writes public identity stubs (`identity-<hex>.txt`) and private pairing files under the configuration root above.
 
 ADB and Wi-Fi hints cannot be combined. Explicit route hints can suppress automatic discovery and must match the selected transport. Remove an environment variable rather than setting an empty or malformed value to clear an override. Do not move or restore plugin state to change configuration roots; see [recovery](../guides/recovery.md).
 
 For multiple Android devices, set `$env:AGE_PLUGIN_PHONE_ADB_SERIAL = "SERIAL"` in PowerShell and clear it afterward with `Remove-Item Env:AGE_PLUGIN_PHONE_ADB_SERIAL`. On macOS, use a one-command assignment such as `AGE_PLUGIN_PHONE_ADB_SERIAL=SERIAL age -d -i "<identity-stub-path>" -o recovered.txt example.age`. Replace `<identity-stub-path>` with the public stub path printed by `setup` and `SERIAL` with the intended device's serial number. Keep the serial number private.
+
+### Installer environment variables
+
+Both the [Windows](../installation/windows.md#powershell-installer) and [macOS](../installation/macos.md#install-plugin) install scripts read these optional variables before running:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `AGE_PLUGIN_PHONE_INSTALL_DIR` | `%LOCALAPPDATA%\Programs\age-plugin-phone` (Windows) or `~/.local/bin` (macOS) | Dedicated absolute local install directory without symlinks/junctions, outside the configuration root and Cargo directories |
+| `AGE_PLUGIN_PHONE_VERSION` | The installer's own release | Target version to install (optional `v` prefix). In the `0.1.0` series, Windows supports Beta 7+, macOS supports Beta 8+, and both accept RCs and `0.1.0`. `latest` requires a published stable release |
