@@ -11,8 +11,7 @@ Before changing devices, upgrading, or deleting state, verify that an **independ
 
 | Situation | Impact on existing files | What to do |
 | --- | --- | --- |
-| **Beta 6 to Beta 7** | Keep all three formats and the original pairing | [Check recovery and update in place](#beta-7-upgrade) once the matching packages are published. |
-| **Upgrade from Beta 3, 4 or 5 to Beta 6** | Existing `phone`, `p256tag`, and `p256tagv2` files stay readable | Update desktop first, then install the signed APK over the existing app ([steps below](#upgrade-in-place)). |
+| **Upgrade from Beta 3–6 to Beta 7** | Existing `phone`, `p256tag`, and `p256tagv2` files stay readable and your pairing is preserved | Update the desktop plugin first, then install the new APK over the existing app ([steps below](#upgrade-in-place)). |
 | **Phone lost, reset, or Lumekey uninstalled** | You cannot rely on access to the original phone key | Decrypt with your **independent recovery key**, then re-encrypt for a new pairing. Reinstalling Lumekey cannot restore old keys. |
 | **Computer lost, wiped, or replaced** | Old `phone` (`age1phone1…`) files need the independent recovery key; old `tag` (`age1tag1…`) files may remain accessible after pairing a new computer to the same surviving phone identity | Decrypt retained `phone` files with your recovery key and re-encrypt for the new pairing. |
 | **Second phone paired to the same computer** | Still depends on that single computer's hardware key | Does **not** replace an independent offline recovery key. |
@@ -25,26 +24,22 @@ If a future update requires re-pairing, test independent recovery and recover re
 
 ## Upgrade without replacing the pairing {#upgrade-in-place}
 
-### Beta 6 to Beta 7 {#beta-7-upgrade}
+When upgrading from Beta 3–6 to **Beta 7**, keep your existing protocol v2 pairing, desktop state, public identity stub, phone keys, and tag address. Your existing files stay readable without re-encryption.
 
-1. Keep the existing desktop keys, configuration, public stub and phone identity. In **Devices**, privately record the original computer’s full pairing fingerprint. Open each retained file with **only the original stub**, approving every request on your phone.
-2. Disconnect the phone. Open the same files with **only the independent recovery identity**. Use fresh output names and compare both results byte for byte with the originals. Stop before updating either device if a file fails.
-3. Once Beta 7 is published, [verify the Windows downloads](../installation/windows.md#beta-7) and update the desktop first. [Check the paths](../installation/windows.md#check-path) used by age and Shine. On [macOS](../installation/macos.md), wait for the matching source package. Confirm the verified plugin reports `age-plugin-phone 0.1.0-beta.7`. Reconnect the phone and test the original pairing before updating Android.
-4. Verify the Android signer against the Beta 6 record and install build `1003` over `1002`. Stop on a signing conflict. Do not uninstall, clear data or run `setup` again.
-5. In **Settings**, check **About Lumekey** and **My identity**. Under **Devices**, compare all 64 fingerprint characters with your record. Stop and preserve both devices if anything changed. Repeat both checks in steps 1 and 2 with the unchanged files and new test files. No conversion is required.
+1. **Check your recovery key first** — disconnect the phone and verify your independent recovery key can open any files you want to keep. Stop before updating if recovery fails.
+2. **Update the desktop plugin first** — install Beta 7 using the [Windows](../installation/windows.md) or [macOS](../installation/macos.md) guide while keeping your existing configuration folder and public stub untouched. Confirm `age-plugin-phone --version` reports `0.1.0-beta.7` (restart Shine on Windows if you changed `PATH`).
+3. **Install the Beta 7 Android APK over the existing app** — update in place (build `1003`) without uninstalling Lumekey or clearing app data. Android automatically checks that the signing certificate matches; if it reports a signing conflict or Lumekey asks to create a new identity, stop and preserve both devices’ state.
+4. **Verify your pairing** — open **Settings → About Lumekey** to confirm `0.1.0-beta.7`, check that your computer still appears under **Devices**, and test decrypting a file with your original stub. Do not run `setup` again—a new pairing cannot recover old paired `phone` files.
 
-To check `phone`, `p256tag` and `p256tagv2` individually, use a separate test file for each format with just one phone recipient and one recovery recipient. Check the [writing client](recipients.md). A file with both phone and tag recipients can open through the tag alone.
+<details>
+<summary>Optional: strict upgrade verification checklist</summary>
 
-### Beta 3, 4 or 5 to Beta 6
+- Before updating, note all 64 characters of your computer’s pairing fingerprint in Lumekey (**Devices**) and test decrypting retained files with both the original stub and the independent recovery key.
+- After updating the desktop plugin, test the existing pairing before installing the new APK.
+- Before installing the APK, compare `certificate_sha256` in `android-signature-verification.txt` with your previous release’s trusted record.
+- After updating Lumekey, re-verify all 64 fingerprint characters under **Devices**, then test both retained files and a new disposable test file. To verify `phone`, `p256tag`, and `p256tagv2` independently, use a separate test file per format containing only that single phone recipient plus one recovery recipient (see [recipient choices](recipients.md)).
 
-When upgrading from Beta 3, 4 or 5 to Beta 6, keep your protocol v2 pairing, desktop state, public identity stub, phone keys, and tag address. You can keep using your existing files without re-encrypting them.
-
-1. Disconnect the phone and open each retained test file with your independent recovery key. Stop if any file fails.
-2. Download and verify the [Beta 6 release packages](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6) against their checksums and signature records (check the Android APK, and if using the Windows ZIP, both the archive and extracted EXE; see exact commands in the [Windows](../installation/windows.md) or [macOS](../installation/macos.md) guide). Keep the Windows private test root out of the system trust store.
-3. Update the desktop plugin first—replace the executable that `age` or Shine actually runs (run `Get-Command age-plugin-phone -All` in PowerShell or `which -a age-plugin-phone` on macOS to check for multiple copies). Run that executable with `--version` and confirm `age-plugin-phone 0.1.0-beta.6`.
-4. Install the verified Beta 6 Android APK over the existing app without uninstalling or clearing app data. Android checks that the signing certificate matches (you can also compare `certificate_sha256` between your previous release’s and Beta 6’s Android signature records beforehand, e.g., [Beta 5](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5)). If Android reports a signing conflict or Lumekey asks for a new identity, stop and preserve both devices’ state.
-5. Check **Settings → About Lumekey** for `0.1.0-beta.6`. Under **Devices**, open the original computer and compare all 64 characters of the pairing fingerprint. Stop if the pairing is missing or the fingerprint differs. Running `setup` again cannot recover old paired `phone` files.
-6. Use the original stub to open your retained files, then encrypt and open a new test file that also includes the recovery recipient. Verify each request on the phone (for Wi-Fi, wait for **Ready for requests** first). Disconnect the phone, open the same files with your independent recovery key, and compare the results.
+</details>
 
 `cargo uninstall age-plugin-phone` removes only the executable, not pairing state. Never restore replay files from an older backup snapshot, copy pairing state via a device migration tool, or delete files inside the config folder to force a request through.
 

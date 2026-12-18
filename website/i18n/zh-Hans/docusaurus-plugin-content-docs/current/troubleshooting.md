@@ -7,11 +7,11 @@ sidebar_position: 6
 
 请从只读检查开始，并保留现有配对状态。**不要手动删除插件配置目录里的任何文件**（例如密钥、重放状态、待处理文件或清理日志）来试图让失败的操作继续。
 
-## age 找不到插件
+## age 找不到插件 {#plugin-not-found}
 
 在实际调用 `age` 的终端或应用环境中运行 `age-plugin-phone --version`。可执行文件必须保留 `age-plugin-phone` 名称（Windows 上为 `age-plugin-phone.exe`）。修改 `PATH` 后需要重新打开终端；图形应用需单独检查。确认公开存根是通过 `-i` 传入，而不是 `-R`。
 
-使用 [Beta 7 安装脚本](installation/windows.md#beta-7)后，在新 PowerShell 窗口运行 `where.exe age-plugin-phone` 和 `Get-Command age-plugin-phone -All`，检查排在前面的包装脚本和系统 PATH 条目。安装脚本不修改 PATH。若校验或替换失败，保留提示中的备份，关闭运行中的插件，检查旧文件后再重试。若脚本被禁止执行，请改用便携 ZIP，保留 Windows 安全设置。
+如果你使用了 [Windows PowerShell 安装脚本](installation/windows.md#powershell-installer)，请注意它不会修改 `PATH`。将安装目录加入用户 `Path` 后，在新 PowerShell 窗口运行 `where.exe age-plugin-phone` 和 `Get-Command age-plugin-phone -All`，确认排在前面的不是旧版插件或包装脚本。若升级替换失败，请保留提示中的备份，关闭正在运行的插件进程后再重试。若系统禁止执行脚本，请改用便携 ZIP。
 
 ## 忘了存根路径或收件人地址
 
@@ -40,7 +40,7 @@ age-plugin-phone recipients -i "<identity-stub-path>"
 
 解密时，若你主动取消验证且 USB 仍连着，直接在电脑上重新发起即可。若手机显示**连接中断**，先检查线缆和 ADB 授权。重新插线后仍需在电脑上发起新请求并在手机上重新验证。
 
-若开发者 USB 提示反向端口冲突或无法确认清理结果，请在本机运行 `adb -s SERIAL reverse --list`，将 `SERIAL` 替换为目标设备序列号。若无法确定 `tcp:47139` 的归属，请停止操作。不要清空所有反向转发规则。冲突解决后重新发起解密。
+若开发者 USB 提示反向端口冲突或无法确认清理结果，请在本机运行 `adb -s SERIAL reverse --list`（将 `SERIAL` 替换为目标设备序列号）。若能确认 `tcp:47139` 是本插件残留的规则，请仅移除这一条：`adb -s SERIAL reverse --remove tcp:47139`（不要清空所有反向转发规则）；若无法确定其归属，请停止操作。冲突解决后重新发起解密。
 
 ## Wi-Fi
 
@@ -48,7 +48,7 @@ age-plugin-phone recipients -i "<identity-stub-path>"
 
 | 看到的提示 | 下一步 |
 | --- | --- |
-| **请求已过期**（Beta 7） | 检查两端时钟，重新发起请求并及时验证。验证或发送倒计时归零时，仍需等待实际处理结果。 |
+| **请求已过期** | 检查两端时钟，重新发起请求并及时验证。验证或发送倒计时归零时，仍需等待实际处理结果。 |
 | **请求已取消**、**连接中断**或**验证已超时** | 等首页显示**等待验证请求**，再回到 `age`（或 Shine 等应用）重新发起解密。手机应再次要求验证。 |
 | **响应发送超时** | 手机在发送响应时超时。先看电脑端结果，若解密失败，等监听就绪后重新发起并再次验证。 |
 | **等待 Wi-Fi 连接**或**正在恢复监听** | 保持 Lumekey 在前台，重新连上局域网并等待监听就绪。手机不会自动重发旧请求。 |
@@ -77,7 +77,7 @@ age-plugin-phone wifi-doctor --identity-stub "<identity-stub-path>"
 从已校验的 ZIP 或匹配版本的源码中取得 `windows-wifi-firewall.ps1`，先检查脚本内容。PowerShell 安装器只复制 EXE，请选中实际使用的可执行文件路径。
 
 - **Windows 11 的「专用网络」与「公用网络」**：Windows 11 默认将新连接的 Wi-Fi 设为**公用网络（Public）**，而本脚本会刻意拒绝 `Public` 和 `Domain` 配置。如果 `Get-NetConnectionProfile` 在你**可信的家庭/局域网 Wi-Fi** 上显示 `NetworkCategory : Public`，请先在 Windows 设置中将其切换为**专用网络**（*设置 → 网络和 Internet → WLAN → 网络属性*）。切勿将不可信的公共 Wi-Fi 设为专用网络。
-- **PowerShell 脚本执行策略**：若策略阻止运行辅助脚本，请保留现有策略，联系网络管理员核对所需规则。
+- **PowerShell 脚本执行策略**：若系统阻止运行本地 `.ps1` 脚本，请先核对脚本内容；在受管理的公司设备上，请保留组织安全策略并联系管理员核对所需的防火墙规则。
 
 在 PowerShell 中选定实际安装的可执行文件与物理网络适配器名称（`InterfaceAlias`，例如 `Wi-Fi` 或 `以太网`）：
 
