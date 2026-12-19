@@ -74,6 +74,19 @@ workflow and classifier as part of the protected build process.
 
 ## Publication
 
+The public release and Android versionCode are pinned in
+[`manual-release.json`](manual-release.json). Keep that record and both
+manuals on the last verified release while preparing a new build. Update
+the versioned release notes and package guides with the candidate instead.
+Do not include unpublished downloads in a site deployment.
+
+After verifying the public Release, versioned downloads, all four crates
+and fresh installs, update the pin and both locales together in a separate
+documentation change. Take the version and build from the verified release
+record. Run the [local checks](#local-checks) before merging. The offline
+checker allows the workspace to lead the pin only with a newer version
+and higher Android build. It cannot verify that publication took place.
+
 CI calls the [Documentation workflow](../.github/workflows/docs.yml) once when
 documentation checks are needed. Only a `main` push changing the manual, website
 or documentation workflow requests automatic publication. Manual Documentation

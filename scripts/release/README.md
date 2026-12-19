@@ -116,4 +116,4 @@ python3 -B scripts/test-install-macos.py -v
 
 The test maps downloads to local files in an isolated home. It uses the actual
 CLI and rendered script. It cannot establish Gatekeeper behavior after a real
-download. See the [candidate checklist](../../docs/release-signing.md#beta-8-candidate-checklist).
+download. See the [candidate checklist](../../docs/release-signing.md#rc-and-stable-checklist).

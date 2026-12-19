@@ -5,7 +5,8 @@ synthetic or disposable data. It supports in-place upgrades from Beta 3–7.
 See [what shipped](#shipped-in-beta-8), [current support](manual/support.md)
 and the [upgrade guide](manual/guides/recovery.md).
 
-RC 1 is next. The Beta 8 release waiver applies only to that prerelease.
+RC 1 is in [freeze preparation](rc-acceptance.md#decisions-and-owners).
+The Beta 8 release waiver applies only to that prerelease.
 The [remaining checks](#checks-carried-into-rc-1) are still open.
 
 ## Target scope for v0.1.0
@@ -31,10 +32,15 @@ with the desktop viewfinder off by default. Bonjour stays opt-in for development
 
 ## RC 1 — Feature freeze and acceptance
 
-Limit changes to fixes and documentation. Independently review changes
+Feature work stops at `b9adb61`. Limit changes to fixes, their regression
+tests, acceptance tooling and documentation. Independently review changes
 since the protocol freeze affecting pairing, fresh authorization, device
 and request binding, durable replay consumption, identity selection,
 revocation and cleanup. Include installer integrity and release provenance.
+Use the [source review checklist](rc-acceptance.md#source-review) and
+[upgrade matrix](rc-acceptance.md#platform-and-upgrade-matrix) before
+approving any candidate. Reserve separate old installations for the final
+direct upgrades before updating either endpoint for RC.
 
 ### Checks carried into RC 1
 
@@ -42,6 +48,8 @@ These gaps were waived for Beta 8 only. Keep them open until verified on
 the relevant hardware. Both desktop archives, both installers, the signed
 APK and physical Mac acceptance remain required for feature freeze.
 Repeat the [device checks](#device-checks) on the exact RC packages.
+Record each [A1–A8 result](rc-acceptance.md#eight-carried-checks) separately.
+Missing required equipment or observations block approval.
 
 | Area | Evidence still needed |
 | --- | --- |
@@ -123,7 +131,8 @@ manuals (English and Simplified Chinese) with the verified scope.
 ## RC 2 — Only if needed
 
 If RC 1 exposes release blockers, fix them, add regression coverage and
-repeat the affected checks on the new packages. Add no features or platforms.
+repeat candidate acceptance on the new packages, with additional checks
+for the affected paths. Add no features or platforms.
 Proceed directly to the final candidate if RC 1 passes.
 
 ## v0.1.0 — Final release
@@ -136,7 +145,8 @@ Proceed directly to the final candidate if RC 1 passes.
    these exact packages before publication approval. RC results cannot
    substitute for final package acceptance.
 3. Verify the annotated tag, publish a stable GitHub Release and recheck
-   remote digests. [Publish and verify all four crates](crates-io-release.md#normal-publication)
+   remote digests and [versioned downloads](rc-acceptance.md#after-publication).
+   [Publish and verify all four crates](crates-io-release.md#normal-publication)
    from the same commit, including a fresh install.
 4. Test the one-line installs from clean environments using
    `releases/latest/download/install.ps1` and `releases/latest/download/install.sh`.

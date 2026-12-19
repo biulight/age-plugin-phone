@@ -205,6 +205,11 @@ certificate and the certificate on a Play-delivered APK are identical.
 
 ## Device checks by release scope
 
+For RC and stable use the [acceptance plan](rc-acceptance.md). Complete
+the [independent review](rc-acceptance.md#source-review) before signing.
+Keep the [public manual version](documentation-maintenance.md#publication)
+on the last verified publication during candidate preparation.
+
 For maintenance releases, verify the exact candidate artifacts together using disposable data.
 Check the affected paths, including installation or in-place upgrade, preservation of
 the pairing, decryption of retained and new files, cancellation with no output,
@@ -231,7 +236,25 @@ claims. Test each advertised integration through that caller. Limit release note
 the verified scope and document user-facing restrictions. See the
 [roadmap](roadmap.md#before-expanding-support) for wider rollout criteria.
 
+### RC and stable checklist
+
+1. Reserve the [direct upgrade starting states](rc-acceptance.md#platform-and-upgrade-matrix)
+   for RC and final separately. Check the original pairings, old files and
+   independent recovery before upgrading either endpoint.
+2. Assemble and verify [one frozen inventory](rc-acceptance.md#candidate-and-evidence)
+   for the exact protected commit. Record each manual and scripted install
+   independently, including clean first launch and failure preservation.
+3. Complete the [sample sequence](rc-acceptance.md#samples-and-order),
+   [lifecycle tests](rc-acceptance.md#lifecycle-and-selection) and
+   [all eight carried checks](rc-acceptance.md#eight-carried-checks).
+   Review owner observations and machine evidence together before promotion.
+4. Follow the [post-publication checks](rc-acceptance.md#after-publication)
+   in order. A new build requires fresh device acceptance, including for final.
+
 ### Beta 8 candidate checklist
+
+Historical procedure for Beta 8 only. See the [recorded results](roadmap.md#shipped-in-beta-8)
+for what was completed. The waiver expired with that prerelease.
 
 Prepare the [versioned notes](releases/v0.1.0-beta.8.md), rendered installers
 and eight-file inventory from the same checkout. Before signing, check build
@@ -368,6 +391,7 @@ published releases.
    ZIP, tar.gz, both scripts and signed APK **together** on hardware. Record
    SHA, run, build attempt, artifact ID, digests and device observations
    separately. Never approve with missing [device checks](#device-checks-by-release-scope).
+   For RC and stable require the [full checklist](#rc-and-stable-checklist).
 5. Approve `alpha-release-publish` only for that frozen candidate. The job
    checks out the same commit, verifies the original and current CI, build
    attempts, source IDs and frozen contents, and verifies the APK again.

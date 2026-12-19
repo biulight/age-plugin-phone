@@ -2,6 +2,9 @@
 
 **Release blocker from Beta 7.** Run all three cases on the same frozen
 [release candidate](../../docs/release-signing.md#candidate-dispatch-device-checks-and-publication).
+For [RC and final A4](../../docs/rc-acceptance.md#a4-signed-android-process-restart)
+start a new three-case set for each candidate. Beta 8 cancellation and timeout
+results cannot fill rows in this set. Include Wi-Fi loss during verification.
 Use a fresh report and synthetic input per case. A new build attempt invalidates
 earlier acceptance. Keep the reports private and separate from release assets.
 This checks an ordinary application process restart. Device reboot, storage

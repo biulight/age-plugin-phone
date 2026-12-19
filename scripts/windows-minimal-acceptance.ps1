@@ -134,12 +134,13 @@ function Invoke-MinimalAcceptance {
     foreach ($hash in @($ExpectedExeSha256, $ExpectedApkSha256)) {
         if ($hash -cnotmatch '^[0-9a-f]{64}$') { throw 'Invalid expected artifact SHA-256.' }
     }
-    if ($Commit -cnotmatch '^[0-9a-f]{40}$' -or $WorkflowRun -notmatch '^[1-9][0-9]*$' -or
-        $WorkflowAttempt -notmatch '^[1-9][0-9]*$' -or $Version -cnotmatch '^\d+\.\d+\.\d+-(alpha|beta)\.[1-9][0-9]*$') {
+    # Match the 0.1.0 release channels in scripts/release/candidate.py and retain historical Alpha fixtures.
+    if ($Commit -cnotmatch '^[0-9a-f]{40}\z' -or $WorkflowRun -notmatch '^[1-9][0-9]*\z' -or
+        $WorkflowAttempt -notmatch '^[1-9][0-9]*\z' -or $Version -cnotmatch '^0\.1\.0(?:-(?:alpha|beta|rc)\.[1-9][0-9]*)?\z') {
         throw 'Missing or invalid candidate provenance.'
     }
-    if ($Version -cmatch '-beta\.' -and -not $NonmatchingIdentityStub) {
-        throw 'Beta acceptance requires a nonmatching identity stub.'
+    if ($Version -cnotmatch '-alpha\.' -and -not $NonmatchingIdentityStub) {
+        throw 'Beta, RC and stable acceptance requires a nonmatching identity stub.'
     }
     $stubPaths = @($IdentityStub)
     if ($NonmatchingIdentityStub) {
