@@ -36,7 +36,8 @@ export function pairingFailureKey(category: string | null): Message {
   switch (category) {
     case "user_cancelled": return "pairCancelled";
     case "lifecycle_cancelled": case "left_foreground": return "pairBackground";
-    case "timeout": case "pairing_timeout": case "confirmation_timeout": case "expired": return "pairTimeout";
+    case "scan_timeout": case "qr_timeout": case "timeout":
+    case "pairing_timeout": case "confirmation_timeout": case "expired": return "pairTimeout";
     case "usb_transport_failed": return "usbFailed";
     case "wifi_transport_failure": case "wifi_transport_failed": return "wifiFailed";
     case "camera_permission_denied": return "cameraDenied";

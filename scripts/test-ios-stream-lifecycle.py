@@ -106,6 +106,30 @@ final class NWConnection {
     }
 
     static func main() throws {
+        precondition(pairingTransportFailure(StreamTransportError.timeout) == "pairing_timeout")
+        precondition(pairingTransportFailure(StreamTransportError.malformed) == "malformed_message")
+        for error: Error in [StreamTransportError.disconnected, StreamTransportError.unavailable, TestError.disconnected] {
+            precondition(pairingTransportFailure(error) == "wifi_transport_failure")
+        }
+
+        func status(_ state: String, _ recipient: String?) -> IdentityStatusReport {
+            let peer = PairedDesktopSummary(handle: "test", displayLabel: "untrusted",
+                                            transcriptFingerprint: "test", deletionPending: false)
+            return IdentityStatusReport(state: state, publicRecipient: recipient,
+                pairedDesktops: [peer, peer], recoveryRequired: true, errorCategory: nil)
+        }
+        for language in [PresentationLanguage.english, .simplifiedChinese] {
+            let prompt = language.deletionPrompt(status("ready", "public-example"))!
+            precondition(prompt.message.contains("public-example") && !prompt.message.contains("untrusted"))
+            precondition(prompt.message.contains(language.text("Pairings affected: 2", "受影响的配对数：2")))
+            precondition(prompt.message.contains(language.text("Encrypted files remain", "密文仍会保留")))
+            precondition(prompt.action.contains(language.text("I verified recovery", "已验证恢复")))
+            precondition(language.deletionPrompt(status("ready", nil)) == nil)
+            precondition(language.deletionPrompt(status("unavailable", "public-example")) == nil)
+            let pending = language.deletionPrompt(status("deletion_pending", nil))!
+            precondition(pending.action == language.text("Finish cleanup", "完成清理"))
+            precondition(!pending.message.contains(language.text("Pairings affected", "受影响的配对数")))
+        }
         for (failure, expected) in [("user_cancelled", "cancelled"), ("timeout", "timed_out"),
                                     ("wifi_transport_failure", "connection_lost"), ("lifecycle_cancelled", "interrupted")] {
             try retryAfter(failure, expected: expected, sending: false)
@@ -284,6 +308,7 @@ with tempfile.TemporaryDirectory(prefix="phone-ios-stream-test-") as temporary:
     executable = work / "stream-lifecycle"
     subprocess.run([
         "swiftc", "-module-cache-path", str(work / "module-cache"),
-        str(session_source), str(SOURCE.with_name("Reports.swift")), str(harness), "-o", str(executable)
+        str(session_source), str(SOURCE.with_name("Reports.swift")), str(SOURCE.with_name("PresentationLanguage.swift")),
+        str(harness), "-o", str(executable)
     ], check=True)
     subprocess.run([str(executable)], check=True)

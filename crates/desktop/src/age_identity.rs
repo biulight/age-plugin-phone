@@ -1249,6 +1249,41 @@ mod tests {
     }
 
     #[test]
+    fn grouped_v2_selection_reports_unavailable_state_only_without_a_match() {
+        use age_core::secrecy::ExposeSecret as _;
+
+        let available = Fixture::new();
+        // A valid public stub whose locator exists only in a different config root.
+        let absent = Fixture::with_identity_id([0x42; 16]);
+        let identities = [(3, absent.stub.clone()), (5, available.stub.clone())];
+        let mut calls = 0;
+        let results = unwrap_with_exchange(
+            &identities,
+            vec![
+                vec![available.selectable_stanza([7; 16])],
+                vec![absent.selectable_stanza([8; 16])],
+            ],
+            &available.config,
+            |request, _| {
+                calls += 1;
+                Ok(Ok(Zeroizing::new(
+                    available.respond(request, now_unix().unwrap()),
+                )))
+            },
+        )
+        .unwrap();
+        assert_eq!(calls, 1);
+        let Ok(key) = &results[&0] else {
+            panic!("the available pairing must match the first file");
+        };
+        assert_eq!(key.expose_secret(), &[7; 16]);
+        assert!(matches!(
+            results[&1].as_ref().err().map(Vec::as_slice),
+            Some([identity::Error::Identity { index: 3, .. }])
+        ));
+    }
+
+    #[test]
     fn tag_first_pairing_is_final_even_when_private_state_or_exchange_fails() {
         let fixture = Fixture::new();
         let mut missing = fixture.stub.clone();

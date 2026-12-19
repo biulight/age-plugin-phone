@@ -250,27 +250,35 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun deleteIdentity(invoke: Invoke) {
-        val status = identityStatusReport()
-        if (status.optString("state") !in setOf("ready", "deletion_pending")) {
-            invoke.resolve(lifecycleReport(false, status.optString("state"), "identity_unavailable"))
+        val target = deletionTarget()
+        val prompt = activity.presentationLanguage().deletionPrompt(target)
+        if (prompt == null) {
+            invoke.resolve(lifecycleReport(false, target.state, "identity_unavailable"))
             return
         }
-        val language = activity.presentationLanguage()
         startLifecycleConfirmation(
             invoke = invoke,
-            title = language.text("Delete phone identity?", "删除手机身份？"),
-            message = language.text(
-                "This permanently destroys the StrongBox identity and revokes every paired " +
-                    "desktop. Ciphertexts are not deleted. Continue only after verifying an independent " +
-                    "recovery recipient.",
-                "此操作将永久删除 StrongBox 身份并撤销所有电脑配对，密文仍会保留。请先验证独立恢复方式可用，再继续。",
-            ),
-            positiveLabel = language.text("Delete identity", "删除身份"),
+            title = prompt.title,
+            message = prompt.message,
+            positiveLabel = prompt.action,
+            state = target.state,
         ) {
+            // The native status was read before reserving the confirmation operation.
+            if (deletionTarget() != target) {
+                return@startLifecycleConfirmation lifecycleReport(false, "unavailable", "identity_unavailable")
+            }
             productionIdentity.deleteIdentity()
             synchronized(stateLock) { feedback.clear() }
             lifecycleReport(true, "not_configured", null)
         }
+    }
+
+    private fun deletionTarget(): IdentityDeletionTarget {
+        val status = identityStatusReport()
+        val handles = status.optJSONArray("pairedDesktops")?.let { desktops ->
+            List(desktops.length()) { desktops.getJSONObject(it).getString("handle") }
+        }
+        return IdentityDeletionTarget(status.optString("state"), status.opt("publicRecipient") as? String, handles)
     }
 
     @Command
@@ -558,7 +566,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         val scanner = synchronized(stateLock) {
             activeQrScanner.also { activeQrScanner = null }
         }
-        scanner?.cancel()
+        scanner?.interruptForLifecycle()
     }
 
     private fun startPhonePairingScanner(invoke: Invoke) {
@@ -1704,23 +1712,24 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         title: String,
         message: String,
         positiveLabel: String,
+        state: String = "ready",
         operation: () -> JSObject,
     ) {
         if (!preemptPassiveWifiForLocalOperation()) {
-            invoke.resolve(lifecycleReport(false, "ready", "operation_active"))
+            invoke.resolve(lifecycleReport(false, state, "operation_active"))
             return
         }
         synchronized(stateLock) {
             if (nativeOperationActive()) {
-                invoke.resolve(lifecycleReport(false, "ready", "operation_active"))
+                invoke.resolve(lifecycleReport(false, state, "operation_active"))
                 return
             }
-            activeLifecycle = PendingLifecycle(invoke)
+            activeLifecycle = PendingLifecycle(invoke, state)
         }
         activity.runOnUiThread {
             // onStop can have cancelled this invocation while it waited for the UI thread.
             if (!synchronized(stateLock) { activeLifecycle?.invoke === invoke && wifiForeground }) {
-                finishLifecycle(invoke, lifecycleReport(false, "ready", "lifecycle_cancelled"))
+                finishLifecycle(invoke, lifecycleReport(false, state, "lifecycle_cancelled"))
                 return@runOnUiThread
             }
             val language = activity.presentationLanguage()
@@ -1728,13 +1737,13 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                 .setTitle(title)
                 .setMessage(message)
                 .setNegativeButton(language.text("Cancel", "取消")) { _, _ ->
-                    finishLifecycle(invoke, lifecycleReport(false, "ready", "user_cancelled"))
+                    finishLifecycle(invoke, lifecycleReport(false, state, "user_cancelled"))
                 }
                 .setPositiveButton(positiveLabel, null)
                 .create()
             // Back and outside taps dismiss an AlertDialog without pressing Cancel.
             dialog.setOnDismissListener {
-                finishLifecycle(invoke, lifecycleReport(false, "ready", "user_cancelled"))
+                finishLifecycle(invoke, lifecycleReport(false, state, "user_cancelled"))
             }
             dialog.setOnShowListener {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -1775,7 +1784,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             activeLifecycle.also { activeLifecycle = null }
         } ?: return
         pending.dialog?.dismiss()
-        pending.invoke.resolve(lifecycleReport(false, "ready", "lifecycle_cancelled"))
+        pending.invoke.resolve(lifecycleReport(false, pending.state, "lifecycle_cancelled"))
     }
 
     private fun identityStatusReport(forcedError: String? = null): JSObject {
@@ -2167,6 +2176,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
 
     private class PendingLifecycle(
         val invoke: Invoke,
+        val state: String,
         var dialog: AlertDialog? = null,
     )
 

@@ -199,23 +199,17 @@ final class PhoneIdentityPlugin: Plugin {
             invoke.resolve(LifecycleReport(completed: false, state: "ready", errorCategory: "operation_active"))
             return
         }
-        switch identity.status() {
-        case .success, .failure(.deletionPending): break
-        case .failure:
+        let status = statusReport()
+        guard let prompt = PresentationLanguage.current.deletionPrompt(status) else {
             endOperationAndResume()
-            invoke.resolve(LifecycleReport(completed: false, state: "unavailable", errorCategory: "identity_unavailable"))
+            invoke.resolve(LifecycleReport(completed: false, state: status.state, errorCategory: status.errorCategory ?? "identity_unavailable"))
             return
         }
-        let language = PresentationLanguage.current
-        confirm(
-            title: language.text("Delete phone identity?", "删除手机身份？"),
-            message: language.text("This permanently destroys the Secure Enclave identity and revokes every paired desktop. Verify an independent recovery recipient first.", "此操作将永久删除 Secure Enclave 身份并撤销所有电脑配对。请先验证独立恢复方式可用。"),
-            destructive: language.text("Delete identity", "删除身份")
-        ) { [weak self] accepted in
+        confirm(title: prompt.title, message: prompt.message, destructive: prompt.action) { [weak self] accepted in
             guard let self else { return }
             defer { self.endOperationAndResume() }
             guard accepted else {
-                invoke.resolve(LifecycleReport(completed: false, state: "ready", errorCategory: "user_cancelled"))
+                invoke.resolve(LifecycleReport(completed: false, state: status.state, errorCategory: "user_cancelled"))
                 return
             }
             switch self.identity.beginDeletion() {
@@ -329,7 +323,7 @@ final class PhoneIdentityPlugin: Plugin {
                 }
                 self.stopDiscoveryOnly(pairing: token)
                 switch accepted {
-                case .failure(let error): self.finishWifiPairing(token, error: self.errorCategory(error))
+                case .failure(let error): self.finishWifiPairing(token, error: pairingTransportFailure(error))
                 case .success(let session):
                     let installed = self.stateQueue.sync { () -> Bool in
                         guard self.wifiPairingToken == token else { return false }
@@ -342,7 +336,7 @@ final class PhoneIdentityPlugin: Plugin {
                     }
                     session.start { result in
                         switch result {
-                        case .failure(let error): self.finishWifiPairing(token, error: self.errorCategory(error))
+                        case .failure(let error): self.finishWifiPairing(token, error: pairingTransportFailure(error))
                         case .success(let message): self.handleWifiPairingMessage(message, metadata: metadata, session: session, token: token, theme: args.theme)
                         }
                     }
@@ -359,7 +353,7 @@ final class PhoneIdentityPlugin: Plugin {
             DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 30) { [weak self] in
                 self?.finishWifiPairing(token, error: "pairing_timeout", onlyIfWaiting: true)
             }
-        } catch { finishWifiPairing(token, error: errorCategory(error)) }
+        } catch { finishWifiPairing(token, error: pairingTransportFailure(error)) }
         #endif
     }
 
@@ -641,7 +635,7 @@ final class PhoneIdentityPlugin: Plugin {
                 let fingerprint = transcript.fingerprint.hex
                 session.sendResponse(transcript.response) { result in
                     switch result {
-                    case .failure(let error): self.finishWifiPairing(token, error: self.errorCategory(error))
+                    case .failure(let error): self.finishWifiPairing(token, error: pairingTransportFailure(error))
                     case .success:
                         // Once the native pairing dialog owns the transcript, only its buttons or
                         // lifecycle cancellation can end confirmation.

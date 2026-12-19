@@ -134,6 +134,29 @@ final class PhoneIdentityTests: XCTestCase {
         )
     }
 
+    func testIdleQRAssemblyExpiresWithoutAnotherFrame() throws {
+        let frames = try QRFraming.fragment(Data(repeating: 7, count: 700), chunkBytes: 400)
+        let assembler = QRReassembler()
+        XCTAssertNil(try assembler.checkDeadline(nowMilliseconds: 0))
+        _ = try assembler.push(frames[0], nowMilliseconds: 10)
+        XCTAssertEqual(try assembler.checkDeadline(nowMilliseconds: 10), 30_001)
+        _ = try assembler.push(frames[0], nowMilliseconds: 29_999)
+        XCTAssertEqual(try assembler.checkDeadline(nowMilliseconds: 30_010), 1)
+        XCTAssertThrowsError(try assembler.checkDeadline(nowMilliseconds: 30_011)) {
+            XCTAssertEqual(($0 as? QRFramingError)?.category, "timeout")
+        }
+        XCTAssertThrowsError(try assembler.push(frames[1], nowMilliseconds: 30_012)) {
+            XCTAssertEqual(($0 as? QRFramingError)?.category, "poisoned")
+        }
+        assembler.reset()
+        XCTAssertNil(try assembler.checkDeadline(nowMilliseconds: 30_013))
+        _ = try assembler.push(frames[0], nowMilliseconds: 40_000)
+        guard case .complete = try assembler.push(frames[1], nowMilliseconds: 70_000) else {
+            return XCTFail("Expected completion at the inclusive deadline")
+        }
+        XCTAssertNil(try assembler.checkDeadline(nowMilliseconds: 70_001))
+    }
+
     func testQRAssemblyTimeoutPoisonsTransfer() throws {
         let frames = try QRFraming.fragment(Data(repeating: 7, count: 700), chunkBytes: 400)
         let assembler = QRReassembler()

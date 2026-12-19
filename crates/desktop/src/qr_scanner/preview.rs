@@ -304,9 +304,11 @@ mod native {
     impl MainThread {
         pub(crate) fn pump(&mut self, scanner: &super::super::ScannerHandle) -> bool {
             if self.0.is_none() {
-                if let Ok(feed) = scanner.feed.try_recv() {
-                    self.0 = Display::open(feed, &scanner.cancelled);
-                }
+                self.0 = scanner
+                    .feed
+                    .try_recv()
+                    .ok()
+                    .and_then(|feed| Display::open(feed, &scanner.cancelled));
             }
             if self
                 .0

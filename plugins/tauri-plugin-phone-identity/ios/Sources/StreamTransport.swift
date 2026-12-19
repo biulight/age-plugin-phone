@@ -3,6 +3,17 @@ import Foundation
 import Network
 
 enum StreamTransportError: Error { case malformed, timeout, disconnected, unavailable }
+
+// Only listener and stream callbacks use this mapping. Protocol and storage errors
+// after a complete pairing message keep their own categories.
+func pairingTransportFailure(_ error: Error) -> String {
+    switch error as? StreamTransportError {
+    case .timeout: return "pairing_timeout"
+    case .malformed: return "malformed_message"
+    case .disconnected, .unavailable, nil: return "wifi_transport_failure"
+    }
+}
+
 enum StreamPurpose: UInt8 { case pairing = 1, unwrap = 2 }
 
 // Access only on the plugin's state queue. The token follows one automatic

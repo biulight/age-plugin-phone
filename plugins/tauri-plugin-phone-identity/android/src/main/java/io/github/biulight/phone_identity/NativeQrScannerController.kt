@@ -142,8 +142,8 @@ internal class NativeQrScannerController<T>(
         handler.postDelayed(overallTimeout, OVERALL_SCAN_TIMEOUT_MS)
     }
 
-    fun cancel() {
-        if (!finished) finishFailure("user_cancelled")
+    fun interruptForLifecycle() {
+        finishFailure("lifecycle_cancelled")
     }
 
     private fun acceptFrame(rawValue: String) {

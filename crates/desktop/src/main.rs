@@ -1781,7 +1781,11 @@ fn exchange_pairing_qr(
 fn qr_scan_error(error: ScanError) -> io::Error {
     match error {
         ScanError::Cancelled => io::Error::new(io::ErrorKind::Interrupted, error.to_string()),
-        _ => io::Error::other("desktop QR scanner is unavailable"),
+        ScanError::Timeout => io::Error::new(io::ErrorKind::TimedOut, error.to_string()),
+        ScanError::InvalidTransfer => io::Error::new(io::ErrorKind::InvalidData, error.to_string()),
+        ScanError::CameraUnavailable | ScanError::UnsupportedFrame => {
+            io::Error::other("desktop QR scanner is unavailable")
+        }
     }
 }
 
@@ -1992,7 +1996,7 @@ fn explicit_pair_rejects_existing_windows_outputs_and_lock_aliases() {
 }
 
 #[test]
-fn qr_scan_error_distinguishes_cancellation() {
+fn qr_scan_error_distinguishes_cancellation_timeout_and_invalid_fragments() {
     let cancelled = qr_scan_error(ScanError::Cancelled);
     assert_eq!(cancelled.to_string(), "QR response scan was cancelled");
     assert_eq!(cancelled.kind(), io::ErrorKind::Interrupted);
@@ -2001,6 +2005,14 @@ fn qr_scan_error_distinguishes_cancellation() {
     let unavailable = qr_scan_error(ScanError::CameraUnavailable);
     assert_eq!(unavailable.to_string(), "desktop QR scanner is unavailable");
     assert_ne!(unavailable.kind(), io::ErrorKind::Interrupted);
+    for (error, kind) in [
+        (ScanError::Timeout, io::ErrorKind::TimedOut),
+        (ScanError::InvalidTransfer, io::ErrorKind::InvalidData),
+    ] {
+        let reported = qr_scan_error(error);
+        assert_eq!(reported.kind(), kind);
+        assert_eq!(reported.to_string(), error.to_string());
+    }
 }
 
 #[cfg(test)]

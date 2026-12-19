@@ -1,9 +1,10 @@
 import { t } from "../i18n";
+import type { scanNotice } from "../feedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { phone, type IdentityStatusReport, type ProjectStatus } from "./api";
 import { createRuntimeReader, setWifiAutoListen, type PhoneRuntimeStatus } from "./runtime";
 
-type Notice = string | { scanError: true };
+type Notice = string | ReturnType<typeof scanNotice>;
 
 export function usePhone() {
   const [project, setProject] = useState<ProjectStatus | null>();
@@ -101,7 +102,7 @@ export function usePhone() {
 
   return {
     project, identity, runtime, pending, run, toggleWifi, recheck,
-    notice: typeof notice === "string" ? notice : t("qrFailed"),
+    notice: typeof notice === "string" ? notice : t(notice.scanError),
     busy: handling || !!pending,
     ready: !!project && identity?.state === "ready",
     dismiss: () => setNotice(""),

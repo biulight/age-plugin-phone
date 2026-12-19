@@ -157,7 +157,7 @@ impl ScannerHandle {
     /// # Errors
     ///
     /// Returns an error if the camera cannot be opened or the worker does not
-    /// report readiness before `timeout`.
+    /// report readiness within ten seconds. `timeout` bounds the scan itself.
     pub fn start_default_camera_checked(timeout: Duration) -> Result<Self, ScanError> {
         let (ready_sender, ready_receiver) = mpsc::sync_channel(1);
         let handle = Self::spawn(timeout, Some(ready_sender));
@@ -543,7 +543,7 @@ mod tests {
         let width = u32::try_from(width).unwrap();
         let mut session = ScanSession::new(0, DEFAULT_SCAN_TIMEOUT);
         let (_, complete) = scan_pixels(width, width, &mut pixels, |text| {
-            assert!(text == frames[0].as_str());
+            assert!(text.eq(frames[0].as_str()));
             session.push(text, 1)
         })
         .unwrap();

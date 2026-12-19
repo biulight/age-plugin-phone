@@ -5,7 +5,7 @@ import { createRuntimeReader, type PhoneRuntimeStatus } from "../src/phone-ident
 import { headline, lastRequest, pairedCount, scanNotice } from "../src/feedback";
 import { phone, type IdentityStatusReport } from "../src/phone-identity/api";
 
-import i18n from "../src/i18n";
+import i18n, { t } from "../src/i18n";
 
 beforeEach(() => { void i18n.changeLanguage("zh-CN"); });
 
@@ -163,9 +163,20 @@ test("delivery, signed expiry and verification have different retry guidance", (
 
 test("only pre-verification scan failures need a separate notice", () => {
   const scan = { requestFingerprint: null, authenticated: false, responseDisplayed: false, errorCategory: "camera_unavailable" };
-  expect(scanNotice(scan)).toEqual({ scanError: true });
+  expect(scanNotice(scan)).toEqual({ scanError: "qrFailed" });
+  expect(scanNotice({ ...scan, errorCategory: "lifecycle_cancelled" })).toBe("");
   expect(scanNotice({ ...scan, errorCategory: "user_cancelled" })).toBe("");
   const verified = { ...scan, requestFingerprint: "b".repeat(64) };
   expect(scanNotice({ ...verified, errorCategory: "timeout" })).toBe("");
+  expect(scanNotice({ ...verified, errorCategory: "camera_permission_denied" })).toBe("");
   expect(scanNotice({ ...verified, authenticated: true, responseDisplayed: true, errorCategory: null })).toBe("");
+});
+
+test("camera permission denials point to system settings in both languages", async () => {
+  const notice = scanNotice({ requestFingerprint: null, authenticated: false,
+    responseDisplayed: false, errorCategory: "camera_permission_denied" });
+  if (!notice) throw new Error("Missing permission guidance");
+  expect(t(notice.scanError)).toContain("系统设置");
+  await i18n.changeLanguage("en");
+  expect(t(notice.scanError)).toContain("system settings");
 });

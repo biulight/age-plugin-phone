@@ -56,13 +56,26 @@ final class NativeQRScannerViewController: UIViewController, AVCaptureMetadataOu
                 let status = try reassembler.push(value, nowMilliseconds: now)
                 accepted += 1
                 switch status {
-                case .inProgress(let received, let total): progressLabel.text = language.text("QR frames", "已扫描帧数") + " · \(received)/\(total)"
+                case .inProgress(let received, let total):
+                    progressLabel.text = language.text("QR frames", "已扫描帧数") + " · \(received)/\(total)"
+                    if accepted == 1 { checkAssemblyDeadline() }
                 case .complete(let message): finish(.success((message, accepted)))
                 }
             } catch QRFramingError.differentTransfer { continue }
             catch { finish(.failure(error)) }
             return
         }
+    }
+
+    private func checkAssemblyDeadline() {
+        guard !finished else { return }
+        do {
+            let now = Int64(ProcessInfo.processInfo.systemUptime * 1_000)
+            guard let delay = try reassembler.checkDeadline(nowMilliseconds: now) else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(delay))) { [weak self] in
+                self?.checkAssemblyDeadline()
+            }
+        } catch { finish(.failure(error)) }
     }
 
     @objc private func cancel() { finish(.failure(NativeQRFlowError.cancelled)) }

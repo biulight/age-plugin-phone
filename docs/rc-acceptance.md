@@ -25,6 +25,10 @@ pin and manuals unchanged until the [post-publication checks](#after-publication
 
 ## Source review
 
+The [preparation review](independent-rc1-review-2026-12-19.md) records
+the implementation baseline and follow-up. Review any subsequent changes
+through the protected release commit before signing.
+
 An independent reviewer records the full target SHA, changed paths, affected callers,
 tests and observations, exclusions and disposition of each finding. Compare the
 [frozen v2 implementation](protocol-v2-freeze-preparation.md) at
@@ -71,7 +75,9 @@ checks on the unmodified signed candidate. iOS is internal development only.
   and recheck the full sequence. Retest unwrap display through the shared QR view.
 - On iOS interrupt presentation, cover and uncover the page, change foreground
   scene and retry. Require a single completion and dismissal of the stale page
-  without closing its replacement.
+  without closing its replacement. During scanning, take a partial multi-frame
+  sequence out of view. Check timeout after the 30-second assembly window
+  without another frame and retry with a new sequence.
 
 ## Candidate and evidence
 
@@ -175,6 +181,10 @@ before each read. Never regenerate a retained sample or mix phone and tag in it.
 Use distinct phone identities for wrong-phone and multi-phone checks. A second
 pairing to the same phone key also matches its tag. An ordinary miss must not
 prompt. With a miss followed by a match, only the matching identity may prompt.
+For paired v2 stanzas in one identity-v1 invocation, a valid match among
+opened identities still works if another locator is unavailable. Without
+a match, report the state error instead of an ordinary miss. A client that
+invokes the plugin separately for each identity can stop at that first error.
 Once selected, cancellation or failure must end the attempt. Test distinct-key
 ambiguity and same-key ordering separately. Aim for a second StrongBox family.
 If unavailable, qualify only the tested family and retain the multi-phone checks.
@@ -186,6 +196,14 @@ hardware or disposable identities for invalidation and replacement with explicit
 owner confirmation. Recover and re-encrypt old paired phone files independently.
 A newly confirmed pairing to the same surviving phone identity may read old tag
 files. Never assume revocation erases existing ciphertext or plaintext.
+
+For identity deletion use a separate disposable identity. Verify the full
+public recipient, affected pairing count, retained ciphertext warning and
+explicit recovery acknowledgement in the native dialog in both languages.
+Cancel and background the dialog separately and verify the identity remains.
+Check narrow screens and large fonts. Require a new native confirmation for
+deletion. Check pending cleanup separately, including cancellation. An
+unreadable pairing list must not appear as zero affected pairings.
 
 ## Eight carried checks
 
