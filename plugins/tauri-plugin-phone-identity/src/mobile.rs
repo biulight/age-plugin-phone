@@ -24,7 +24,10 @@ struct SetWifiAutoListenArgs {
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct PairingArgs {
+    #[serde(skip_serializing_if = "Option::is_none")]
     attempt_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    theme: Option<crate::PairingTheme>,
 }
 
 #[cfg(target_os = "android")]
@@ -109,28 +112,39 @@ impl<R: Runtime> PhoneIdentity<R> {
             .map_err(Into::into)
     }
 
-    pub fn pair_phone(&self) -> Result<PhonePairingReport, Error> {
+    pub(super) fn pair_phone(
+        &self,
+        theme: Option<crate::PairingTheme>,
+    ) -> Result<PhonePairingReport, Error> {
         self.0
-            .run_mobile_plugin("pairPhone", ())
+            .run_mobile_plugin(
+                "pairPhone",
+                PairingArgs {
+                    attempt_id: None,
+                    theme,
+                },
+            )
             .map_err(Into::into)
     }
 
-    pub async fn pair_phone_usb(
+    pub(super) async fn pair_phone_usb(
         &self,
         attempt_id: Option<String>,
+        theme: Option<crate::PairingTheme>,
     ) -> Result<PhonePairingReport, Error> {
         self.0
-            .run_mobile_plugin_async("pairPhoneUsb", PairingArgs { attempt_id })
+            .run_mobile_plugin_async("pairPhoneUsb", PairingArgs { attempt_id, theme })
             .await
             .map_err(Into::into)
     }
 
-    pub async fn pair_phone_wifi(
+    pub(super) async fn pair_phone_wifi(
         &self,
         attempt_id: Option<String>,
+        theme: Option<crate::PairingTheme>,
     ) -> Result<PhonePairingReport, Error> {
         self.0
-            .run_mobile_plugin_async("pairPhoneWifi", PairingArgs { attempt_id })
+            .run_mobile_plugin_async("pairPhoneWifi", PairingArgs { attempt_id, theme })
             .await
             .map_err(Into::into)
     }
@@ -146,6 +160,7 @@ impl<R: Runtime> PhoneIdentity<R> {
                 "cancelPairing",
                 PairingArgs {
                     attempt_id: Some(attempt_id),
+                    theme: None,
                 },
             )
             .await?;

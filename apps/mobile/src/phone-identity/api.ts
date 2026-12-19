@@ -20,6 +20,7 @@ export interface PhonePairingReport { paired: boolean; transcriptFingerprint: st
 export interface PhoneUnwrapReport { authenticated: boolean; responseDisplayed: boolean; requestFingerprint: string | null; errorCategory: string | null; }
 export interface LifecycleReport { completed: boolean; state: string; errorCategory: string | null; }
 
+export type PairTheme = "light" | "dark";
 export type PairMethod = "pair_phone_wifi" | "pair_phone_usb" | "pair_phone";
 export type Diagnostic = "doctor_capabilities" | "doctor_identity_custody" | "doctor_pairing_storage"
   | "doctor_create_probe" | "doctor_run_agreement" | "doctor_cleanup";
@@ -30,8 +31,8 @@ export const phone = {
   project: () => invoke<ProjectStatus>("project_status"),
   identity: () => invoke<IdentityStatusReport>(plugin + "identity_status"),
   create: () => invoke<IdentityStatusReport>(plugin + "provision_identity"),
-  pair: (method: PairMethod, attemptId: string) =>
-    invoke<PhonePairingReport>(plugin + method, method === "pair_phone" ? {} : { attemptId }),
+  pair: (method: PairMethod, attemptId: string, theme: PairTheme) =>
+    invoke<PhonePairingReport>(plugin + method, method === "pair_phone" ? { theme } : { attemptId, theme }),
   cancelPairing: (attemptId: string) => invoke<boolean>(plugin + "cancel_pairing", { attemptId }),
   scan: () => invoke<PhoneUnwrapReport>(plugin + "unwrap_phone"),
   revoke: (handle: string) => invoke<LifecycleReport>(plugin + "revoke_pairing", { handle }),

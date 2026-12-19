@@ -44,6 +44,7 @@ class SetWifiAutoListenArgs {
 @InvokeArg
 class PairingArgs {
     var attemptId: String? = null
+    var theme: String? = null
 }
 
 @TauriPlugin(
@@ -599,7 +600,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
                 PhoneStreamSession.connectUsb(PhoneStreamSession.Purpose.PAIRING) { attempt.own(it) }
             }
             request = session.receiveRequest()
-            preparePhonePairingStream(request, session, if (attempt.wifi) "Wi-Fi" else "Developer USB")
+            preparePhonePairingStream(request, session)
         } catch (_: WifiListenerTimeoutException) {
             category = "pairing_timeout"
             null
@@ -657,7 +658,6 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
     private fun preparePhonePairingStream(
         message: ByteArray,
         session: PhoneStreamSession,
-        responseDelivery: String,
     ): PreparedPhonePairing {
         try {
             productionIdentity.open()
@@ -669,7 +669,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
         return try {
             val display = pairingConfirmation.begin(message, signedResponse)
             session.sendResponse(signedResponse)
-            PreparedPhonePairing(display, emptyList(), responseDelivery)
+            PreparedPhonePairing(display, emptyList())
         } finally {
             signedResponse.fill(0)
         }
@@ -687,8 +687,7 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
             val display = pairingConfirmation.begin(message, signedResponse)
             PreparedPhonePairing(
                 display,
-                QrFraming.fragment(signedResponse, RESPONSE_QR_CHUNK_BYTES),
-                null,
+                QrFraming.fragment(signedResponse, RESPONSE_QR_CHUNK_BYTES).also { check(it.isNotEmpty()) },
             )
         } finally {
             signedResponse.fill(0)
@@ -697,9 +696,16 @@ class PhoneIdentityPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun showPairingResponse(prepared: PreparedPhonePairing, invoke: Invoke) {
         synchronized(stateLock) {
+            if (!wifiForeground) {
+                cancelPendingPairing()
+                invoke.resolve(phonePairingReport(false, null, null, "lifecycle_cancelled"))
+                return
+            }
+            val theme = runCatching { invoke.parseArgs(PairingArgs::class.java).theme }.getOrNull()
             activePairingResponse = NativePairingResponseController(
                 activity,
                 prepared,
+                theme,
                 pairingConfirmation,
                 onComplete = { committed ->
                     synchronized(stateLock) { activePairingResponse = null }

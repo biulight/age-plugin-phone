@@ -57,6 +57,10 @@ class PhoneIdentityPluginTest {
         assertTrue(PairingArgs::class.java.isAnnotationPresent(InvokeArg::class.java))
         val args = ObjectMapper().readValue("""{"attemptId":"attempt"}""", PairingArgs::class.java)
         assertEquals("attempt", args.attemptId)
+        assertEquals(null, args.theme)
+        val themed = ObjectMapper().readValue("""{"theme":"dark"}""", PairingArgs::class.java)
+        assertEquals("dark", themed.theme)
+        assertEquals(null, themed.attemptId)
     }
 
     @Test

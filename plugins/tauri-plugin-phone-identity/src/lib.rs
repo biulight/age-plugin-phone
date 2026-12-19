@@ -1,5 +1,13 @@
 mod models;
 
+// A presentation hint only. Confirmation content and actions are native.
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+enum PairingTheme {
+    Light,
+    Dark,
+}
+
 #[derive(serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
 enum LanguagePreference {
@@ -264,9 +272,13 @@ async fn scan_pairing_offer<R: Runtime>(
 async fn pair_phone<R: Runtime>(
     _app: AppHandle<R>,
     _identity: State<'_, PhoneIdentity<R>>,
+    theme: Option<PairingTheme>,
 ) -> Result<PhonePairingReport, Error> {
     #[cfg(any(target_os = "android", target_os = "ios"))]
-    return _identity.pair_phone();
+    return _identity.pair_phone(theme);
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let _ = theme;
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     Ok(PhonePairingReport {
@@ -353,12 +365,13 @@ async fn pair_phone_usb<R: Runtime>(
     _app: AppHandle<R>,
     _identity: State<'_, PhoneIdentity<R>>,
     attempt_id: Option<String>,
+    theme: Option<PairingTheme>,
 ) -> Result<PhonePairingReport, Error> {
     #[cfg(any(target_os = "android", target_os = "ios"))]
-    return _identity.pair_phone_usb(attempt_id).await;
+    return _identity.pair_phone_usb(attempt_id, theme).await;
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    let _ = attempt_id;
+    let _ = (attempt_id, theme);
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     Ok(PhonePairingReport {
@@ -375,12 +388,13 @@ async fn pair_phone_wifi<R: Runtime>(
     _app: AppHandle<R>,
     _identity: State<'_, PhoneIdentity<R>>,
     attempt_id: Option<String>,
+    theme: Option<PairingTheme>,
 ) -> Result<PhonePairingReport, Error> {
     #[cfg(any(target_os = "android", target_os = "ios"))]
-    return _identity.pair_phone_wifi(attempt_id).await;
+    return _identity.pair_phone_wifi(attempt_id, theme).await;
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    let _ = attempt_id;
+    let _ = (attempt_id, theme);
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     Ok(PhonePairingReport {

@@ -121,8 +121,7 @@ final class NativeQRResponseViewController: UIViewController {
     private let frames: [String]
     private let titleText: String
     private let fingerprint: String
-    private let confirmLabel: String?
-    private let deadline: QRResponseDeadline?
+    private let deadline: QRResponseDeadline
     private let completion: (QRResponseResult) -> Void
     private let countdown = UILabel()
     private let language = PresentationLanguage.current
@@ -131,11 +130,11 @@ final class NativeQRResponseViewController: UIViewController {
     private var index = 0
     private var finished = false
 
-    init(frames: [String], title: String, fingerprint: String, confirmLabel: String?,
-         deadline: QRResponseDeadline?, completion: @escaping (QRResponseResult) -> Void) {
+    init(frames: [String], title: String, fingerprint: String,
+         deadline: QRResponseDeadline, completion: @escaping (QRResponseResult) -> Void) {
         self.deadline = deadline
         self.frames = frames; titleText = title; self.fingerprint = fingerprint
-        self.confirmLabel = confirmLabel; self.completion = completion
+        self.completion = completion
         super.init(nibName: nil, bundle: nil); modalPresentationStyle = .fullScreen
     }
 
@@ -147,45 +146,32 @@ final class NativeQRResponseViewController: UIViewController {
         let fingerprintLabel = UILabel(); fingerprintLabel.text = fingerprint.groupedFingerprint; fingerprintLabel.font = .monospacedSystemFont(ofSize: 13, weight: .regular); fingerprintLabel.numberOfLines = 0; fingerprintLabel.textAlignment = .center
         imageView.contentMode = .scaleAspectFit
         imageView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
-        let cancel = UIButton(type: .system); cancel.setTitle(confirmLabel == nil ? language.text("Done", "完成") : language.text("Cancel", "取消"), for: .normal)
+        let cancel = UIButton(type: .system); cancel.setTitle(language.text("Done", "完成"), for: .normal)
         cancel.addTarget(self, action: #selector(cancelOrDone), for: .touchUpInside)
         let stack = UIStackView(arrangedSubviews: [titleLabel, imageView, fingerprintLabel, cancel])
-        let isUnwrap = deadline != nil
-        stack.axis = .vertical; stack.spacing = isUnwrap ? 8 : 20; stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.axis = .vertical; stack.spacing = 8; stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
-        if isUnwrap {
-            // Let only the response use the full safe width. Aspect fit also
-            // handles short views without stretching or clipping the symbol.
-            stack.alignment = .center
-            imageView.layer.magnificationFilter = .nearest
-            imageView.layer.minificationFilter = .nearest
-            imageView.setContentHuggingPriority(UILayoutPriority(249), for: .vertical)
-            countdown.textAlignment = .center
-            countdown.font = .preferredFont(forTextStyle: .subheadline)
-            stack.insertArrangedSubview(countdown, at: 1)
-            NSLayoutConstraint.activate([
-                imageView.widthAnchor.constraint(equalTo: stack.widthAnchor),
-                titleLabel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
-                fingerprintLabel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
-                cancel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
-                cancel.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
-            ])
-        } else {
-            imageView.heightAnchor.constraint(lessThanOrEqualTo: imageView.widthAnchor).isActive = true
-        }
-        if let confirmLabel {
-            let confirm = UIButton(type: .system); confirm.setTitle(confirmLabel, for: .normal)
-            confirm.backgroundColor = .systemBlue; confirm.tintColor = .white; confirm.layer.cornerRadius = 8
-            confirm.addTarget(self, action: #selector(confirmResponse), for: .touchUpInside)
-            stack.addArrangedSubview(confirm)
-        }
-        let horizontalInset: CGFloat = isUnwrap ? 0 : 24
-        let verticalInset: CGFloat = isUnwrap ? 8 : 24
+        // Let only the response use the full safe width. Aspect fit also
+        // handles short views without stretching or clipping the symbol.
+        stack.alignment = .center
+        imageView.layer.magnificationFilter = .nearest
+        imageView.layer.minificationFilter = .nearest
+        imageView.setContentHuggingPriority(UILayoutPriority(249), for: .vertical)
+        countdown.textAlignment = .center
+        countdown.font = .preferredFont(forTextStyle: .subheadline)
+        stack.insertArrangedSubview(countdown, at: 1)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: horizontalInset),
-            stack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -horizontalInset),
-            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: verticalInset),
-            stack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -verticalInset)
+            imageView.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            titleLabel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
+            fingerprintLabel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
+            cancel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
+            cancel.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        ])
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            stack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8)
         ])
         if updateDeadline() { showFrame() }
     }
@@ -203,7 +189,6 @@ final class NativeQRResponseViewController: UIViewController {
     }
 
     private func updateDeadline() -> Bool {
-        guard let deadline else { return true } // Pairing has a separate confirmation flow.
         let remaining = deadline.remaining()
         guard remaining > 0 else { imageView.image = nil; return false }
         let seconds = Int(ceil(remaining))
@@ -220,16 +205,13 @@ final class NativeQRResponseViewController: UIViewController {
 
     @objc private func cancelOrDone() {
         guard updateDeadline() else { finish(.expired); return }
-        finish(confirmLabel == nil && imageView.image != nil ? .completed : .dismissed)
+        finish(imageView.image != nil ? .completed : .dismissed)
     }
-    @objc private func confirmResponse() { finish(.completed) }
     private func showFrame() {
         guard !frames.isEmpty, let filter = CIFilter(name: "CIQRCodeGenerator") else { return }
         filter.setValue(Data(frames[index].utf8), forKey: "inputMessage"); filter.setValue("L", forKey: "inputCorrectionLevel")
         guard let output = filter.outputImage else { return }
-        let symbol = deadline == nil
-            ? output.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
-            : QRResponseImage.withQuietZone(output)
+        let symbol = QRResponseImage.withQuietZone(output)
         if let cg = CIContext().createCGImage(symbol, from: symbol.extent) { imageView.image = UIImage(cgImage: cg) }
     }
 
