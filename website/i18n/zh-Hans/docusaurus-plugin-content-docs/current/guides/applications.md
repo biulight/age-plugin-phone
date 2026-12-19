@@ -28,7 +28,7 @@ Shine（基于 age 的密钥管理工具）使用标准 `age` CLI，不需要 `r
 
 通过 Wi-Fi 使用 Shine 时，先打开 Lumekey，开启 **Wi-Fi 自动监听**，等首页显示**等待验证请求**后再在 Shine 中发起解密。取消、断线或超时后，等监听恢复再回到 Shine 重试。即使手机显示**已发送响应**，也要在 Shine 中确认解密结果。参见 [Wi-Fi 排查步骤](../troubleshooting.md#wi-fi)。
 
-在 Windows 上修改 `PATH` 后，请重启 Shine，以确保它调用新版插件。如果 Shine 仍调用旧版，请查看[故障排查](../troubleshooting.md#plugin-not-found)。
+在 Windows 或 macOS 上修改 `PATH` 后，请重启 Shine 以加载新版插件（macOS 图形应用继承的 `PATH` 可能与终端不同）。如果 Shine 仍调用旧版，请查看[故障排查](../troubleshooting.md#plugin-not-found)。
 
 <details>
 <summary>关于 Shine 2.14.2 的提示</summary>

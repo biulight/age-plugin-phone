@@ -29,11 +29,26 @@ pub enum Error {
     Invalid,
     #[error("private storage unavailable or uncertain")]
     Storage,
+    // Capture errno at the failing call, before descriptor cleanup. Keep user
+    // diagnostics generic and never include names or file contents.
+    #[error("private storage unavailable or uncertain")]
+    Io(&'static str, i32),
 }
-fn os_error() -> Error {
+fn io_error(operation: &'static str, error: &std::io::Error) -> Error {
+    error
+        .raw_os_error()
+        .map_or(Error::Storage, |code| Error::Io(operation, code))
+}
+
+fn metadata(file: &File) -> Result<std::fs::Metadata, Error> {
+    file.metadata().map_err(|error| io_error("fstat", &error))
+}
+
+fn os_error(operation: &'static str) -> Error {
     match std::io::Error::last_os_error().raw_os_error() {
         Some(libc::ENOENT) => Error::Missing,
         Some(libc::EEXIST) => Error::AlreadyExists,
+        Some(code) => Error::Io(operation, code),
         _ => Error::Storage,
     }
 }
@@ -48,10 +63,11 @@ fn acl(file: &File, private: bool) -> Result<(), Error> {
     unsafe {
         let value = acl_get_fd(file.as_raw_fd());
         if value.is_null() {
-            return if std::io::Error::last_os_error().raw_os_error() == Some(libc::ENOENT) {
+            let error = std::io::Error::last_os_error();
+            return if error.raw_os_error() == Some(libc::ENOENT) {
                 Ok(())
             } else {
-                Err(Error::Invalid)
+                Err(io_error("acl_get_fd", &error))
             };
         }
         let result = (|| {
@@ -61,16 +77,23 @@ fn acl(file: &File, private: bool) -> Result<(), Error> {
                 let status = acl_get_entry(value, index, &raw mut entry);
                 if status == -1 {
                     // Darwin returns -1/EINVAL at the end of the list.
-                    if std::io::Error::last_os_error().raw_os_error() == Some(libc::EINVAL) {
+                    let error = std::io::Error::last_os_error();
+                    if error.raw_os_error() == Some(libc::EINVAL) {
                         return Ok(());
                     }
-                    return Err(Error::Invalid);
+                    return Err(io_error("acl_get_entry", &error));
                 }
-                if status != 0 || entry.is_null() {
+                if private || status != 0 || entry.is_null() {
                     return Err(Error::Invalid);
                 }
                 let mut tag = 0;
-                if private || acl_get_tag_type(entry, &raw mut tag) != 0 || tag != 2 {
+                if acl_get_tag_type(entry, &raw mut tag) != 0 {
+                    return Err(io_error(
+                        "acl_get_tag_type",
+                        &std::io::Error::last_os_error(),
+                    ));
+                }
+                if tag != 2 {
                     return Err(Error::Invalid); // Protected items: no ACL; ancestors: deny entries only.
                 }
                 index = -1;
@@ -82,7 +105,7 @@ fn acl(file: &File, private: bool) -> Result<(), Error> {
     }
 }
 fn check(file: &File, private: bool, directory: bool) -> Result<(), Error> {
-    let m = file.metadata().map_err(|_| Error::Invalid)?;
+    let m = metadata(file)?;
     // SAFETY: geteuid has no pointer arguments or side effects.
     let uid = unsafe { libc::geteuid() };
     if m.is_dir() != directory
@@ -116,13 +139,13 @@ fn open_at(parent: &File, name: &CString, flags: i32) -> Result<File, Error> {
         )
     };
     if fd < 0 {
-        return Err(os_error());
+        return Err(os_error("openat"));
     }
     Ok(unsafe { File::from_raw_fd(fd) })
 }
 fn same(first: &File, second: &File) -> Result<(), Error> {
-    let a = first.metadata().map_err(|_| Error::Invalid)?;
-    let b = second.metadata().map_err(|_| Error::Invalid)?;
+    let a = metadata(first)?;
+    let b = metadata(second)?;
     if a.dev() != b.dev() || a.ino() != b.ino() {
         Err(Error::Invalid)
     } else {
@@ -199,7 +222,7 @@ impl Directory {
         if !path.is_absolute() {
             return Err(Error::Invalid);
         }
-        let mut current = File::open("/").map_err(|_| Error::Storage)?;
+        let mut current = File::open("/").map_err(|error| io_error("open root", &error))?;
         check(&current, false, true)?;
         let parts: Vec<_> = path.components().skip(1).collect();
         if parts.is_empty() {
@@ -237,7 +260,7 @@ impl Directory {
         let child = name(Path::new(path.file_name().ok_or(Error::Invalid)?))?;
         // SAFETY: directory fd and NUL-terminated child are valid; mode is owner only.
         if unsafe { libc::mkdirat(parent_file.as_raw_fd(), child.as_ptr(), 0o700) } != 0 {
-            return Err(os_error());
+            return Err(os_error("mkdirat"));
         }
         let value = Self::open(path)?;
         exclude_from_backup(&value.file)?;
@@ -261,14 +284,14 @@ impl Directory {
         self.validate()?;
         let file = open_at(&self.file, &name(child)?, libc::O_RDONLY)?;
         check(&file, true, false)?;
-        if file.metadata().map_err(|_| Error::Invalid)?.len() > max {
+        if metadata(&file)?.len() > max {
             return Err(Error::Invalid);
         }
         let mut bytes = Vec::new();
         (&file)
             .take(limit)
             .read_to_end(&mut bytes)
-            .map_err(|_| Error::Storage)?;
+            .map_err(|error| io_error("read", &error))?;
         if bytes.is_empty() || bytes.len() as u64 > max {
             return Err(Error::Invalid);
         }
@@ -329,7 +352,7 @@ impl Directory {
             )
         } != 0
         {
-            return Err(os_error());
+            return Err(os_error("renameat"));
         }
         self.sync()?;
         same(&file, &open_at(&self.file, &child, libc::O_RDONLY)?)
@@ -373,7 +396,7 @@ impl Directory {
         check(&file, true, false)?;
         // SAFETY: child is a direct child; unlinkat does not traverse a final symlink.
         if unsafe { libc::unlinkat(self.file.as_raw_fd(), child.as_ptr(), 0) } != 0 {
-            return Err(os_error());
+            return Err(os_error("unlinkat"));
         }
         self.sync()
     }
@@ -384,7 +407,7 @@ impl Directory {
         check(&file, true, false)?;
         // SAFETY: flock only borrows a live descriptor; lock persists until File is dropped.
         if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-            return Err(Error::Storage);
+            return Err(io_error("flock", &std::io::Error::last_os_error()));
         }
         let value = PrivateLock {
             file,
@@ -407,7 +430,7 @@ fn open_ancestor(path: &Path) -> Result<File, Error> {
     if !path.is_absolute() {
         return Err(Error::Invalid);
     }
-    let mut current = File::open("/").map_err(|_| Error::Storage)?;
+    let mut current = File::open("/").map_err(|error| io_error("open root", &error))?;
     check(&current, false, true)?;
     for part in path.components().skip(1) {
         let Component::Normal(part) = part else {
@@ -508,7 +531,7 @@ pub fn remove_regular_file(path: &Path) -> Result<(), Error> {
     same(&file, &open_at(&directory, &child, libc::O_RDONLY)?)?;
     // SAFETY: child is one NUL-terminated name under the owned directory descriptor.
     if unsafe { libc::unlinkat(directory.as_raw_fd(), child.as_ptr(), 0) } != 0 {
-        return Err(os_error());
+        return Err(os_error("unlinkat"));
     }
     full_sync(&directory)?;
     same(&directory, &open_ancestor(parent)?)
@@ -527,6 +550,25 @@ mod tests {
         ))
     }
     #[test]
+    fn open_diagnostics_preserve_operation_and_errno_only() {
+        let cause = std::io::Error::from_raw_os_error(libc::EACCES);
+        for op in [
+            "fstat",
+            "open root",
+            "acl_get_fd",
+            "acl_get_entry",
+            "acl_get_tag_type",
+            "read",
+        ] {
+            let error = io_error(op, &cause);
+            assert!(matches!(error, Error::Io(name, libc::EACCES) if name == op));
+            assert_eq!(error.to_string(), Error::Storage.to_string());
+        }
+        let private = std::io::Error::other("not for display");
+        assert!(matches!(io_error("read", &private), Error::Storage));
+    }
+
+    #[test]
     fn private_operations_and_full_sync() {
         let root = root();
         let dir = Directory::prepare(&root).unwrap();
@@ -538,7 +580,10 @@ mod tests {
         assert!(dir.read(item, u64::MAX).is_err());
         dir.replace(item, b"two").unwrap();
         let lock = dir.lock(Path::new("lock")).unwrap();
-        assert!(dir.lock(Path::new("lock")).is_err());
+        assert!(matches!(
+            dir.lock(Path::new("lock")),
+            Err(Error::Io("flock", libc::EWOULDBLOCK))
+        ));
         drop(lock);
         dir.remove(item).unwrap();
         assert!(matches!(dir.read(item, 10), Err(Error::Missing)));

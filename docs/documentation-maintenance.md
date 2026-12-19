@@ -26,6 +26,11 @@ when multiple product manuals are combined into a shared static asset tree.
 
 ## Local checks
 
+From the repository root, run `python3 -B scripts/release/test_manual.py -v`
+with Python 3.11 or later. It checks release references and verification order
+in the installation examples without downloading files or executing the examples.
+Test actual installation and upgrades separately during release acceptance.
+
 With Node.js 22+ and pnpm 11.7.0, run from `website/`:
 
 ```sh
@@ -50,7 +55,7 @@ uses the full Git diff, including deletions and both paths of a rename.
   `docs/roadmap.md`, manual pages and category metadata, localized pages and
   translations, and supported images under `website/static/img/age-plugin-phone/`.
   It checks the changed repository Markdown for whitespace errors and runs
-  locale parity, TypeScript and both site builds.
+  the manual release checks, locale parity, TypeScript and both site builds.
 - Other paths require full CI. A mixed change also builds the documentation.
   Protocol baselines, files packaged with the Windows ZIP or crates, workflow
   definitions, scripts and lockfiles must stay outside the lightweight path.

@@ -31,7 +31,7 @@ Use these betas only with files you can afford to lose. Do not use them to prote
 
 Already paired with an earlier beta? [Upgrade in place](guides/recovery.md) to keep access to existing files.
 
-For a first pairing, you need an Android phone and either a Windows 11 (or later) x64 PC or an experimental Apple Silicon Mac. Pair over local Wi-Fi or Developer USB. There is no public iPhone package yet.
+For a first pairing, you need an Android phone and either a Windows 11 (or later) x64 PC or an Apple Silicon Mac. Pair over local Wi-Fi or Developer USB. There is no public iPhone package yet.
 
 1. Check [whether your computer and phone are supported](support.md).
 2. Follow the installation guide for [Windows](installation/windows.md) or [macOS](installation/macos.md).

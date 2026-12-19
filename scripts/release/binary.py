@@ -19,7 +19,7 @@ def main():
     api = ReleaseAPI()
     if operation == 'metadata':
         metadata(api, acceptance)
-    elif operation == 'before-windows' and not acceptance:
+    elif operation in ('before-windows', 'before-macos') and not acceptance:
         require_clean_checkout()
         context()
     elif operation == 'before-sign':
@@ -28,7 +28,7 @@ def main():
         require_clean_checkout()
         context()
         check_key()
-    elif operation in ('windows', 'android'):
+    elif operation in ('windows', 'macos', 'android'):
         require_clean_checkout()
         platform_job(operation, context(), Path(os.environ['RUNNER_TEMP']) / 'platform', acceptance)
     elif operation == 'assemble' and not acceptance:

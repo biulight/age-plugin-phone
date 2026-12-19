@@ -6,8 +6,10 @@ import re
 import stat
 import zipfile
 
+import macos
+
 from candidate import (CI_PATH, EVIDENCE, EXE, REPOSITORY, SIGNING_PATH, SUMS,
-                       Stop, channel, payloads, require, unique_object)
+                       Stop, channel, payloads, require, requires_macos, unique_object)
 
 
 def positive(value):
@@ -34,7 +36,8 @@ def context(version, commit, run_id, attempt, ci):
             and ci['head_sha'] == commit and ci['conclusion'] == 'success'
             and ci['event'] in ('push', 'workflow_dispatch')
             and all(positive(ci[k]) for k in ('run_id', 'attempt', 'workflow_id')), 'invalid-ci')
-    return dict(schema_version=1, repository=REPOSITORY, version=version, channel=channel(version),
+    schema = 2 if requires_macos(version) else 1
+    return dict(schema_version=schema, repository=REPOSITORY, version=version, channel=channel(version),
                 commit=commit, build=dict(workflow=SIGNING_PATH, run_id=run_id, attempt=attempt),
                 ci=dict(ci, workflow=CI_PATH, full_ci=True))
 
@@ -83,6 +86,8 @@ def validate(document, expected):
         ids.add(source['artifact_id'])
         tools = source.get('tools')
         required = {'rust', 'java', 'bun'} if platform == 'android' else {'rust'}
+        if platform == 'macos':
+            required.update(('swift', 'sdk', 'xcode'))
         require(isinstance(tools, dict) and set(tools) == required
                 and all(isinstance(v, str) and re.fullmatch(r'[0-9]+(?:\.[0-9]+){0,3}', v)
                         for v in tools.values()), 'tool-versions')
@@ -97,6 +102,10 @@ def validate(document, expected):
             if platform == 'windows':
                 fields.add('authenticode')
                 require(source.get('authenticode') == 'unsigned', 'windows-signing-status')
+            if platform == 'macos':
+                fields.update(macos.POLICY)
+                require(all(encode(source.get(k)) == encode(v) for k, v in macos.POLICY.items()),
+                        'macos-policy')
         require(set(source) == fields, 'source-fields')
     apk, report = layout['android']
     android = sources['android']
@@ -179,7 +188,11 @@ def check_frozen(blob, records, document):
                 with archive.open(name) as file:
                     require(hashlib.file_digest(file, 'sha256').hexdigest() == item['sha256'], 'frozen-digest')
             version = document['version']
-            with archive.open(payloads(version)['windows'][0]) as windows:
+            layout = payloads(version)
+            if 'macos' in layout:
+                with archive.open(layout['macos'][0]) as mac:
+                    macos.check_archive(mac, version, document['sources']['macos']['executable_sha256'])
+            with archive.open(layout['windows'][0]) as windows:
                 check_zip(windows, version, document['sources']['windows']['executable_sha256'])
     except (zipfile.BadZipFile, RuntimeError, OSError):
         raise Stop('invalid-frozen-archive') from None
@@ -223,9 +236,6 @@ def assemble(directory, expected, records, artifact_ids, signer, version_code):
     signer and checked-out version code independently of the Android record.
     """
     layout = payloads(expected['version'])
-    # The macOS contract is reserved. Never approve a tarball before its
-    # executable and archive contents have a platform verifier in Beta 8.
-    require('macos' not in layout, 'macos-verifier-unavailable')
     require(set(records) == set(artifact_ids) == set(layout), 'build-source-set')
     sources, assets = {}, {}
     for platform, names in layout.items():
@@ -250,4 +260,7 @@ def assemble(directory, expected, records, artifact_ids, signer, version_code):
         with path.open('rb') as file:
             require(hashlib.file_digest(file, 'sha256').hexdigest() == item['sha256'], 'payload-digest')
     check_zip(directory / layout['windows'][0], expected['version'], sources['windows']['executable_sha256'])
+    if 'macos' in layout:
+        with (directory / layout['macos'][0]).open('rb') as mac:
+            macos.check_archive(mac, expected['version'], sources['macos']['executable_sha256'])
     return metadata(document)

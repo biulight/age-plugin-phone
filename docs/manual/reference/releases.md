@@ -7,21 +7,29 @@ sidebar_position: 2
 
 Use only disposable or synthetic data. Check the [official releases](https://github.com/biulight/age-plugin-phone/releases) for the latest downloads.
 
-## Beta 7 (current) {#beta-7}
+## Beta 8 {#beta-8}
 
-[Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7) keeps the Lumekey app name and Android signing identity (build `1003`), the `age-plugin-phone` CLI, protocol v2, and existing recipient formats. Check **Settings → About Lumekey** on your phone and `age-plugin-phone --version` on your computer.
+[Beta 8](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8) stays compatible with Beta 3–7 for in-place upgrades and keeps all three recipient formats (`phone`, `p256tag`, and `p256tagv2`).
 
-- **Simpler Windows installation**: adds a [PowerShell installer](../installation/windows.md#powershell-installer) alongside the portable ZIP, with a single `SHA256SUMS.txt` checksum list for the release. macOS remains source-only.
+- **Prebuilt macOS Apple Silicon package and installer**: adds a [macOS archive and shell installer](../installation/macos.md#install-plugin) so Apple Silicon Mac users no longer need Rust or Xcode unless building from source. The installer verifies the archive, executable hash, and signature before replacing the plugin and keeps Cargo installations separate.
+- **Unified release checksums**: ships one `SHA256SUMS.txt` covering the macOS archive, Windows ZIP, both installers, both inner executables, and the signed Android APK.
+- **In-place upgrade from Beta 3–7**: [upgrade the desktop plugin first](../guides/recovery.md#upgrade-in-place), then install the Beta 8 Android APK over the existing app without re-pairing. macOS users moving from an earlier Cargo build to `install.sh` should verify `PATH` precedence or uninstall the old Cargo copy.
+
+## Beta 7 {#beta-7}
+
+[Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7) stays compatible with Beta 3–6 pairings and existing recipient formats. Check **Settings → About Lumekey** on your phone and `age-plugin-phone --version` on your computer.
+
+- **Simpler Windows installation**: adds a [PowerShell installer](../installation/windows.md#powershell-installer) alongside the portable ZIP, with a single `SHA256SUMS.txt` checksum list for the release. Beta 7 on macOS requires a source build.
 - **Clearer expiry and retry handling**: Lumekey distinguishes verification and response-delivery countdowns, enforces signed request deadlines, and gives clearer retry guidance for Wi-Fi, Developer USB, and QR.
 - **Stricter USB checks**: verifies the selected Android device and reverse-port mapping before accepting results, and flags uncertain cleanup instead of ignoring it.
-- **In-place upgrades**: [upgrade from Beta 3–6](../guides/recovery.md#upgrade-in-place) by updating the desktop plugin first and installing Android build `1003` over the existing app—your keys, pairing, and existing `phone`, `p256tag`, and `p256tagv2` files stay intact. (Upgrading in place from Beta 1 or Beta 2 remains unverified.)
+- **In-place upgrades**: upgrade from Beta 3–6 by updating the desktop plugin first and installing the Beta 7 Android APK over the existing app—your keys, pairing, and existing `phone`, `p256tag`, and `p256tagv2` files stay intact. (Upgrading in place from Beta 1 or Beta 2 remains unverified.)
 
 ## Current limitations
 
 - Every decryption requires fresh native phone verification. No cached authorization or unattended mode exists.
 - Windows beta executables are not commercially code-signed yet; keep SmartScreen enabled.
-- macOS support is experimental and verified on recorded Apple Silicon hardware only. Intel/T2 Macs, other OS versions, and GUI callers remain unverified.
-- Wi-Fi is foreground-only and experimental. Bluetooth (BLE) is unavailable. Physical testing for QR/tag and multi-phone setups remains incomplete.
+- macOS support is verified on recorded Apple Silicon hardware only. Intel/T2 Macs, other OS versions, and GUI callers remain unverified.
+- Wi-Fi is foreground-only. Bluetooth (BLE) is unavailable. Physical testing for QR/tag and multi-phone setups remains incomplete.
 - If Wi-Fi drops during verification or Lumekey restarts, the old prompt does not automatically reappear—always start a new decryption request from your computer.
 - Windows and macOS do not guarantee detection of older valid desktop replay snapshots. Never restore replay state from backups as recovery.
 - Replacing a phone or computer requires independent recovery and re-encryption: a new pairing cannot open old `phone` v2 files. A surviving phone identity may open old `tag` files through a newly confirmed pairing, but lost hardware keys cannot be restored.

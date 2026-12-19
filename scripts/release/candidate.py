@@ -48,6 +48,10 @@ def android_code():
     return code
 
 
+def requires_macos(version):
+    return not legacy(version) and version != '0.1.0-beta.7'
+
+
 def payloads(version):
     """Exact delivered files per source artifact, excluding generated metadata."""
     channel(version)
@@ -57,7 +61,7 @@ def payloads(version):
         'windows': (prefix + '-windows-x64.zip', 'install.ps1'),
         'android': android_files(version),
     }
-    if version != '0.1.0-beta.7':
+    if requires_macos(version):
         files['macos'] = (prefix + '-darwin-arm64.tar.gz', 'install.sh')
     return files
 

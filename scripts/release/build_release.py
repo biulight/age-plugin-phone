@@ -14,6 +14,7 @@ from candidate import ANDROID_SIGNER, EXE, require, unique_object
 import check_signing
 import evidence
 import gates
+import macos
 
 RECORD = 'record.json'
 VERSION_TOKEN = b'__AGE_PLUGIN_PHONE_VERSION__'
@@ -38,8 +39,13 @@ def upload_digest(key):
     return value
 
 
-def installer(version):
-    template = Path('install.ps1')
+def installers(version):
+    return {names[1]: installer(version, names[1]) for platform, names in candidate.payloads(version).items()
+            if platform != 'android'}
+
+
+def installer(version, name='install.ps1'):
+    template = Path(name)
     require(template.is_file() and not template.is_symlink(), 'installer-missing')
     # Windows and Linux checkouts may differ under core.autocrlf.
     data = template.read_bytes().replace(b'\r\n', b'\n')
@@ -57,11 +63,11 @@ def metadata(api, acceptance):
     version, sha, ci = check_signing.verify(api)
     expected = evidence.context(version, sha, number('GITHUB_RUN_ID'), number('GITHUB_RUN_ATTEMPT'), ci)
     if not candidate.legacy(version):
-        require(candidate.android_code() > 1002, 'android-build-not-newer-than-beta6')
+        minimum = 1003 if candidate.requires_macos(version) else 1002
+        require(candidate.android_code() > minimum, 'android-build-not-newer')
     if not acceptance:
-        require('macos' not in candidate.payloads(version), 'macos-verifier-unavailable')
         notes(version)
-        installer(version)
+        installers(version)
         tag = 'v' + version
         require(api.tag(tag) is None and api.release(tag) is None, 'release-already-exists')
         registry_preflight(api, version, sha)
@@ -153,7 +159,12 @@ def platform_job(platform, expected, directory, acceptance):
     version = expected['version']
     rust = command('rustc', '--version').split()[1]
     require(rust == '1.88.0', 'unexpected-rust-version')
-    if platform == 'windows':
+    if platform == 'macos':
+        require(not acceptance, 'acceptance-android-only')
+        names = candidate.payloads(version)['macos']
+        verification = macos.package(directory, names[0], version, rust, command)
+        (directory / names[1]).write_bytes(installer(version, names[1]))
+    elif platform == 'windows':
         require(not acceptance, 'acceptance-android-only')
         names = candidate.payloads(version)['windows']
         exe = Path('target/release') / EXE
@@ -162,6 +173,7 @@ def platform_job(platform, expected, directory, acceptance):
         (directory / names[1]).write_bytes(installer(version))
         verification = dict(tools={'rust': rust}, executable_sha256=digest, authenticode='unsigned')
     else:
+        require(platform == 'android', 'unsupported-platform')
         directory.mkdir()
         names = candidate.android_files(version)
         apks = list(Path('apps/mobile/src-tauri/gen/android/app/build/outputs/apk').glob('**/release/*.apk'))
@@ -209,7 +221,8 @@ def assemble_files(api, expected, run, directory):
             for name in names:
                 (directory / name).write_bytes(archive.read(name))
     code = candidate.android_code()
-    require((directory / 'install.ps1').read_bytes() == installer(version), 'installer-mismatch')
+    for name, data in installers(version).items():
+        require((directory / name).read_bytes() == data, 'installer-mismatch')
     verify_apk(directory / layout['android'][0], version, code)
     files = evidence.assemble(directory, expected, records, ids, ANDROID_SIGNER, code)
     for name, data in files.items():

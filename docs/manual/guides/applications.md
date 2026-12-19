@@ -28,7 +28,7 @@ Shine (an age-based secrets manager) uses the standard `age` CLI and does not ne
 
 For Wi-Fi, open Lumekey, enable **Wi-Fi auto-listen**, and wait for **Ready for requests** before starting decryption in Shine. If you cancel, lose the connection, or time out, wait for readiness and retry in Shine. Always verify the decryption result in Shine even when Lumekey shows **Response sent**. See [Wi-Fi troubleshooting](../troubleshooting.md#wi-fi).
 
-On Windows, restart Shine after changing `PATH` so it picks up the updated plugin. If Shine still calls an older copy, see [Troubleshooting](../troubleshooting.md#plugin-not-found).
+After changing `PATH` on Windows or macOS, restart Shine so it picks up the updated plugin (macOS GUI apps may inherit a different `PATH` than Terminal). If Shine still calls an older copy, see [Troubleshooting](../troubleshooting.md#plugin-not-found).
 
 <details>
 <summary>Note for Shine 2.14.2</summary>

@@ -11,25 +11,18 @@ Before changing devices, upgrading, or deleting state, verify that an **independ
 
 | Situation | Impact on existing files | What to do |
 | --- | --- | --- |
-| **Upgrade from Beta 3–6 to Beta 7** | Existing `phone`, `p256tag`, and `p256tagv2` files stay readable and your pairing is preserved | Update the desktop plugin first, then install the new APK over the existing app ([steps below](#upgrade-in-place)). |
 | **Phone lost, reset, or Lumekey uninstalled** | You cannot rely on access to the original phone key | Decrypt with your **independent recovery key**, then re-encrypt for a new pairing. Reinstalling Lumekey cannot restore old keys. |
 | **Computer lost, wiped, or replaced** | Old `phone` (`age1phone1…`) files need the independent recovery key; old `tag` (`age1tag1…`) files may remain accessible after pairing a new computer to the same surviving phone identity | Decrypt retained `phone` files with your recovery key and re-encrypt for the new pairing. |
 | **Second phone paired to the same computer** | Still depends on that single computer's hardware key | Does **not** replace an independent offline recovery key. |
 
-## Before upgrading
-
-Beta remains a technical-testing stage: prerelease versions do not promise automatic migration or downgrade support. Read the [release notes](../reference/releases.md) for affected versions and update order before changing versions.
-
-If a future update requires re-pairing, test independent recovery and recover retained files before removing old state. Never clear uncertain replay state or restore an old backup/snapshot to make incompatible versions work—a downgrade is not a recovery procedure.
-
 ## Upgrade without replacing the pairing {#upgrade-in-place}
 
-When upgrading from Beta 3–6 to **Beta 7**, keep your existing protocol v2 pairing, desktop state, public identity stub, phone keys, and tag address. Your existing files stay readable without re-encryption.
+Upgrading in place from Beta 3–7 to **Beta 8** preserves your existing pairing and keeps encrypted files readable—no re-pairing or re-encryption needed. (Upgrading in place from Beta 1 or Beta 2 remains unverified.) See [versions and known limitations](../reference/releases.md) for release changes.
 
-1. **Check your recovery key first** — disconnect the phone and verify your independent recovery key can open any files you want to keep. Stop before updating if recovery fails.
-2. **Update the desktop plugin first** — install Beta 7 using the [Windows](../installation/windows.md) or [macOS](../installation/macos.md) guide while keeping your existing configuration folder and public stub untouched. Confirm `age-plugin-phone --version` reports `0.1.0-beta.7` (restart Shine on Windows if you changed `PATH`).
-3. **Install the Beta 7 Android APK over the existing app** — update in place (build `1003`) without uninstalling Lumekey or clearing app data. Android automatically checks that the signing certificate matches; if it reports a signing conflict or Lumekey asks to create a new identity, stop and preserve both devices’ state.
-4. **Verify your pairing** — open **Settings → About Lumekey** to confirm `0.1.0-beta.7`, check that your computer still appears under **Devices**, and test decrypting a file with your original stub. Do not run `setup` again—a new pairing cannot recover old paired `phone` files.
+1. **Check your recovery key first** — disconnect the phone and verify your independent recovery key can open any files you want to keep.
+2. **Update the desktop plugin first** — install Beta 8 using the [Windows](../installation/windows.md) or [macOS](../installation/macos.md) guide, then confirm `age-plugin-phone --version` reports `0.1.0-beta.8` (restart Shine if you changed `PATH`). If you previously installed an earlier beta on macOS with Cargo (`~/.cargo/bin`) and now switch to `install.sh` (`~/.local/bin`), check `type -a age-plugin-phone` to make sure `~/.local/bin` comes first, or run `cargo uninstall age-plugin-phone` to remove only the old executable (pairing state stays intact).
+3. **Install the Beta 8 Android APK over the existing app** — install directly without uninstalling Lumekey or clearing app data. If Android reports a signing conflict or Lumekey asks to create a new identity, stop and preserve both devices’ state.
+4. **Verify your pairing** — open **Settings → About Lumekey** to confirm `0.1.0-beta.8`, check that your computer still appears under **Devices**, and test decrypting a file with your original stub. Do not run `setup` again—a new pairing cannot recover old paired `phone` files.
 
 <details>
 <summary>Optional: strict upgrade verification checklist</summary>
@@ -41,7 +34,7 @@ When upgrading from Beta 3–6 to **Beta 7**, keep your existing protocol v2 pai
 
 </details>
 
-`cargo uninstall age-plugin-phone` removes only the executable, not pairing state. Never restore replay files from an older backup snapshot, copy pairing state via a device migration tool, or delete files inside the config folder to force a request through.
+Never downgrade, restore replay files from an older backup snapshot, copy pairing state with a device migration tool, or manually delete files inside the config folder to work around an upgrade problem.
 
 ## Recover interrupted setup
 

@@ -1,4 +1,4 @@
-# Binary release evidence v1
+# Binary release evidence
 
 The [binary workflow](../../.github/workflows/alpha-release.yml) calls
 [binary.py](binary.py). Only the separately approved promotion job may write
@@ -8,8 +8,12 @@ to GitHub. Historical Beta 6 staging remains isolated in legacy fixtures.
 
 1. Use [candidate.py](candidate.py) to validate the manifests and select
    the channel and exact payload names. Only stable goes to a regular Release.
-   Beta 8, RC and stable also require macOS. Local assembly stops until the
-   macOS archive verifier is implemented.
+   Beta 7 uses schema 1. Beta 8, RC and stable require schema 2 with a
+   macOS source, the ARM64 executable digest, deployment target, linker
+   ad-hoc signature, no notarization and Rust, Swift, Xcode and SDK versions.
+   [macos.py](macos.py) writes a bounded four-member USTAR archive, verifies
+   the signature on the Mac and checks the load commands, deployment target
+   and signature structure again during assembly and frozen ZIP verification.
 2. Build the expected context with `evidence.context` from the protected
    checkout, the build run ID and attempt, and the successful `ci_gate` result.
    All required CI jobs must pass in one attempt. A green partial rerun needs
@@ -22,8 +26,8 @@ to GitHub. Historical Beta 6 staging remains isolated in legacy fixtures.
    `verification` (platform fields and tool versions). Use
    [the synthetic fixture](test_candidate.py) for the exact fields.
    Each desktop job includes its versioned installer.
-   The repository-root `install.ps1` template must contain exactly one
-   `__AGE_PLUGIN_PHONE_VERSION__` token. The Windows job replaces the token
+   Each root template (`install.ps1` and `install.sh`) must contain exactly one
+   `__AGE_PLUGIN_PHONE_VERSION__` token. Each desktop job replaces the token
    with the exact version without a leading `v` and normalizes CRLF to LF.
    Assembly and promotion compare the resulting bytes with the checkout.
    Use the [Windows installation checks](../../docs/release-signing.md#windows-installer)
@@ -100,3 +104,16 @@ publication, repeat the installation checks using
 the verified frozen script, ZIP and checksum list with the download commands
 mapped to those exact local files. Keep the script unchanged. Verify the
 public URLs separately after publication.
+
+## Apple Silicon offline regression
+
+On a Mac with Rust 1.88.0 and Xcode, from the repository root:
+
+```sh
+MACOSX_DEPLOYMENT_TARGET=14.0 cargo build --locked --release --target aarch64-apple-darwin -p age-plugin-phone
+python3 -B scripts/test-install-macos.py -v
+```
+
+The test maps downloads to local files in an isolated home. It uses the actual
+CLI and rendered script. It cannot establish Gatekeeper behavior after a real
+download. See the [candidate checklist](../../docs/release-signing.md#beta-8-candidate-checklist).

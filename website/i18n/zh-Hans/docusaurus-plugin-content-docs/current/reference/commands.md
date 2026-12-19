@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # 命令与环境变量
 
-本参考适用于 **0.1.0-beta.7**。日常使用优先选择自动管理本地文件路径的 `setup`。运行 `age-plugin-phone --help` 或 `age-plugin-phone <command> --help` 查看完整用法；不带子命令执行等同于 `status`。
+本参考适用于 **0.1.0-beta.8**。日常使用优先选择自动管理本地文件路径的 `setup`。运行 `age-plugin-phone --help` 或 `age-plugin-phone <command> --help` 查看完整用法；不带子命令执行等同于 `status`。
 
 ## 常用命令
 
@@ -65,10 +65,17 @@ Windows 要求电脑状态、重放状态、自动生成的重放锁文件（`<r
 | `AGE_PLUGIN_PHONE_MESSAGES` | 关闭 | 设为 `1`、`true`、`yes` 或 `on`（不区分大小写并忽略首尾空白）启用不含载荷的电脑端进度提示；关闭时仍显示 QR |
 | `AGE_PLUGIN_PHONE_CONFIG_DIR` | `%LOCALAPPDATA%\age-plugin-phone`（Windows）或 `~/Library/Application Support/age-plugin-phone`（macOS） | 绝对路径形式的替代配置根目录；配对和后续 `age` 调用必须使用相同值 |
 
-只有 [Windows 安装脚本](../installation/windows.md#powershell-installer)会读取 `AGE_PLUGIN_PHONE_INSTALL_DIR` 和 `AGE_PLUGIN_PHONE_VERSION`。默认安装脚本对应的发布版本；手动指定版本时可带可选的 `v` 前缀，支持 `0.1.0-beta.7` 及更高版本（含 RC 和 `0.1.0`）；`latest` 仅在正式版发布后可用，不会选择 Beta 或 RC。
-
 `setup` 会将公开身份存根（`identity-<hex>.txt`）和私有配对状态保存在上述配置根目录中。
 
 ADB 与 Wi-Fi 提示不能组合。显式连接提示可能跳过自动发现，且必须符合所选连接方式。清除覆盖时请直接删除环境变量，不要设为空值或错误格式。不要为更换配置根目录而移动或恢复插件状态；请参阅[恢复指南](../guides/recovery.md)。
 
 连接多台 Android 设备时，在 PowerShell 中执行 `$env:AGE_PLUGIN_PHONE_ADB_SERIAL = "SERIAL"`，完成后用 `Remove-Item Env:AGE_PLUGIN_PHONE_ADB_SERIAL` 清除设置。macOS 可为单次命令赋值，例如 `AGE_PLUGIN_PHONE_ADB_SERIAL=SERIAL age -d -i "<identity-stub-path>" -o recovered.txt example.age`。将 `<identity-stub-path>` 替换为 `setup` 输出的公开身份存根路径，将 `SERIAL` 替换为目标设备的序列号。不要公开序列号。
+
+### 安装脚本环境变量
+
+[Windows](../installation/windows.md#powershell-installer) 和 [macOS](../installation/macos.md#install-plugin) 安装脚本在运行前均读取以下可选变量：
+
+| 变量 | 默认值 | 含义 |
+| --- | --- | --- |
+| `AGE_PLUGIN_PHONE_INSTALL_DIR` | `%LOCALAPPDATA%\Programs\age-plugin-phone`（Windows）或 `~/.local/bin`（macOS） | 专用本地绝对安装目录，不能包含符号链接或目录联接，且必须避开配置根目录和 Cargo 目录 |
+| `AGE_PLUGIN_PHONE_VERSION` | 安装脚本对应的发布版本 | 指定要安装的版本（可带 `v` 前缀）。`0.1.0` 系列中，Windows 支持 Beta 7+，macOS 支持 Beta 8+，两者均支持 RC 与 `0.1.0`；指定 `latest` 需要已发布的稳定版 |

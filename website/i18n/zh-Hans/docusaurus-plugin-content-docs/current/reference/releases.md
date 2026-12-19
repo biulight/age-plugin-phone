@@ -7,21 +7,29 @@ sidebar_position: 2
 
 只使用可丢弃或合成的测试数据。前往[官方发布页](https://github.com/biulight/age-plugin-phone/releases)获取最新安装包。
 
-## Beta 7（当前版本） {#beta-7}
+## Beta 8 {#beta-8}
 
-[Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7) 沿用 Lumekey 应用名称与 Android 签名身份（构建号 `1003`）、桌面命令 `age-plugin-phone`、协议 v2 及现有收件人格式。手机版本可在**设置 → 关于 Lumekey**查看，电脑端运行 `age-plugin-phone --version`。
+[Beta 8](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8) 与 Beta 3–7 保持兼容，支持原地升级，原有配对和三种密文格式（`phone`、`p256tag` 和 `p256tagv2`）均可继续使用。
 
-- **更简洁的 Windows 安装方式**：新增 [PowerShell 安装脚本](../installation/windows.md#powershell-installer)与便携 ZIP，整个发布提供统一的 `SHA256SUMS.txt` 校验清单。macOS 仍需从源码安装。
+- **新增 macOS Apple Silicon 预编译包与安装脚本**：提供 [macOS 压缩包和安装脚本](../installation/macos.md#install-plugin)，Apple Silicon Mac 用户无需安装 Rust 或 Xcode（源码编译变为可选）。安装脚本会在替换前核对压缩包、可执行文件摘要和签名，并与 Cargo 目录保持隔离。
+- **统一发布校验清单**：提供单一 `SHA256SUMS.txt`，覆盖 macOS 压缩包、Windows ZIP、两端安装脚本、两端可执行文件及已签名 Android APK。
+- **从 Beta 3–7 原地升级**：[先升级桌面插件](../guides/recovery.md#upgrade-in-place)，再用 Beta 8 Android APK 覆盖安装，无需重新配对。此前通过 Cargo 安装旧测试版的 macOS 用户若改用 `install.sh`，请检查 `PATH` 优先级或卸载旧版 Cargo 副本。
+
+## Beta 7 {#beta-7}
+
+[Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7) 兼容 Beta 3–6 的配对与现有密文格式。手机版本可在**设置 → 关于 Lumekey**查看，电脑端运行 `age-plugin-phone --version`。
+
+- **更简洁的 Windows 安装方式**：新增 [PowerShell 安装脚本](../installation/windows.md#powershell-installer)与便携 ZIP，整个发布提供统一的 `SHA256SUMS.txt` 校验清单。Beta 7 的 macOS 版本需从源码安装。
 - **更清晰的超时与重试提示**：Lumekey 区分验证倒计时和响应发送倒计时，强制执行签名请求过期时间，并为 Wi-Fi、开发者 USB 和二维码提供更明确的重试引导。
 - **更严格的 USB 检查**：在接受结果前核对目标 Android 设备和反向端口映射，并在无法确认清理状态时明确提示。
-- **支持原地升级**：[从 Beta 3–6 升级](../guides/recovery.md#upgrade-in-place)时先更新桌面插件，再用 Android 构建 `1003` 覆盖安装即可——原密钥、配对以及已有的 `phone`、`p256tag`、`p256tagv2` 文件均保持可用。（从 Beta 1 或 Beta 2 原地升级仍未验证。）
+- **支持原地升级**：从 Beta 3–6 升级时先更新桌面插件，再用 Beta 7 Android APK 覆盖安装即可——原密钥、配对以及已有的 `phone`、`p256tag`、`p256tagv2` 文件均保持可用。（从 Beta 1 或 Beta 2 原地升级仍未验证。）
 
 ## 当前已知限制
 
 - 每次解密都需要新的手机原生验证，没有缓存授权或无人值守模式。
 - Windows 测试版程序暂未购买商业代码签名证书，请保持 SmartScreen 开启。
-- macOS 支持仍为实验性，仅在项目实测的 Apple Silicon 硬件上验证；Intel/T2 Mac、其他系统版本和图形调用程序尚未验证。
-- Wi-Fi 仅支持前台且仍属实验性。蓝牙（BLE）不可用。二维码/tag 与多手机场景的真机覆盖仍不完整。
+- macOS 仅在项目实测的 Apple Silicon 硬件上验证；Intel/T2 Mac、其他系统版本和图形调用程序尚未验证。
+- Wi-Fi 仅支持前台。蓝牙（BLE）不可用。二维码/tag 与多手机场景的真机覆盖仍不完整。
 - 验证期间若断网或重启 Lumekey，旧请求不会自动重新弹出，重试时务必从电脑发起新的解密请求。
 - Windows 和 macOS 不保证检测到旧的有效电脑重放快照被恢复，切勿通过恢复重放备份来修复故障。
 - 更换手机或电脑需要独立恢复与重新加密：新配对无法打开旧 `phone` v2 密文。若原手机身份仍在，可通过新确认的配对访问旧 `tag` 密文，但丢失的硬件密钥无法恢复。

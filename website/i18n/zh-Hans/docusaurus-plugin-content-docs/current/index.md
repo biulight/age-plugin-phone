@@ -31,7 +31,7 @@ slug: /
 
 已经配对过旧测试版？请按[原地升级指南](guides/recovery.md)操作，保留对旧文件的访问权限。
 
-首次配对需要一部 Android 手机，以及一台 Windows 11（或更新版本）x64 电脑或实验性的 Apple Silicon Mac，可通过局域网 Wi-Fi 或开发者 USB 连接。iPhone 暂无公开安装包。
+首次配对需要一部 Android 手机，以及一台 Windows 11（或更新版本）x64 电脑或 Apple Silicon Mac，可通过局域网 Wi-Fi 或开发者 USB 连接。iPhone 暂无公开安装包。
 
 1. [检查我的电脑和手机是否支持](support.md)。
 2. 按照 [Windows 安装指南](installation/windows.md)或 [macOS 安装指南](installation/macos.md)准备电脑和手机。
