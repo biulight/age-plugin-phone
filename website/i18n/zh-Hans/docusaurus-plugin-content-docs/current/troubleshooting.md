@@ -14,7 +14,8 @@ sidebar_position: 6
 [Windows PowerShell 安装脚本](installation/windows.md#powershell-installer)和 [macOS 安装脚本](installation/macos.md#install-plugin)都不会修改 `PATH`：
 
 - **Windows**：将安装目录（默认 `%LOCALAPPDATA%\Programs\age-plugin-phone`）加入用户 `Path` 后，在新 PowerShell 窗口运行 `where.exe age-plugin-phone` 和 `Get-Command age-plugin-phone -All`，确认排在前面的不是旧版插件或包装脚本。若升级替换失败，请保留提示中的备份，关闭正在运行的插件进程后再重试。若系统禁止执行脚本，请改用便携 ZIP。
-- **macOS**：将安装目录（默认 `~/.local/bin`）写入终端配置（例如 `~/.zshrc`）后，在新终端窗口运行 `type -a age-plugin-phone`。如果 `~/.cargo/bin` 中的旧版 Cargo 副本排在前面，请将 `~/.local/bin` 放到前面，或执行 `cargo uninstall age-plugin-phone`（不会删除配对状态）。若 macOS 阻止预编译插件运行，请保持 Gatekeeper 开启并改用源码编译。
+- **macOS** — 在新终端窗口运行 `type -a age-plugin-phone`，将要使用的副本所在目录放在 `PATH` 最前面。Apple Silicon 安装脚本默认安装到 `~/.local/bin`，Cargo 默认安装到 `~/.cargo/bin`。若 Gatekeeper 阻止预编译插件运行，请保持 Gatekeeper 开启并改为[从源码安装](installation/macos.md#build-from-source)。
+- **配备 T2 的 Intel Mac** — 如果 `dyld` 无法加载 `libswiftCore.dylib`，请按[源码安装步骤](installation/macos.md#build-from-source)指定 `MACOSX_DEPLOYMENT_TARGET=14.0`，在 Cargo 命令末尾加上 `--force` 重新编译同一版本。
 
 ## 忘了存根路径或收件人地址
 

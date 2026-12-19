@@ -1694,7 +1694,7 @@ fn print_macos_platform_status() {
     // or create/reopen persistent keys. Compilation is not a hardware acceptance result.
     println!("desktop_os: macos");
     println!("desktop_arch: {}", std::env::consts::ARCH);
-    println!("macos_support: experimental_acceptance_incomplete");
+    println!("macos_support: beta");
     println!("desktop_key_backend: cryptokit_secure_enclave_dual_p256");
     println!("secure_enclave_usability: unverified_no_key_operation_performed");
     println!("qr_capture_probe: unverified_camera_not_opened");

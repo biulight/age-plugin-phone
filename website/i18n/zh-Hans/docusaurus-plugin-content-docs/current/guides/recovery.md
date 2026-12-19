@@ -20,7 +20,7 @@ sidebar_position: 4
 从 Beta 3–7 原地升级到 **Beta 8** 后，原有配对和已有加密文件都能继续使用，无需重新配对或重新加密（从 Beta 1 或 Beta 2 原地升级仍未验证）。版本变动参见[版本与已知限制](../reference/releases.md)。
 
 1. **先确认恢复密钥可用** — 断开手机连接，确认独立恢复密钥能正常解开需要保留的文件。
-2. **先更新桌面插件** — 按 [Windows](../installation/windows.md) 或 [macOS](../installation/macos.md) 指南安装 Beta 8，确认 `age-plugin-phone --version` 输出 `0.1.0-beta.8`（修改 `PATH` 后请重启 Shine）。如果你此前在 macOS 上通过 Cargo（`~/.cargo/bin`）安装过旧测试版，改用 `install.sh`（`~/.local/bin`）后请运行 `type -a age-plugin-phone` 确认 `~/.local/bin` 排在前面，或执行 `cargo uninstall age-plugin-phone` 仅移除旧版可执行文件（不影响配对状态）。
+2. **先更新桌面插件** — 按 [Windows](../installation/windows.md) 或 [macOS](../installation/macos.md) 指南安装 Beta 8，确认 `age-plugin-phone --version` 输出 `0.1.0-beta.8`（修改 `PATH` 后请重启 Shine）。如果你此前在 Apple Silicon Mac 上通过 Cargo（`~/.cargo/bin`）安装过旧测试版，改用 `install.sh`（`~/.local/bin`）后请运行 `type -a age-plugin-phone` 确认 `~/.local/bin` 排在前面，或执行 `cargo uninstall age-plugin-phone` 仅移除旧版可执行文件（不影响配对状态）。
 3. **用 Beta 8 Android APK 覆盖安装** — 直接安装覆盖旧版，不要先卸载 Lumekey 或清除应用数据。若提示签名冲突或 Lumekey 要求重新创建身份，请立即停止并保留两端状态。
 4. **验证原配对** — 在**设置 → 关于 Lumekey**中确认版本为 `0.1.0-beta.8`，在**设备**中查看原电脑仍在，并用原存根试解一份文件确认正常。切勿重新运行 `setup`——新配对无法解开旧的 `phone` 文件。
 

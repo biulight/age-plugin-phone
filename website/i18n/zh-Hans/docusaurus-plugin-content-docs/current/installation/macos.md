@@ -5,21 +5,26 @@ sidebar_position: 2
 
 # 在 macOS 上安装
 
-需要配备 Secure Enclave 的 Apple Silicon Mac 和 macOS 14 或更高版本。请先阅读[支持范围与前置条件](../support.md)。
+需要 macOS 14 或更高版本和 Secure Enclave。请按 Mac 的芯片类型选择安装方式。
 
 :::tip 正在从旧测试版升级？
 如果你已有旧版配对，请先阅读[升级时保留配对](../guides/recovery.md#upgrade-in-place)再安装。不要先卸载手机应用或清除数据，升级后无需重新运行 `setup`。
 :::
 
-## 安装插件 {#install-plugin}
+- **Apple Silicon（M 系列）** — 可安装 [ARM64 预编译包](#install-plugin)，也可[从源码安装](#build-from-source)。
+- **配备 Apple T2 安全芯片的 Intel Mac** — 请直接[从源码安装](#build-from-source)。Beta 8 未提供 Intel 预编译包，也不支持没有 T2 的 Intel Mac。
 
-下方文件均来自 [Beta 8 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8)。
+参见[实测配置](../support.md)和[已知限制](../reference/releases.md#beta-8)。
+
+## Apple Silicon 预编译包 {#install-plugin}
+
+请在原生 ARM64 终端中运行 `install.sh`。脚本和压缩包均来自 [Beta 8 发布页](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8)。
 
 下列安装方式任选**一种**。无论选择哪种下载方式，都请从同一发布页保存 [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt)，以便在运行或解压前核对文件摘要。
 
 ### 安装脚本（推荐）
 
-预编译插件无需 Rust、Xcode 或管理员权限。在新建的空目录中先下载 [`install.sh`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.sh)，暂不运行：
+脚本安装预编译插件，无需管理员权限或本地编译。尚未在没有 Rust、Xcode 和命令行开发工具的 macOS 14 上验证全新安装。在新建的空目录中先下载 [`install.sh`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.sh)，暂不运行：
 
 ```sh
 curl -fsSL 'https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.sh' -o install.sh
@@ -67,65 +72,54 @@ shasum -a 256 plugin/age-plugin-phone
 校验通过后，将 `plugin/age-plugin-phone` 移到 `PATH` 中的用户独立目录（例如 `~/.local/bin`，保留文件名 `age-plugin-phone`），再继续[加入 PATH 并验证](#check-path)。
 
 :::note Ad-hoc 签名与 macOS Gatekeeper
-预编译插件采用 Ad-hoc 签名，没有 Developer ID 签名，也未经过 Apple 公证。`install.sh` 通过 `curl` 下载，通常不会添加浏览器隔离标记；而通过浏览器手动下载的压缩包可能会被 Gatekeeper 拦截。若 macOS 阻止运行预编译插件，**请保持 Gatekeeper 开启**，停止使用该副本，改用下方的[从源码编译](#build-from-source)。
+预编译插件采用 Ad-hoc 签名，没有 Developer ID 签名，也未经过 Apple 公证。尚未验证浏览器下载后 Gatekeeper 的首次运行行为。若 macOS 阻止运行，**请保持 Gatekeeper 开启**，不要移除隔离标记。请停用该副本，保留原有安装或改为[从源码编译](#build-from-source)。
 :::
 
-### 加入 PATH 并验证 {#check-path}
+## 从源码安装 {#build-from-source}
 
-1. 使用默认目录时，将 `~/.local/bin` 放到 `PATH` 最前面，并检查是否有旧副本或包装脚本排在前面（自定义目录请替换路径）：
+配备 T2 的 Intel Mac 需要使用这种方式，Apple Silicon Mac 也可以使用。请先安装 Rust 1.88+ 和包含 macOS SDK、Swift 编译器的 Xcode Command Line Tools。以下命令为本次编译指定部署目标，确保 Intel 版插件能加载系统的 Swift 运行库。
+
+```sh
+xcrun swiftc --version
+MACOSX_DEPLOYMENT_TARGET=14.0 cargo install age-plugin-phone --version '=0.1.0-beta.8' --locked
+```
+
+## 加入 PATH 并验证 {#check-path}
+
+只运行与你的安装方式对应的**一组**命令。若使用自定义目录，请替换为实际路径。
+
+**Apple Silicon 预编译包**（安装脚本的默认目录）
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
 type -a age-plugin-phone
-```
-
-如需在默认的 `zsh` 终端中长期生效，请将 `export PATH="$HOME/.local/bin:$PATH"` 写入 `~/.zshrc` 并重新打开终端。如果你此前通过 Cargo（`~/.cargo/bin`）安装过 Beta 7，请确认 `~/.local/bin/age-plugin-phone` 排在**第一项**，或执行 `cargo uninstall age-plugin-phone` 仅移除旧版可执行文件（不会删除配对状态）。如果你配合 [**Shine**](../guides/applications.md) 或其他图形应用使用，修改 `PATH` 后请重启应用并确认它调用的副本（macOS 图形应用继承的 `PATH` 可能与终端不同）。
-
-2. 直接用绝对路径测试新装文件，确认版本号为 `0.1.0-beta.8` 且硬件检查输出正常（自定义目录请改为实际路径）：
-
-```sh
 "$HOME/.local/bin/age-plugin-phone" --version
 "$HOME/.local/bin/age-plugin-phone" status
 ```
 
-在 Apple Silicon Mac 上，`status` 会输出类似如下的行：
+**Cargo 源码安装**（配备 T2 的 Intel Mac 或 Apple Silicon Mac）
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH"
+type -a age-plugin-phone
+"$HOME/.cargo/bin/age-plugin-phone" --version
+"$HOME/.cargo/bin/age-plugin-phone" status
+```
+
+确认 `type -a` 列出的第一项是要使用的副本，且 `--version` 输出 `0.1.0-beta.8`。不同副本请分目录存放。如需在 zsh 中长期生效，请将对应的 `export PATH` 一行写入 `~/.zshrc` 并重新打开终端。重启 [Shine](../guides/applications.md) 或其他调用程序，确认实际调用的副本。图形应用继承的 `PATH` 可能与终端不同。
+
+在 `status` 输出中，Apple Silicon 应显示 `desktop_arch: aarch64`，Intel 应显示 `desktop_arch: x86_64`。两者都应包含以下字段。
 
 ```text
-status: common-transport-adb-alpha
-...
-desktop_os: macos
-desktop_arch: aarch64
-macos_support: experimental_acceptance_incomplete
 desktop_key_backend: cryptokit_secure_enclave_dual_p256
 secure_enclave_usability: unverified_no_key_operation_performed
 ```
 
-:::note 核对桌面插件版本
-`status` 中的 `alpha` 字段值（`common-transport-adb-alpha`）为历史沿用名称。这项只读检查不会创建密钥或打开摄像头，因此出现 `unverified_no_key_operation_performed` 和 `experimental_acceptance_incomplete` 属于正常情况，Secure Enclave 会在 `setup` 配对时实际验证。请以 `age-plugin-phone --version`（`0.1.0-beta.8`）为准核对桌面插件版本。
-:::
+Beta 8 发布后才完成 Intel 实测，已发布版本的 `macos_support` 字段仍沿用当时的判断。即使 `status` 显示 `common-transport-adb-alpha`，也请以 `--version` 为准核对版本。
 
-<details>
-<summary>找不到命令或版本号不对？</summary>
+只读检查不会创建密钥。首次配对时，`setup` 会实际验证 Secure Enclave。已有配对时，解密一份测试文件即可验证。
 
-在新打开的终端窗口重新运行 `type -a age-plugin-phone`，确认没有旧副本（例如 `~/.cargo/bin/age-plugin-phone`）排在 `~/.local/bin/age-plugin-phone` 前面。保留所有配对数据，详情见[故障排查](../troubleshooting.md#plugin-not-found)。
-
-</details>
-
-### 从源码编译 {#build-from-source}
-
-<details>
-<summary>从源码编译（Cargo）</summary>
-
-Cargo 默认安装到 `~/.cargo/bin`。此方式需要 Rust 1.88+ 和包含 macOS SDK、Swift 编译器的 Xcode Command Line Tools：
-
-```sh
-xcrun swiftc --version
-cargo install age-plugin-phone --version '=0.1.0-beta.8' --locked
-```
-
-请确保 `~/.cargo/bin` 位于 `age` 继承的 `PATH` 中，修改 `PATH` 后重新打开终端。
-
-</details>
+如遇命令找不到、版本不对或 Swift 运行库加载失败，请参见[故障排查](../troubleshooting.md#plugin-not-found)。
 
 ## 准备 Android 和 age
 

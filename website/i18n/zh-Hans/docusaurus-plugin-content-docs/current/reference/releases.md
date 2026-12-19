@@ -9,11 +9,11 @@ sidebar_position: 2
 
 ## Beta 8 {#beta-8}
 
-[Beta 8](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8) 与 Beta 3–7 保持兼容，支持原地升级，原有配对和三种密文格式（`phone`、`p256tag` 和 `p256tagv2`）均可继续使用。
+[Beta 8](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8) 于 2026 年 12 月 19 日发布，同版[桌面插件已上架 crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.8)。从 Beta 3–7 均可原地升级，原有配对和三种密文格式（`phone`、`p256tag` 和 `p256tagv2`）均可继续使用。
 
-- **新增 macOS Apple Silicon 预编译包与安装脚本**：提供 [macOS 压缩包和安装脚本](../installation/macos.md#install-plugin)，Apple Silicon Mac 用户无需安装 Rust 或 Xcode（源码编译变为可选）。安装脚本会在替换前核对压缩包、可执行文件摘要和签名，并与 Cargo 目录保持隔离。
+- **macOS 安装** — Apple Silicon Mac 可通过 `install.sh` 或手动安装 [ARM64 预编译插件](../installation/macos.md#install-plugin)。脚本会在替换前核对压缩包、可执行文件摘要和签名，并与 Cargo 管理的安装目录保持隔离。配备 T2 的 Intel Mac 需[从源码安装](../installation/macos.md#build-from-source)。
 - **统一发布校验清单**：提供单一 `SHA256SUMS.txt`，覆盖 macOS 压缩包、Windows ZIP、两端安装脚本、两端可执行文件及已签名 Android APK。
-- **从 Beta 3–7 原地升级**：[先升级桌面插件](../guides/recovery.md#upgrade-in-place)，再用 Beta 8 Android APK 覆盖安装，无需重新配对。此前通过 Cargo 安装旧测试版的 macOS 用户若改用 `install.sh`，请检查 `PATH` 优先级或卸载旧版 Cargo 副本。
+- **从 Beta 3–7 原地升级**：[先升级桌面插件](../guides/recovery.md#upgrade-in-place)，再用 Beta 8 Android APK 覆盖安装，无需重新配对。此前通过 Cargo 安装旧测试版的 Apple Silicon 用户若改用 `install.sh`，请检查 `PATH` 优先级或卸载旧版 Cargo 副本。
 
 ## Beta 7 {#beta-7}
 
@@ -28,7 +28,7 @@ sidebar_position: 2
 
 - 每次解密都需要新的手机原生验证，没有缓存授权或无人值守模式。
 - Windows 测试版程序暂未购买商业代码签名证书，请保持 SmartScreen 开启。
-- macOS 仅在项目实测的 Apple Silicon 硬件上验证；Intel/T2 Mac、其他系统版本和图形调用程序尚未验证。
+- macOS [实测](../support.md)覆盖了 Apple Silicon 预编译包和配备 T2 的 Intel Mac 源码构建。尚未验证无开发工具的 macOS 14 全新安装、浏览器下载后 Gatekeeper 的首次运行行为及图形应用调用。
 - Wi-Fi 仅支持前台。蓝牙（BLE）不可用。二维码/tag 与多手机场景的真机覆盖仍不完整。
 - 验证期间若断网或重启 Lumekey，旧请求不会自动重新弹出，重试时务必从电脑发起新的解密请求。
 - Windows 和 macOS 不保证检测到旧的有效电脑重放快照被恢复，切勿通过恢复重放备份来修复故障。

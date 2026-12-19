@@ -10,7 +10,7 @@ Before installing, check whether your computer and phone combination is supporte
 | Platform | Status | Requirements and limits |
 | --- | --- | --- |
 | **Windows** | Beta | Windows 11 (or later) x64 with TPM 2.0 and Microsoft Platform Crypto Provider. Provided via PowerShell installer, portable ZIP, or source build. Windows Server and software-key fallbacks are not supported. |
-| **macOS** | Beta | Apple Silicon Mac with Secure Enclave, with a [prebuilt plugin or source build](installation/macos.md). The minimum deployment target is macOS 14. See the tested configuration below. Intel/T2 Macs are unverified. |
+| **macOS** | Beta | macOS 14 or later with Secure Enclave. Apple Silicon supports the [prebuilt plugin](installation/macos.md#install-plugin) or a source build. Intel Macs require the Apple T2 Security Chip and a [source build](installation/macos.md#build-from-source). |
 | **Android** | Beta | Signed ARM64 APK. Requires StrongBox (P-256) security hardware and strong biometrics (fingerprint or secure face unlock). A recent Android version alone does not guarantee StrongBox support. |
 | **iOS** | Not publicly available | Internal development testing only (iOS 17+ with Secure Enclave and Face ID/Touch ID). No App Store or TestFlight distribution; Developer USB is unavailable. |
 | **Linux desktop** | Not supported | No supported hardware-backed desktop setup path in this beta. |
@@ -20,7 +20,7 @@ Before installing, check whether your computer and phone combination is supporte
 ### Quick check before installing
 
 - **Windows**: Confirm you are on Windows 11 or later on an x64 PC with TPM 2.0 enabled.
-- **macOS**: Confirm you have an Apple Silicon Mac (M-series chip) with Secure Enclave.
+- **macOS**: Check About This Mac for an Apple M-series chip or an Intel processor. On Intel, run `system_profiler SPiBridgeDataType` and look for `Apple T2 Security Chip`.
 - **Android**: Make sure your phone has a screen lock and strong biometrics enrolled in system settings. Check StrongBox support by creating an identity in Lumekey on first use.
 
 ### Checks after installation
@@ -31,21 +31,22 @@ Before installing, check whether your computer and phone combination is supporte
 
 ## Devices tested by the project
 
-The project tests releases on the Windows PC and Samsung foldable phone below, covering Shine over foreground Wi-Fi and Developer USB as well as `age` decryption over QR on the phone’s folded outer screen. The Mac and iPhone are part of the wider test inventory (iPhone tests use a development build).
+Beta 8 was tested with the Samsung phone below. Windows and Apple Silicon retained existing pairings and decrypted both old and new files. The Intel Mac used a new pairing and new files. All three computers decrypted all three formats over foreground Wi-Fi and recovered files independently with the phone offline. Earlier Windows tests covered Developer USB and QR on the folded phone’s outer screen. The iPhone uses a development build.
 
 | Platform | Test device |
 | --- | --- |
 | Android | Samsung SM-F9660 (Android 16) |
 | iOS | iPhone 15 Pro |
 | Windows | Windows 11 x64 PC with TPM 2.0 |
-| macOS | Apple Silicon MacBook Pro (MacBookPro18,3, macOS 26.6.2) |
+| macOS | Apple Silicon MacBook Pro (MacBookPro18,3, macOS 27.0.1 with Xcode), ARM64 package |
+| macOS | Intel MacBook Pro with T2 (MacBookPro15,2, macOS 15.7.7), x86_64 source build |
 
 Already paired with an earlier beta? Check [versions and known limitations](reference/releases.md) before upgrading.
 
 ## Required tools and network notes
 
 - **age client**: Install `age` 1.3.1 or 1.4.0 (the default `phone` examples work with both). For native `tag` addresses, check the [encrypting client version](guides/recipients.md).
-- **Building from source** (optional on Windows and macOS): Rust 1.88+, plus Windows MSVC C++ Build Tools / Windows SDK on Windows or Xcode Command Line Tools on macOS.
+- **Building from source** is required on Intel Macs and optional on Apple Silicon and Windows. Use Rust 1.88+ with Xcode Command Line Tools on macOS or MSVC C++ Build Tools and the Windows SDK on Windows.
 - **Foreground Wi-Fi**: Because Lumekey uses no cloud push server, it must remain open in the foreground on a reachable local IPv4 network and cannot wake in the background.
 - **Developer USB**: Requires Android Platform-Tools (`adb`), USB debugging, and explicit ADB authorization. Note that an authorized ADB computer has broader access to your phone than this plugin needs.
 - **QR & Bluetooth**: QR works offline without a shared network or USB cable, but requires working cameras and camera permissions on both devices. Bluetooth (BLE) is reserved in the CLI but not yet implemented.

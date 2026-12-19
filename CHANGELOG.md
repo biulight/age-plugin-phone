@@ -2,14 +2,22 @@
 
 All notable changes to this project are documented here.
 
-## 0.1.0-beta.8 — Unreleased
+## [0.1.0-beta.8] - 2026-12-19
 
-- Prepare an experimental macOS 14+ Apple Silicon tar.gz and user-level
-  installer. Keep the Cargo installation separate and check both the archive
-  and the plugin before replacement.
-- Verify the Mac package and both installers with the Windows ZIP and signed
-  Android APK in one frozen candidate. Add macOS replay lock diagnostics and
-  a contention regression.
+[Release packages](https://github.com/biulight/age-plugin-phone/actions/runs/50462055323)
+and [four crates](https://github.com/biulight/age-plugin-phone/actions/runs/50474816055)
+were published from `b510582`.
+
+- Added a macOS 14+ ARM64 tar.gz and `install.sh` for Apple Silicon.
+  The installer verifies the archive and plugin before replacement and
+  keeps Cargo-managed installations separate.
+- Included both desktop packages, both installers and signed Android build
+  1004 in one release with shared checksums and build evidence.
+- Improved macOS replay-store error diagnostics and regression coverage
+  for lock contention across processes.
+
+See the [Beta 8 upgrade guide](docs/releases/v0.1.0-beta.8.md) and
+[verified scope](docs/roadmap.md#shipped-in-beta-8).
 
 ## [0.1.0-beta.7] - 2026-12-18
 
@@ -242,7 +250,9 @@ First test-signed developer prerelease.
 - This prerelease is for synthetic or disposable data with a separately verified independent
   recovery recipient. It is not a public-Alpha or production-secret claim.
 
-[Unreleased]: https://github.com/biulight/age-plugin-phone/compare/v0.1.0-beta.6...HEAD
+[Unreleased]: https://github.com/biulight/age-plugin-phone/compare/v0.1.0-beta.8...HEAD
+[0.1.0-beta.8]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8
+[0.1.0-beta.7]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7
 [0.1.0-beta.6]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.6
 [0.1.0-beta.5]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.5
 [0.1.0-beta.4]: https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.4

@@ -1,4 +1,7 @@
-# Apple Silicon quick start (experimental)
+# Apple Silicon quick start
+
+This ARM64 package and `install.sh` are for Apple Silicon. On Intel Macs
+with T2, [build from source](https://biulight.github.io/age-plugin-phone/installation/macos#build-from-source).
 
 Use macOS 14 or later with Secure Enclave, age and Lumekey on an ARM64
 Android phone with StrongBox P-256 and strong biometrics. Use disposable

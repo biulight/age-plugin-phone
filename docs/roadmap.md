@@ -1,22 +1,25 @@
 # Roadmap
 
-[Beta 7](releases/v0.1.0-beta.7.md) shipped on December 18, 2026 for
-synthetic or disposable data. See [what shipped](#shipped-in-beta-7),
-[current support](manual/support.md) and the [upgrade guide](manual/guides/recovery.md).
-Beta 8 is in development.
+[Beta 8](releases/v0.1.0-beta.8.md) shipped on December 19, 2026 for
+synthetic or disposable data. It supports in-place upgrades from Beta 3–7.
+See [what shipped](#shipped-in-beta-8), [current support](manual/support.md)
+and the [upgrade guide](manual/guides/recovery.md).
+
+RC 1 is next. The Beta 8 release waiver applies only to that prerelease.
+The [remaining checks](#checks-carried-into-rc-1) are still open.
 
 ## Target scope for v0.1.0
 
 The priority is everyday decryption with Shine on Windows and Lumekey in
-the foreground on Android. The plan covers Windows distribution and Android
-recovery in `beta.7`, then macOS distribution in `beta.8`. Freeze features
-for `rc.1` and add `rc.2` only if fixes need another candidate.
+the foreground on Android. Windows and macOS packages are now available.
+Freeze features for `rc.1` and add `rc.2` only if fixes need another candidate.
 
 | Platform | Planned support | Distribution |
 | --- | --- | --- |
 | Windows 11+ x64 with TPM 2.0 | Supported | Unsigned portable ZIP and `install.ps1` |
 | Android ARM64 with StrongBox and strong biometrics | Supported on qualified devices | Signed Lumekey APK with the existing signing identity |
-| macOS 14+ on Apple Silicon with Secure Enclave | Experimental | Precompiled ARM64 tar.gz and `install.sh` |
+| macOS 14+ on Apple Silicon | Supported | Precompiled ARM64 tar.gz, `install.sh` or source build |
+| macOS 14+ on Intel with the Apple T2 Security Chip | Supported | [Source build only](manual/installation/macos.md#build-from-source) |
 | iOS | Internal development testing | No public package |
 
 Keep publishing all four crates and preserve the
@@ -26,26 +29,34 @@ Foreground Wi-Fi with broadcast discovery is the primary route. Developer USB
 remains an Android developer option. QR pairing and decryption stay experimental,
 with the desktop viewfinder off by default. Bonjour stays opt-in for development.
 
-## Beta 8 — macOS ARM64 distribution and installation
+## RC 1 — Feature freeze and acceptance
 
-- Build `aarch64-apple-darwin` for macOS 14+ and ship a precompiled
-  `.tar.gz` and `install.sh` through the same approval and audit process.
-  Default to `~/.local/bin/age-plugin-phone`. Keep the linker ad-hoc signature
-  without Developer ID or notarization. Check Gatekeeper and runtime dependencies
-  on an actual download without Rust or Xcode installed.
-- Test fresh setup and switching from a Cargo installation on Apple Silicon.
-  Confirm the original pairing and public stub still work. Exercise
-  [Secure Enclave key creation, reopening and use](adr/0025-macos-secure-enclave-m0.md)
-  with the packaged CLI and Lumekey on Android.
-- Verify Wi-Fi pairing and recovery. Check QR camera permissions, scanning
-  and cancellation with the viewfinder on and off. Test the packaged CLI
-  through `age` and Shine. Open retained files in all three formats and
-  verify independent recovery offline.
-- Investigate the intermittent macOS replay-store reopen failure in
-  `replaced_lock_and_missing_state_cannot_commit`. Lock contention can
-  reproduce the symptom. The cause of the [CI failure](https://github.com/biulight/age-plugin-phone/blob/6d88143bff0a5913057a55f279dd467377e44472/docs/protocol-v2-g3-acceptance-plan.md#macos-desktop-replay-store-observation)
-  is unknown. On recurrence, record the failing operation and OS error
-  without state contents. Verify that consumed responses stay rejected.
+Limit changes to fixes and documentation. Independently review changes
+since the protocol freeze affecting pairing, fresh authorization, device
+and request binding, durable replay consumption, identity selection,
+revocation and cleanup. Include installer integrity and release provenance.
+
+### Checks carried into RC 1
+
+These gaps were waived for Beta 8 only. Keep them open until verified on
+the relevant hardware. Both desktop archives, both installers, the signed
+APK and physical Mac acceptance remain required for feature freeze.
+Repeat the [device checks](#device-checks) on the exact RC packages.
+
+| Area | Evidence still needed |
+| --- | --- |
+| macOS distribution | Use a standard account on an Apple Silicon Mac running macOS 14 without Rust, Xcode or Command Line Tools. Test the versioned installer and manual download. Check runtime dependencies, browser quarantine, Archive Utility and first launch with Gatekeeper enabled. |
+| Secure Enclave | After a Mac reboot and unlock, reopen the original pairing and decrypt with the same keys and public stub. Keep this separate from restarting the CLI. |
+| Windows distribution | Check a real download with SmartScreen enabled and the interactive Windows PowerShell 5.1 installer with inbox PSReadLine 2.0.0. |
+| Android restart | Complete the [signed APK restart checks](../scripts/g3/android-restart.md), including Wi-Fi loss during verification. For each case require both phone-local rejections before expiry and a successful fresh request. |
+| Recovery without restart | Check that late callbacks cannot complete a replacement request. Distinguish verification timeout, delivery timeout, signed expiry and connection loss. Require no plaintext on failure and fresh approval on retry. |
+| Foreground Wi-Fi | Repeat the 30-minute and two-hour idle checks and foreground transitions. Check reconnects with unchanged and changed addresses, AP roaming, subnet changes and persistent discovery send/receive faults. Verify recovery with signed discovery and a new decryption. |
+| Developer USB and Shine | Check direct caller failures and retries over Wi-Fi and Developer USB. Exercise Shine text, file groups and Hybrid with progress off and on. Preserve output isolation and single-attempt behavior. |
+| Experimental QR | Check camera permission denial and recovery, pairing, scanning with the viewfinder off, visible and hidden, cancellation, expiry, response replay rejection and fresh retry. Record frame collection and successful decryption separately. |
+
+Follow the [recovery and feedback procedure](../scripts/p1/README.md#beta-7-recovery-and-feedback).
+Only the known missing retry instructions in Shine 2.14.2 remain a
+[Shine 3.x follow-up](#shine-3x-follow-up).
 
 ### Installer requirements
 
@@ -64,20 +75,9 @@ Support `AGE_PLUGIN_PHONE_VERSION` and `AGE_PLUGIN_PHONE_INSTALL_DIR`.
 - Leave keys, pairings and replay state untouched. Keep `setup`, installation
   of `age` and ADB, and phone updates separate.
 
-**Beta 8 acceptance** requires both desktop archives, both installers
-and the signed APK to pass their checks before feature freeze. The Mac
-package and physical Mac acceptance are required even with experimental support.
-
-## RC 1 — Feature freeze and acceptance
-
-Limit changes to fixes and documentation. Independently review changes
-since the protocol freeze affecting pairing, fresh authorization, device
-and request binding, durable replay consumption, identity selection,
-revocation and cleanup. Include installer integrity and release provenance.
-
 ### Device checks
 
-Test each desktop with Android using disposable data and the
+Test the Windows and Apple Silicon builds with Android using disposable data and the
 [exact candidate packages](release-signing.md#device-checks-by-release-scope).
 Both platforms require hardware key custody, fresh native verification
 for every unwrap and durable replay protection. Resolve security failures
@@ -92,6 +92,10 @@ before release.
 | Shine | Required | Verify the advertised scope |
 | Developer USB | Required | Verify the advertised scope |
 | QR pairing, decryption and response replay rejection | Experimental checks | Experimental checks |
+
+On Intel Macs with T2, build the matching source with `MACOSX_DEPLOYMENT_TARGET=14.0`.
+Check startup, Secure Enclave pairing, Wi-Fi decryption and independent recovery
+separately from the Apple Silicon package.
 
 Check both client pairs (`age` 1.3.1 with `rage` 0.12.1 and `age` 1.4.0 with
 `rage` 0.13.0). Record phone-assisted decryption, offline recovery and
@@ -144,6 +148,48 @@ Proceed directly to the final candidate if RC 1 passes.
 | Installers | `install.ps1`, `install.sh` |
 | Mobile | `age-plugin-phone-0.1.0-android-arm64.apk`, `android-signature-verification.txt` |
 | Integrity and audit | `SHA256SUMS.txt`, `release-evidence.json` |
+
+## Shipped in Beta 8
+
+The [GitHub prerelease](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8)
+and [four crates](https://github.com/biulight/age-plugin-phone/actions/runs/50474816055)
+share commit [`b510582`](https://github.com/biulight/age-plugin-phone/commit/b510582e3f2ea7b9d2f5da7d6c37ca5399fdaf98).
+All eight public downloads matched the [frozen candidate](https://github.com/biulight/age-plugin-phone/actions/runs/50462055323)
+byte for byte. All nine checksums matched, including both inner executables.
+Fresh Cargo installs on Linux and Apple Silicon each passed 12 independent
+recoveries and two expected rejections with age and rage.
+
+- **Desktop distribution.** The new macOS 14+ ARM64 tar.gz for Apple Silicon
+  uses a linker ad-hoc signature without Developer ID or notarization.
+  `install.sh` defaults to `~/.local/bin/age-plugin-phone`. Both installers
+  passed local download mapping tests for installation, upgrade and failure
+  handling. The Mac had developer tools installed. During the desktop upgrade,
+  age and Shine 2.14.2 text decryption used the verified binaries on both hosts.
+- **Upgrade and recovery.** Signed Android build 1004 replaced 1003 in place,
+  preserving the phone identity and both original pairings. The Windows PC and
+  Apple Silicon Mac each opened four retained and four new files over
+  Wi-Fi across all three formats. All 16 reads required separate approvals.
+  With the phone disconnected, age and rage each recovered all 16 files using
+  only the independent recovery identity.
+- **New Apple Silicon pairing.** The packaged CLI created a separate Wi-Fi pairing.
+  Two independent CLI processes reopened it and decrypted the same file with
+  separate phone approvals. A native hardware test created, reopened and
+  used distinct [Secure Enclave signing and selection keys](adr/0025-macos-secure-enclave-m0.md).
+- **Intel Mac with T2.** A post-release build from the published crate with
+  `MACOSX_DEPLOYMENT_TARGET=14.0` ran on macOS 15.7.7. A new pairing opened
+  four files across all three formats in separate processes with fresh
+  phone verification over Wi-Fi. Both age and rage recovered each file
+  with the phone offline. The default deployment target on this host caused
+  a `libswiftCore.dylib` load failure.
+- **Android restart.** After cancellation and after verification timeout,
+  the restarted app rejected four still-valid duplicate deliveries in total.
+  Each rejection was confirmed on the phone with no new prompt or response.
+  Both fresh recovery requests succeeded. Wi-Fi loss remains open for RC 1.
+- **Mac replay storage.** [Workspace and packaged core tests](https://github.com/biulight/age-plugin-phone/actions/runs/50460619429/job/155699164048)
+  passed under process contention and lock replacement. The cause of the
+  [earlier intermittent failure](https://github.com/biulight/age-plugin-phone/blob/6d88143bff0a5913057a55f279dd467377e44472/docs/protocol-v2-g3-acceptance-plan.md#macos-desktop-replay-store-observation)
+  remains unknown. If it recurs, record only the failing operation and OS
+  error and verify that consumed responses stay rejected.
 
 ## Shipped in Beta 7
 
@@ -207,7 +253,7 @@ See the [protocol](protocol.md) and [version guide](manual/reference/releases.md
 
 - Apply the [device checks](release-signing.md#device-checks-by-release-scope)
   to each additional platform, hardware family, caller and transport.
-  Expand Apple Silicon and OS coverage before offering full macOS support.
+  Expand test coverage across Mac models and macOS versions.
 - Extend multiple-phone and lifecycle testing across more StrongBox families.
   Check QR pairing, decryption and response replay on the intended devices.
 
@@ -228,8 +274,8 @@ separate from the Beta 6 Windows and Android results.
 
 Shine 2.14.2 is the final 2.x release. Defer the missing retry guidance
 until Shine 3.x development on `next` is complete. Keep the limitation
-visible in the [Beta 7 notes](releases/v0.1.0-beta.7.md). Continue the
-other Beta 7 checks without counting missing guidance as a pass.
+visible in the [Beta 8 notes](releases/v0.1.0-beta.8.md). Record the
+missing guidance separately when running the RC checks.
 
 With progress off, Shine 2.14.2 suppresses the phone plugin's final
 instructions for file groups and Hybrid over both Wi-Fi and Developer USB.

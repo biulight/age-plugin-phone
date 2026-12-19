@@ -73,7 +73,7 @@ ADB 与 Wi-Fi 提示不能组合。显式连接提示可能跳过自动发现，
 
 ### 安装脚本环境变量
 
-[Windows](../installation/windows.md#powershell-installer) 和 [macOS](../installation/macos.md#install-plugin) 安装脚本在运行前均读取以下可选变量：
+[Windows](../installation/windows.md#powershell-installer) 和 [macOS（Apple Silicon）](../installation/macos.md#install-plugin) 安装脚本在运行前均读取以下可选变量：
 
 | 变量 | 默认值 | 含义 |
 | --- | --- | --- |
