@@ -199,19 +199,36 @@ class CheckoutInputs(unittest.TestCase):
                         self.assertEqual(re.findall(rf'`{field}: ([^`]+)`', page), [value])
                 self.assertIn(f'`{apk}`', mac)
                 self.assertIn(f'v{version}', mac)
-                self.assertLess(mac.index('shasum -a 256 install.sh'), mac.index('sh ./install.sh'))
                 self.assertNotIn('Optional: verify the APK', windows + mac)
                 self.assertNotIn('可选：核对 APK', windows + mac)
-                self.assertIn(f"shasum -a 256 {candidate.payloads(version)['macos'][0]}", mac)
-                self.assertIn('shasum -a 256 age-plugin-phone\n', mac)
                 self.assertIn(f"release_version='{version}'".encode(), build.installer(version, 'install.sh'))
+                # Build numbers belong to the release notes and verification fields above.
+                # Check the upgrade path and version in the user-facing guides.
                 recovery = (root / 'guides/recovery.md').read_text(encoding='utf-8')
                 upgrade = recovery.partition('{#upgrade-in-place}')[2].partition('<details>')[0]
                 self.assertIn(f'`{version}`', upgrade)
+                for platform in ('windows', 'macos'):
+                    self.assertIn(f'(../installation/{platform}.md)', upgrade)
                 releases = (root / 'reference/releases.md').read_text(encoding='utf-8')
                 summary = releases.partition('{#beta-8}')[2].partition('## Beta 7')[0]
-                for section in (upgrade, summary):
-                    self.assertEqual(re.findall(r'`(\d+)`', section), [code, '1003'])
+                self.assertIn(f'(https://github.com/{gates.REPOSITORY}/releases/tag/v{version})', summary)
+                self.assertIn('(../guides/recovery.md#upgrade-in-place)', summary)
+
+    def test_macos_verification_precedes_use_in_both_manuals(self):
+        archive, installer = candidate.payloads(VERSION)['macos']
+        url = f'https://github.com/{gates.REPOSITORY}/releases/download/v{VERSION}/{installer}'
+        for root in MANUALS:
+            with self.subTest(manual=root):
+                text = (root / 'installation/macos.md').read_text(encoding='utf-8')
+                blocks = re.findall(r'^```sh\n(.*?)^```', text, re.M | re.S)
+                commands = [line for block in blocks for line in block.splitlines()]
+                # Each download must be checked before use. The archive is extracted
+                # into plugin/, so hash that copy before invoking the installed CLI.
+                steps = [f"curl -fsSL '{url}' -o {installer}", f'shasum -a 256 {installer}',
+                         f'sh ./{installer}', f'shasum -a 256 {archive}',
+                         f'tar -xzf {archive} -C plugin', f'shasum -a 256 plugin/{macos.CLI}',
+                         f'"$HOME/.local/bin/{macos.CLI}" --version']
+                self.assertEqual([line for line in commands if line in steps], steps)
 
     def test_beta7_publication_date(self):
         date = 'December 18, 2026'
