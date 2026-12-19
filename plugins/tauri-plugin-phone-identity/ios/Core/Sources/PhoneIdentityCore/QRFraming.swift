@@ -130,14 +130,25 @@ package final class QRReassembler {
 
     package init() {}
 
+    // Both camera input and the idle timer use the first accepted fragment's clock.
+    // The last millisecond of the existing acceptance window remains inclusive.
+    @discardableResult
+    package func checkDeadline(nowMilliseconds: Int64) throws -> Int64? {
+        guard !poisoned else { throw QRFramingError.poisoned }
+        guard let active else { return nil }
+        if nowMilliseconds < active.started { try poison(.clockRollback) }
+        let elapsed = nowMilliseconds - active.started
+        if elapsed > QRFraming.maximumAssemblyAgeMilliseconds { try poison(.timeout) }
+        return QRFraming.maximumAssemblyAgeMilliseconds - elapsed + 1
+    }
+
     package func push(_ encoded: String, nowMilliseconds: Int64) throws -> QRAssemblyStatus {
         guard !poisoned else { throw QRFramingError.poisoned }
         guard nowMilliseconds >= 0 else { throw QRFramingError.clockRollback }
         let frame = try QRFraming.decode(encoded)
         if active == nil { active = Active(frame: frame, started: nowMilliseconds) }
         guard let current = active else { throw QRFramingError.malformedFrame }
-        if nowMilliseconds < current.started { try poison(.clockRollback) }
-        if nowMilliseconds - current.started > QRFraming.maximumAssemblyAgeMilliseconds { try poison(.timeout) }
+        try checkDeadline(nowMilliseconds: nowMilliseconds)
         guard frame.transferId == current.transferId, frame.digest == current.digest,
               frame.count == current.count, frame.totalLength == current.totalLength else {
             throw QRFramingError.differentTransfer

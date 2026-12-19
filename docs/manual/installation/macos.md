@@ -5,21 +5,26 @@ sidebar_position: 2
 
 # Install on macOS
 
-Use an Apple Silicon Mac with Secure Enclave and macOS 14 or later. Review [support and prerequisites](../support.md) first.
+Use macOS 14 or later with Secure Enclave. Choose the installation method for your Mac.
 
 :::tip Upgrading an existing pairing?
 If you already paired an earlier beta, follow the [in-place upgrade steps](../guides/recovery.md#upgrade-in-place) before installing. Do not uninstall the phone app or clear its data; you do not need to run `setup` again.
 :::
 
-## Install the plugin {#install-plugin}
+- **Apple Silicon (M series)** — Use the [ARM64 package](#install-plugin) or [build from source](#build-from-source).
+- **Intel with the Apple T2 Security Chip** — [Build from source](#build-from-source). Beta 8 has no Intel binary and does not support Intel Macs without T2.
 
-All files below come from the [Beta 8 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8).
+See [tested configurations](../support.md) and [known limitations](../reference/releases.md#beta-8).
+
+## Prebuilt plugin for Apple Silicon {#install-plugin}
+
+Use a native ARM64 terminal for `install.sh`. Both the script and the archive come from the [Beta 8 release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8).
 
 Choose **one** method below. For either download, also save [`SHA256SUMS.txt`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/SHA256SUMS.txt) from the same release so you can verify file hashes before running or extracting.
 
 ### Install script (recommended)
 
-The prebuilt plugin needs no Rust, Xcode, or administrator access. In a new empty folder, download [`install.sh`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.sh) without running it:
+The script installs the prebuilt plugin without administrator access or a local build. Installation on a clean macOS 14 system without Rust, Xcode or Command Line Tools remains unverified. In a new empty folder, download [`install.sh`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.sh) without running it:
 
 ```sh
 curl -fsSL 'https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.sh' -o install.sh
@@ -67,65 +72,54 @@ shasum -a 256 plugin/age-plugin-phone
 After verification, move `plugin/age-plugin-phone` into a dedicated user-owned directory on `PATH` (such as `~/.local/bin`, keeping the filename `age-plugin-phone`), then continue to [Add to PATH and verify](#check-path).
 
 :::note Ad-hoc signature and macOS Gatekeeper
-The prebuilt plugin has an ad-hoc signature without a Developer ID or Apple notarization. `install.sh` downloads via `curl` without adding a browser quarantine attribute, whereas a browser-downloaded archive may be blocked by Gatekeeper. If macOS blocks the prebuilt plugin, **keep Gatekeeper enabled**, stop using that copy, and use [Build from source](#build-from-source) below instead.
+The prebuilt plugin has an ad-hoc signature without a Developer ID or Apple notarization. Gatekeeper behavior on a browser download remains unverified. If macOS blocks the plugin, **keep Gatekeeper enabled** and leave the quarantine attribute intact. Stop using that copy and keep your previous installation or [build from source](#build-from-source).
 :::
 
-### Add to PATH and verify {#check-path}
+## Build from source {#build-from-source}
 
-1. For the default install location, put `~/.local/bin` first in `PATH` and check whether any older copy or wrapper appears ahead of it (adapt the path if you installed elsewhere):
+Use this method on Intel Macs with T2. It also works on Apple Silicon. Install Rust 1.88+ and Xcode Command Line Tools with the macOS SDK and Swift compiler. Set the deployment target for this build so the Intel executable can load the system Swift runtime.
+
+```sh
+xcrun swiftc --version
+MACOSX_DEPLOYMENT_TARGET=14.0 cargo install age-plugin-phone --version '=0.1.0-beta.8' --locked
+```
+
+## Add to PATH and verify {#check-path}
+
+Run the commands for **one** installation method. Substitute your actual directory if you chose a custom location.
+
+**Apple Silicon package** (default script location)
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
 type -a age-plugin-phone
-```
-
-To make this persist across new Terminal windows in the default `zsh` shell, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` and reopen Terminal. If you previously installed Beta 7 via Cargo (`~/.cargo/bin`), ensure `~/.local/bin/age-plugin-phone` appears **first**—or run `cargo uninstall age-plugin-phone` to remove only the old executable (your pairing state stays untouched). If you use [**Shine**](../guides/applications.md) or another GUI app, restart it after changing `PATH` and check which copy it invokes (macOS GUI apps may inherit a different `PATH` than Terminal).
-
-2. Test the newly installed file directly by absolute path to confirm both its version (`0.1.0-beta.8`) and hardware capability report (adjust the path if you installed elsewhere):
-
-```sh
 "$HOME/.local/bin/age-plugin-phone" --version
 "$HOME/.local/bin/age-plugin-phone" status
 ```
 
-On an Apple Silicon Mac, `status` prints lines like:
+**Cargo source build** (Intel with T2 or Apple Silicon)
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH"
+type -a age-plugin-phone
+"$HOME/.cargo/bin/age-plugin-phone" --version
+"$HOME/.cargo/bin/age-plugin-phone" status
+```
+
+Confirm that `type -a` lists the intended copy first and `--version` reports `0.1.0-beta.8`. Keep other copies separate. To persist the change in zsh, add the corresponding `export PATH` line to `~/.zshrc` and reopen Terminal. Restart [Shine](../guides/applications.md) or any other caller and check which copy it uses. GUI apps may inherit a different `PATH`.
+
+In `status`, look for `desktop_arch: aarch64` on Apple Silicon or `desktop_arch: x86_64` on Intel. Both should report these fields.
 
 ```text
-status: common-transport-adb-alpha
-...
-desktop_os: macos
-desktop_arch: aarch64
-macos_support: experimental_acceptance_incomplete
 desktop_key_backend: cryptokit_secure_enclave_dual_p256
 secure_enclave_usability: unverified_no_key_operation_performed
 ```
 
-:::note Check the CLI version
-The `alpha` label (`common-transport-adb-alpha`) in `status` is historical. This read-only check does not create keys or open the camera, so `unverified_no_key_operation_performed` and `experimental_acceptance_incomplete` are expected. Secure Enclave operations are verified during `setup`. Rely on `age-plugin-phone --version` (`0.1.0-beta.8`) for the CLI version.
-:::
+The released Beta 8 CLI predates the Intel tests. Its `macos_support` label reflects that earlier assessment. Use `--version` to identify the release, even if `status` shows `common-transport-adb-alpha`.
 
-<details>
-<summary>Command not found or wrong version?</summary>
+The read-only check creates no keys. A new pairing tests Secure Enclave during `setup`. For an existing pairing, verify it by decrypting a test file.
 
-Re-run `type -a age-plugin-phone` in a fresh Terminal window and confirm no older copy (such as `~/.cargo/bin/age-plugin-phone`) appears ahead of `~/.local/bin/age-plugin-phone`. Keep all pairing data intact. See [Troubleshooting](../troubleshooting.md#plugin-not-found).
-
-</details>
-
-### Build from source {#build-from-source}
-
-<details>
-<summary>Build from source (Cargo)</summary>
-
-Cargo installs into `~/.cargo/bin` by default. This route requires Rust 1.88+ and Xcode Command Line Tools with the macOS SDK and Swift compiler:
-
-```sh
-xcrun swiftc --version
-cargo install age-plugin-phone --version '=0.1.0-beta.8' --locked
-```
-
-Make sure `~/.cargo/bin` is on the `PATH` inherited by `age` and reopen Terminal after changing `PATH`.
-
-</details>
+If the command is missing, the version is wrong or Swift fails to load, see [Troubleshooting](../troubleshooting.md#plugin-not-found).
 
 ## Prepare Android and age
 

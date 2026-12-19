@@ -5,15 +5,19 @@ decryption. Encrypt files offline on your computer and approve each decryption
 with fresh biometric verification on your phone, keeping the long-term
 decryption key off the desktop.
 
-> **Limited technical beta:** Use disposable or synthetic data only, together
-> with an independently verified recovery recipient. Do not use this beta to
-> protect real secrets.
+> **Release candidate 0.1.0-rc.1.** Use disposable or synthetic data with an
+> independently verified recovery recipient. Do not protect real secrets
+> with this prerelease.
 
 ## User manual and companion phone app
 
 This crate installs only the **desktop plugin** (`age-plugin-phone`). You also
 need the matching **signed Android ARM64 APK** from the
 [GitHub Releases page](https://github.com/biulight/age-plugin-phone/releases).
+Check the versioned notes for RC 1 and the original signing certificate
+before installing Android build 1005. If upgrading, verify independent
+recovery with the phone offline, then update the desktop plugin first.
+Keep the original pairing and public stub. Each unwrap needs fresh approval.
 
 - User manual: [English](https://biulight.github.io/age-plugin-phone/) ·
   [简体中文](https://biulight.github.io/age-plugin-phone/zh-Hans/)
@@ -30,17 +34,24 @@ need the matching **signed Android ARM64 APK** from the
   [Windows installation guide](https://biulight.github.io/age-plugin-phone/installation/windows)
   to check SHA-256 against `SHA256SUMS.txt` for the files you use, including
   the extracted EXE. Checksums rely on a trusted Release. Keep SmartScreen enabled.
-- **macOS (experimental):** macOS 14+ on Apple Silicon with Secure Enclave.
-  For Beta 8, check the matching Release for the ARM64 tar.gz and `install.sh`.
-  Verify the archive and inner executable against `SHA256SUMS.txt`. The linker
-  ad-hoc signature has no Developer ID or notarization. Keep Gatekeeper enabled.
-  Building from
-  source requires Rust 1.88+ and Xcode Command Line Tools (`xcrun swiftc`); the
-  Swift bridge is bundled in this crate. No mobile build tools or Developer ID
-  certificate are needed. Broader macOS hardware/OS combinations remain
-  unverified.
-- **Other platforms:** No supported hardware-key desktop setup path in this
-  beta; no software-key fallback is provided on Windows or macOS.
+- **macOS:** macOS 14 or later with Secure Enclave. See the
+  [macOS installation guide](https://biulight.github.io/age-plugin-phone/installation/macos).
+  - **Apple Silicon** supports source builds and the prebuilt ARM64 tar.gz.
+    Use the matching release’s `install.sh` or download the archive manually.
+    Verify the archive and inner executable against `SHA256SUMS.txt`. The
+    ad-hoc signature has no Developer ID or notarization. Keep Gatekeeper enabled.
+  - **Intel Macs with the Apple T2 Security Chip** require a source build.
+    Set `MACOSX_DEPLOYMENT_TARGET=14.0` when running `cargo install` so the
+    executable can load the system Swift runtime.
+  - Source builds require Rust 1.88+ and Xcode Command Line Tools
+    (`xcrun swiftc`). The Swift bridge is bundled. No mobile build tools
+    or Developer ID certificate are needed.
+- Other desktop platforms have no supported hardware-key setup path in RC 1.
+  Windows and macOS provide no software-key fallback.
+
+Use foreground Wi-Fi for daily testing. Developer USB is an Android developer
+option and QR remains experimental. Keep `phone` as the default recipient.
+The plugin also reads `p256tag` and `p256tagv2` with compatible phone versions.
 
 Windows and macOS do not guarantee detection of older valid desktop replay
 snapshots; never restore replay files from an older backup.

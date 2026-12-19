@@ -1,4 +1,4 @@
-//! Explicit native acceptance using synthetic pairing metadata, never a real phone peer.
+//! Read-only status and explicit native setup checks, never a real phone peer.
 #![cfg(target_os = "macos")]
 
 use std::{
@@ -15,6 +15,26 @@ use age_plugin_phone_core::{protocol::P256Signer, recipient::Recipient};
 use age_plugin_phone_platform_storage::macos::Directory;
 use p256::{SecretKey, ecdsa::SigningKey, elliptic_curve::sec1::ToEncodedPoint as _};
 use rand_core::{OsRng, RngCore as _};
+
+#[test]
+fn status_reports_beta_without_claiming_hardware_verification() {
+    let output = Command::new(env!("CARGO_BIN_EXE_age-plugin-phone"))
+        .arg("status")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let report = String::from_utf8(output.stdout).unwrap();
+    let mut support = report
+        .lines()
+        .filter_map(|line| line.strip_prefix("macos_support: "));
+    assert_eq!(support.next(), Some("beta"));
+    assert_eq!(support.next(), None);
+    assert!(
+        report
+            .lines()
+            .any(|line| line == "secure_enclave_usability: unverified_no_key_operation_performed")
+    );
+}
 
 #[test]
 #[ignore = "requires real Secure Enclave; creates isolated synthetic setup state, no phone pairing"]

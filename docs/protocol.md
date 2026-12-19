@@ -29,7 +29,7 @@ session. A retry requires a fresh exchange and re-verification of the complete t
 The public desktop identity stub contains only public identity and pairing metadata, with no private
 keys or filesystem paths. Separate desktop state provides access to distinct signing and selection
 keys, private locators, and response-replay state; Windows keys remain non-exportable in the TPM.
-The experimental macOS implementation uses separate Secure Enclave roles and stores hardware-wrapped
+The macOS implementation uses separate Secure Enclave roles and stores hardware-wrapped
 references rather than software private keys. Local reference deletion is not irreversible key
 destruction. Windows and macOS do not guarantee freshness after an older valid desktop
 replay snapshot is restored; see the [common boundary](threat-model.md#desktop-replay-persistence-and-restore-boundary). Session binding, durable consumption

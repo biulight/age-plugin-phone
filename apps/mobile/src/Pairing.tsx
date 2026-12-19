@@ -2,7 +2,7 @@ import { t, type Message } from "./i18n";
 import { useRef, useState } from "react";
 import { CircleCheck, Laptop, QrCode, Usb, Wifi } from "lucide-react";
 import { Art, Fingerprint, Heading, Row } from "./components";
-import { phone, type PairMethod, type PhonePairingReport } from "./phone-identity/api";
+import { phone, type PairMethod, type PairTheme, type PhonePairingReport } from "./phone-identity/api";
 import type { Phone } from "./phone-identity/usePhone";
 import { useAndroidBack, type Navigation } from "./navigation";
 
@@ -36,7 +36,8 @@ export function pairingFailureKey(category: string | null): Message {
   switch (category) {
     case "user_cancelled": return "pairCancelled";
     case "lifecycle_cancelled": case "left_foreground": return "pairBackground";
-    case "timeout": case "pairing_timeout": case "confirmation_timeout": case "expired": return "pairTimeout";
+    case "scan_timeout": case "qr_timeout": case "timeout":
+    case "pairing_timeout": case "confirmation_timeout": case "expired": return "pairTimeout";
     case "usb_transport_failed": return "usbFailed";
     case "wifi_transport_failure": case "wifi_transport_failed": return "wifiFailed";
     case "camera_permission_denied": return "cameraDenied";
@@ -46,7 +47,7 @@ export function pairingFailureKey(category: string | null): Message {
   }
 }
 
-export function Pairing({ method, model, nav }: { method: PairMethod; model: Phone; nav: Navigation }) {
+export function Pairing({ method, theme, model, nav }: { method: PairMethod; theme: PairTheme; model: Phone; nav: Navigation }) {
   const route = routes[method];
   const wifi = method === "pair_phone_wifi";
   const qr = method === "pair_phone";
@@ -64,7 +65,7 @@ export function Pairing({ method, model, nav }: { method: PairMethod; model: Pho
       setCancelling(false);
       setMessage(undefined);
       try {
-        const result = await phone.pair(method, id);
+        const result = await phone.pair(method, id, theme);
         if (result.paired) setSaved(result);
         else setMessage(pairingFailureKey(result.errorCategory));
       } finally {

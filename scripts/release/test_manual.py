@@ -1,6 +1,7 @@
 """Offline checks for the published examples. Never execute commands from Markdown."""
 import contextlib
 from itertools import groupby
+import json
 from pathlib import Path, PurePosixPath
 import re
 import shlex
@@ -10,6 +11,47 @@ import candidate
 
 ROOT = Path(__file__).resolve().parents[2]
 MANUALS = (ROOT / 'docs/manual', ROOT / 'website/i18n/zh-Hans/docusaurus-plugin-content-docs/current')
+
+
+def release_order(version):
+    channel = candidate.channel(version)
+    return ('beta', 'rc', 'stable').index(channel), int(version.rsplit('.', 1)[1])
+
+
+def manual_release(data, workspace_version, workspace_code):
+    # The protected build can be ahead of the public downloads during acceptance.
+    record = json.loads(data, object_pairs_hook=candidate.unique_object)
+    candidate.require(isinstance(record, dict) and set(record) == {'version', 'version_code'},
+                      'manual-release-fields')
+    version, code = record['version'], record['version_code']
+    candidate.require(type(code) is int and code > 0, 'manual-release-code')
+    candidate.require(release_order(version) <= release_order(workspace_version)
+                      and candidate.requires_macos(version), 'manual-release-version')
+    candidate.require(code == workspace_code if version == workspace_version else code < workspace_code,
+                      'manual-release-code-mismatch')
+    return version, code
+
+
+class ManualRelease(unittest.TestCase):
+    def test_candidate_can_advance_before_publication(self):
+        for public, workspace in [('0.1.0-beta.8', '0.1.0-beta.10'), ('0.1.0-beta.8', '0.1.0-rc.1'),
+                                  ('0.1.0-rc.1', '0.1.0-rc.2'), ('0.1.0-rc.2', '0.1.0')]:
+            with self.subTest(public=public, workspace=workspace):
+                data = json.dumps(dict(version=public, version_code=1004))
+                self.assertEqual(manual_release(data, workspace, 1005), (public, 1004))
+                updated = json.dumps(dict(version=workspace, version_code=1005))
+                self.assertEqual(manual_release(updated, workspace, 1005), (workspace, 1005))
+
+    def test_invalid_public_record(self):
+        for data in ['{}', '{"version":"0.1.0-rc.1","version_code":1005,"version_code":1005}',
+                     '{"version":"0.1.0-rc.1","version_code":1005,"extra":1}']:
+            with self.subTest(data=data), self.assertRaises(candidate.Stop):
+                manual_release(data, '0.1.0-rc.1', 1005)
+        for version, code in [('0.1.0', 1004), ('0.1.0-rc.2', 1004), ('0.1.0-rc.01', 1004),
+                              ('0.1.0-beta.7', 1003), ('0.1.0-beta.8', True), ('0.1.0-beta.8', 0),
+                              ('0.1.0-beta.8', 1005), ('0.1.0-rc.1', 1004)]:
+            with self.subTest(version=version, code=code), self.assertRaises(candidate.Stop):
+                manual_release(json.dumps(dict(version=version, version_code=code)), '0.1.0-rc.1', 1005)
 
 
 def commands(text):
@@ -34,8 +76,10 @@ class Manual(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with contextlib.chdir(ROOT):
-            cls.version = candidate.manifest_version()
-            cls.code = candidate.android_code()
+            cls.version, cls.code = manual_release((ROOT / 'docs/manual-release.json').read_bytes(),
+                                                   candidate.manifest_version(), candidate.android_code())
+            if not (ROOT / f'docs/releases/v{cls.version}.md').is_file():
+                raise AssertionError('Missing published release notes')
         cls.files = candidate.payloads(cls.version)
         cls.base = f'https://github.com/{candidate.REPOSITORY}/releases'
 
@@ -48,6 +92,10 @@ class Manual(unittest.TestCase):
                     assets = (*self.files[platform], *self.files['android'], candidate.SUMS)
                     urls = set(re.findall(r"""https?://[^\s'"`()]+/releases/download/[^\s'"`()]+""", text))
                     self.assertEqual(urls, {f'{self.base}/download/v{self.version}/{name}' for name in assets})
+                    tags = set(re.findall(r'https://[^\s)]+/releases/tag/[^\s)]+', text))
+                    self.assertEqual(tags, {f'{self.base}/tag/v{self.version}'})
+                    cargo = re.findall(r"""cargo install age-plugin-phone --version ['"]?=([^\s'"]+)""", text)
+                    self.assertEqual(set(cargo), {self.version})
                     for key, expected in [('release_version', self.version), ('version_code', str(self.code)),
                                           ('signature_verification', 'passed')]:
                         self.assertEqual(set(re.findall(rf'\b{key}:\s*([\w.-]+)', text)), {expected}, key)

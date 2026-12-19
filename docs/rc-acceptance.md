@@ -1,0 +1,324 @@
+# RC and final acceptance
+
+**Freeze preparation only.** All eight [carried checks](roadmap.md#checks-carried-into-rc-1)
+are open for RC 1. [Beta 8](roadmap.md#shipped-in-beta-8) shipped at `b510582`.
+The support update at `be11146` and native pairing changes at `b9adb61`
+followed that tag. Neither is covered by the Beta 8 device results.
+No Beta waiver carries forward.
+
+## Decisions and owners
+
+| Decision | Who verifies it | Required evidence |
+| --- | --- | --- |
+| Stop feature work | Maintainer | Fixes, regression tests, acceptance tooling and documentation only. Keep the [target scope](roadmap.md#target-scope-for-v010). No new platforms, routes or protocol capabilities. |
+| Assemble a candidate | Independent reviewer and release operator | Complete the [source review](#source-review), resolve blockers and recheck fixes. Prepare matching versions and exact internal dependencies, a new Android build number, versioned notes and package guides. Follow the [protected build procedure](release-signing.md#candidate-dispatch-device-checks-and-publication) through assembly only. |
+| Confirm feature freeze and approve RC publication | Device owners, independent evidence reviewer and publication approver | Match the frozen inventory, both archives, both installers and signed APK. Complete physical Mac, upgrade, lifecycle and A1–A8 checks on that build. Reconcile every required observation before approving promotion. RC stays a prerelease. |
+| Approve v0.1.0 | Maintainer and publication approver | Resolve RC blockers. Confirm supported devices and uses, independent recovery, security maintenance, reporting and deprecation policy. Repeat **all** build, review of changes, device and promised direct upgrade checks using the final commit and final packages. Only stable may become latest. |
+
+After each public promotion complete the [public download and registry checks](#after-publication).
+Keep Beta and RC use limited to disposable or synthetic data with independent recovery.
+The freeze does not authorize production use. Before stable publication, document the
+[desktop snapshot restore limit](threat-model.md#desktop-replay-persistence-and-restore-boundary)
+and align SECURITY, README, crate READMEs and package guides with verified claims.
+Review proposed changes for both manual locales separately. Keep the public
+pin and manuals unchanged until the [post-publication checks](#after-publication) pass.
+
+## Source review
+
+The [preparation review](independent-rc1-review-2026-12-19.md) records
+the implementation baseline and follow-up. Review any subsequent changes
+through the protected release commit before signing.
+
+An independent reviewer records the full target SHA, changed paths, affected callers,
+tests and observations, exclusions and disposition of each finding. Compare the
+[frozen v2 implementation](protocol-v2-freeze-preparation.md) at
+`41dd48d79bd7497f72ac1e7e3d63ffe97d4462d1` through the proposed source.
+Check the accepted specification and eleven fixtures against the freeze manifest.
+Review the additive tag revision separately. Then inspect the delta since Beta 8,
+including fixes made during review. Reconcile the reviewed tree with protected
+`main` before signing. Earlier review, CI or this plan cannot sign off a new tree.
+
+Before assembly, review the implementation, run automated regressions and
+identify the outstanding owner checks in each row. After assembly, complete
+those checks on the frozen packages, including Android pairing and lifecycle
+tests, before approving promotion. Keep these two decisions separate.
+
+| ID | Review boundary | Required regression evidence |
+| --- | --- | --- |
+| R1 | Desktop pairing and native Android/iOS confirmation | Verify both signed messages, offer and full transcript before confirmation. Reject mismatch, duplicate commit, stale session, timeout and failed persistence. Run the UI checks below. |
+| R2 | Hardware custody and fresh authorization | Separate non-exportable roles. Each unwrap requires its own StrongBox agreement and matching native biometric operation or fresh iOS LAContext. No reuse after lifecycle loss or fallback to software. |
+| R3 | Core and native envelope processing | Enforce version, suite, canonical structure, paired device and identity, request digest, nonce, one-time session, signature and expiry. Reject wrong-device, malformed and late responses. |
+| R4 | Native stores, desktop replay and platform storage | Consume durably before phone verification and before desktop key release. Cancellation and failure retain consumption. Test reopen, missing/corrupt/full state, contention, replacement failure and clock uncertainty. Never initialize uncertain state as empty. |
+| R5 | Desktop identity selection and recipient parsers | At identity-v1 ignore unknown stanzas, reject malformed supported ones before private work. Check ordered misses, ambiguous tags, duplicate pairings, tag precedence and no second private attempt after selection. |
+| R6 | Hardware roles, revocation, setup and cleanup journals | Verify resource ownership, exact target, interrupted cleanup, shared paths and unaffected peers. Exercise the [lifecycle cases](#lifecycle-and-selection). |
+| R7 | Wi-Fi, Developer USB, QR and feedback | A route never authorizes unwrap. Check a single selected session, bounded deadlines, operation ownership, cancellation, resource release and no fallback after sending. |
+| R8 | Installers, packaging and publication | Check version pinning, failure preservation, script rendering, signer continuity, protected jobs, CI and preflight attempts, artifact provenance, promotion and registry recovery. |
+
+### Native pairing regression
+
+Run the TS bridge and presentation tests, Android `PairingViewsDeviceTest`
+and iOS `PairingConfirmationTests` explicitly. Record which suites actually
+ran. JVM and Swift Core unit tests alone do not execute the native UI suites.
+Use an isolated test environment for instrumentation. Repeat Android owner
+checks on the unmodified signed candidate. iOS is internal development only.
+
+- Exercise Wi-Fi and Android USB dialogs and full-screen QR pairing in both
+  languages and themes. Check long untrusted names, large fonts and narrow screens.
+  The WebView can supply a theme hint. Only native controls can confirm.
+- Compare all 64 hex digits on both devices before confirming either end.
+  Test mismatch in fixtures and cancel on any real discrepancy. Check the grouped
+  display, the five-minute deadline including a delayed tap, double taps, back,
+  dismissal, backgrounding, lock, retry and stale callbacks. An interrupted
+  confirmation cannot commit or overwrite another attempt.
+- On Android resize and fold during multi-frame QR display. If only the last
+  frame fits, confirmation stays disabled and cancel remains available. Enlarge
+  and recheck the full sequence. Retest unwrap display through the shared QR view.
+- On iOS interrupt presentation, cover and uncover the page, change foreground
+  scene and retry. Require a single completion and dismissal of the stale page
+  without closing its replacement. During scanning, take a partial multi-frame
+  sequence out of view. Check timeout after the 30-second assembly window
+  without another frame and retry with a new sequence.
+
+## Candidate and evidence
+
+Use a clean checkout. Verify protected main, one full successful CI attempt and
+the most recent matching [first-attempt registry preflight](crates-io-release.md#dispatch-a-preflight).
+Check the new Android versionCode against **all** prior signed builds, including
+acceptance-only builds. Verify separate signing and promotion approvals.
+Use `acceptance_only=false`. Download the intact frozen Actions ZIP by ID and
+compare its digest and the evidence digest with the trusted assembly summary.
+
+Substitute the exact version without the leading `v` for `V` (initially
+`0.1.0-rc.1`). Require exactly these eight files for each candidate.
+
+- `age-plugin-phone-V-windows-x64.zip`, `age-plugin-phone-V-darwin-arm64.tar.gz`,
+  `install.ps1` and `install.sh`.
+- `age-plugin-phone-V-android-arm64.apk` and `android-signature-verification.txt`.
+- `release-evidence.json` (schema 2) and `SHA256SUMS.txt` with exactly nine
+  entries covering the other seven assets and both inner executables.
+
+Verify the [build records](../scripts/release/README.md#freeze-and-verify),
+source IDs, sizes and hashes. Inspect both archives before use. Verify the
+non-debug ARM64 APK with apksigner, package ID, version, build and single
+certificate against the pin and installed signer. A receipt alone is insufficient.
+
+Keep one private record per candidate with full SHA, CI and build runs and attempts,
+source and frozen IDs, outer and evidence SHA-256, payload and inner hashes,
+APK signer and installed build. Keep promotion retries distinct from the build attempt.
+For each case record its ID, anonymous host and phone, OS, client and version,
+route, sample, start and duration, expected result, tool outcome, owner observation
+and review decision. Keep failed runs. Never record keys, plaintext, protocol or
+QR contents, recovery material, private paths, device serials or raw diagnostics.
+
+| Result | Meaning |
+| --- | --- |
+| PASS | All required machine checks and owner observations match this candidate. |
+| FAIL | An observed result violates a requirement. Stop and investigate. |
+| BLOCKED | Equipment, valid timing, direct upgrade source or reliable observation is missing. Keep open. |
+| N/A | Outside the declared scope, with reason, such as an Intel prebuilt installer. |
+
+A missing, failed or blocked required row prevents approval. Keep optional coverage
+separate and limit claims to verified devices. Never combine attempts or use an
+Android-only build. A rebuild restarts acceptance. A publish-only retry may retain
+evidence for identical frozen bytes under the [interrupted publication rules](release-signing.md#interrupted-publication).
+
+## Platform and upgrade matrix
+
+Use the same signed Android ARM64 candidate with StrongBox and strong biometrics.
+Reserve test devices and old installations **before** updating either endpoint.
+
+| Host | Install and custody | Required scope |
+| --- | --- | --- |
+| Windows 11+ x64 | Unsigned ZIP, install.ps1, TPM 2.0 and Microsoft Platform Crypto Provider | Fresh pairing, upgrades, all sample rows, Wi-Fi, restart driver, direct callers, Shine, Developer USB and experimental QR. |
+| Apple Silicon macOS 14+ | ARM64 tar.gz, install.sh and separate source check, Secure Enclave | Fresh pairing, upgrades, all sample rows, Wi-Fi, reboot, failure and replay checks, experimental QR. Run Shine and Developer USB for the advertised scope. Plan the full caller matrix. |
+| Intel T2 macOS 14+ | Matching locked source only with `MACOSX_DEPLOYMENT_TARGET=14.0` | Record toolchain, x86_64 binary digest, startup, Secure Enclave pairing and reopen, Wi-Fi reads across formats and independent recovery. Check retained pairings for promised upgrades. Keep results separate from ARM64. |
+
+For each promised direct path reserve a separate starting state on the intended
+hardware. Check Beta 6, 7 and 8 directly to RC 1. For final, repeat from each
+and from every later published prerelease. A sequence of incremental upgrades
+cannot prove a direct path. Preserve Beta 4/5 format access and list tested paths.
+Beta 3 supports the frozen baseline, with `p256tagv2` requiring Beta 4 or later
+on both devices. For Beta 2 and earlier document recovery and re-encryption
+without an automatic migration promise.
+
+### Samples and order
+
+Prepare a distinct retained and new sample per row, host and upgrade origin.
+Record the writer and version. Exercise both writers for interoperability.
+Use unarmored synthetic files with exactly one phone-related stanza and one
+independent classic X25519 recovery recipient. Keep the recovery key separate
+from both endpoints' hardware and all reports. Check [stanza and digest](../scripts/p1/README.md#upgrade-samples)
+before each read. Never regenerate a retained sample or mix phone and tag in it.
+
+| Row | age / rage | Required stanza |
+| --- | --- | --- |
+| P13 | 1.3.1 / 0.12.1 | `phone-p256-v2` |
+| P14 | 1.4.0 / 0.13.0 | `phone-p256-v2` |
+| T1 | 1.3.1 / 0.12.1 | `p256tag` |
+| T2 | 1.4.0 / 0.13.0 | `p256tagv2` |
+
+1. On each original pairing record the identity and device list match, privately
+   compare the full fingerprint and record stub, ciphertext and original digests.
+   Read retained samples with the phone and independently offline. Stop on failure.
+2. Upgrade each desktop first. Skip setup. Check version, status, unchanged stub,
+   live age and Shine image paths and hashes. Read retained files with the old
+   phone app before updating a phone shared by the desktops.
+3. Update Android in place with the verified APK. Check the installed bytes,
+   About version, original identity, devices, full fingerprints and unchanged stubs.
+   Stop on signer conflict or identity change. Never downgrade, uninstall, clear
+   data, restore replay snapshots or re-pair to pass an upgrade.
+4. Create the new samples. For every retained and new file record age and rage
+   phone-assisted reads separately with only the original stub and fresh native
+   verification each time. Disconnect the phone and run each client again with
+   only the independent recovery identity. Use new output paths and require
+   successful exit and byte equality. Offline recovery cannot establish phone
+   support. Record actual caller integration separately.
+5. Use separate disposable pairings for fresh setup and lifecycle checks. Keep
+   the original upgrade control intact throughout.
+
+### Lifecycle and selection
+
+Use distinct phone identities for wrong-phone and multi-phone checks. A second
+pairing to the same phone key also matches its tag. An ordinary miss must not
+prompt. With a miss followed by a match, only the matching identity may prompt.
+For paired v2 stanzas in one identity-v1 invocation, a valid match among
+opened identities still works if another locator is unavailable. Without
+a match, report the state error instead of an ordinary miss. A client that
+invokes the plugin separately for each identity can stop at that first error.
+Once selected, cancellation or failure must end the attempt. Test distinct-key
+ambiguity and same-key ordering separately. Aim for a second StrongBox family.
+If unavailable, qualify only the tested family and retain the multi-phone checks.
+
+On disposable targets cancel revocation and verify continued access. Confirm
+revocation natively, check denial, reject cleanup with a one-digit mismatch,
+then clean only the exact target and verify the control pairing. Use dedicated
+hardware or disposable identities for invalidation and replacement with explicit
+owner confirmation. Recover and re-encrypt old paired phone files independently.
+A newly confirmed pairing to the same surviving phone identity may read old tag
+files. Never assume revocation erases existing ciphertext or plaintext.
+
+For identity deletion use a separate disposable identity. Verify the full
+public recipient, affected pairing count, retained ciphertext warning and
+explicit recovery acknowledgement in the native dialog in both languages.
+Cancel and background the dialog separately and verify the identity remains.
+Check narrow screens and large fonts. Require a new native confirmation for
+deletion. Check pending cleanup separately, including cancellation. An
+unreadable pairing list must not appear as zero affected pairings.
+
+## Eight carried checks
+
+Run A1–A8 on each frozen candidate. Keep subcases separate. Use synthetic data.
+Historical results below guide retesting and confer no pass. When equipment is
+missing, mark the exact row BLOCKED and continue independent work.
+
+### A1 and A3. Desktop distribution
+
+Beta 8 used a Mac with Xcode and local download mapping. Neither establishes
+clean first launch. Run [offline installer tests](../scripts/release/README.md#freeze-and-verify)
+and map downloads to the unchanged frozen files before publication. Separately
+download the frozen candidate through a browser. Record actual provenance marks
+on the inner archive and program. If the outer ZIP loses these marks, obtain a
+real browser transfer of the exact archive through an approved private channel.
+Local copies cannot close the download checks.
+
+- **A1** — Apple Silicon macOS 14, standard account without Rust, Xcode or CLT.
+  Check runtime dependencies, quarantine, Archive Utility, Gatekeeper and first
+  launch. Check the linker ad-hoc signature and script installation. No Developer
+  ID or notarization is claimed. Never remove quarantine or lower protections.
+- **A3** — Windows 11 x64 standard account with SmartScreen enabled. Record
+  the browser download and first launch outcome. Run the interactive installer
+  in fresh Windows PowerShell 5.1 with inbox PSReadLine 2.0.0 and separately
+  PowerShell 7. Keep execution policy intact.
+
+For both hosts test manual and scripted fresh install, repeat, upgrade,
+version and directory overrides, path conflicts including Cargo or wrappers,
+bad or duplicate checksums, interrupted download and failed replacement.
+Check the archive before extraction and executable before replacement.
+On failure preserve the working copy and configuration. Neither installer
+changes PATH, pairing, keys or replay state. Verify the actual running program
+and digest through age and Shine separately. Block on a required path that
+cannot work under normal protections.
+
+### A2. Secure Enclave
+
+Beta 8 verified key roles and separate CLI processes. Run native role checks
+on the candidate commit. On physical Apple Silicon reboot macOS, unlock,
+reopen the same pairing and decrypt retained data using the original stub
+and both hardware roles with fresh phone verification. Check independent
+recovery. Record Intel T2 separately. Process restart and status alone are
+insufficient. Recheck Mac replay contention and lock replacement in workspace
+and packaged core tests. If the intermittent failure recurs retain only the
+operation and OS error, and verify consumption survives. Stop on uncertainty.
+
+### A4. Signed Android process restart
+
+Beta 8 covered cancellation and verification timeout. Beta 7 also covered
+Wi-Fi loss. Run [all three restart cases](../scripts/g3/android-restart.md)
+on one frozen candidate from Windows. Use the offline driver fixtures and JVM
+tests first. Require three distinct reports, matching request fingerprints,
+exit 1 with empty stdout, changed PID and unchanged boot count. For each
+still-valid request require **two** phone-local rejections, original and fresh
+outer ID, before expiry without a prompt, response or replaced result, then
+a successful fresh approval. Review six observations and three recoveries.
+Loss of focus during the Wi-Fi interruption invalidates that case.
+
+### A5 and A6. Recovery and foreground Wi-Fi
+
+Beta 7 checked same-address recovery and both idle intervals. Supplement clock,
+listener ownership and fault fixtures with the [live recovery procedure](../scripts/p1/README.md#beta-7-recovery-and-feedback).
+
+- **A5** — Keep the process alive on Wi-Fi and Developer USB. Distinguish cancel,
+  verification timeout, delivery timeout, signed expiry and disconnect. Test
+  replacement requests with late callbacks, both languages, countdowns and invalid
+  input. No stale completion, changed result on unverified input or plaintext on
+  failure. Require new verification on retry. Only the desktop confirms decryption.
+- **A6** — Measure separate uninterrupted 30-minute and two-hour idle periods,
+  foreground transitions, reconnect at the same and a changed address, AP roaming,
+  subnet change and persistent discovery receive and send failures separately.
+  Withdraw readiness during persistent faults. Only passive listening may restart.
+  After each recovery require signed discovery without overrides and fresh decryption.
+
+### A7. Developer USB and Shine
+
+Beta 8 checked text invocation during upgrade. Run the
+[offline feedback fixture and physical matrix](../scripts/p1/README.md#beta-7-recovery-and-feedback).
+For direct age, Shine 2.14.2 text, file groups and Hybrid, cross Wi-Fi and
+Developer USB with progress off and on (16 combinations per full host).
+Record success, direct failure and fresh retry separately. Check USB device
+selection, wake, cable loss, pre-existing reverse rules and exact cleanup.
+Require byte-identical success, empty failure output, no dependent command
+on failure, no backend change and only one attempt.
+
+Only the [known Shine 2.14.2 missing retry instructions](roadmap.md#shine-3x-follow-up)
+for file groups and Hybrid with progress off on both routes are deferred to
+Shine 3.x. Record each omission, including offline exit 3. Preserve default
+progress settings. Additional missing feedback or any failed safety check blocks.
+
+### A8. Experimental QR
+
+Earlier folded-screen Windows checks, Mac receive tests and internal iPhone
+results cover different combinations. Run scanner, framing and window fixtures,
+then test both desktop packages with Android cameras and actual callers. Deny and
+restore permission, pair, decrypt with preview off (default), visible and hidden,
+check small screens and window closure before fingerprint input. Exercise Escape,
+close, cancellation, natural expiry, previously used response rejection and fresh
+retry. Distinguish detection, complete assembly, authenticated response handling
+and byte-identical decryption. Keep QR experimental even after these checks.
+
+## After publication
+
+Approve only the reviewed frozen artifact. Check the annotated tag, provenance,
+public inventory and digests. Before crates publication repeat both real manual
+and scripted download paths from the versioned Release on clean hosts with
+protections enabled. On failure stop downstream publication and follow the
+[recovery procedure](release-signing.md#interrupted-publication). Never move
+a public tag or replace public assets.
+
+[Publish and verify all four crates](crates-io-release.md#normal-publication)
+from the same commit and check fresh installs, including Intel T2 source use.
+For stable also verify both `releases/latest/download/` installer URLs from
+clean environments. Only then [advance both public manuals](documentation-maintenance.md#publication).
+
+If published RC 1 exposes a blocker, fix it, add regression coverage and
+repeat acceptance on RC 2. Add no new features. If RC 1 passes, proceed
+directly to a separate final candidate. Never promote RC results to final.

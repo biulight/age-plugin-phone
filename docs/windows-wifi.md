@@ -7,6 +7,8 @@
 
 Keep Lumekey in the foreground on the same reachable IPv4 subnet. For a new pairing,
 tap **Add computer → Wi-Fi pairing → Start waiting** before starting desktop `setup`.
+Compare all 64 pairing fingerprint characters on both screens before confirming
+either end. Cancel if they differ. Discovery alone cannot confirm a pairing.
 With an existing pairing, turn on **Wi-Fi auto-listen** and wait for **Ready for requests**.
 
 After cancellation, timeout or disconnection, check **Last request**, wait for readiness
@@ -16,7 +18,9 @@ If verification timed out, verify the new request promptly. If delivery timed
 out, check both connections first. Switching networks can interrupt verification
 even when the phone keeps the same address. A closed stream alone cannot tell
 the computer that you cancelled. Shine 2.14.2 can hide retry instructions for
-file groups and Hybrid when progress is off.
+file groups and Hybrid when progress is off. This also applies to Developer USB.
+If an attempt fails, start a fresh request after correcting the problem.
+Never use a previous approval or restore old replay files.
 
 ## Check and configure discovery replies
 

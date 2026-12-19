@@ -408,7 +408,7 @@ fn cold_start_on_the_same_address_needs_a_new_reply_after_ptr_loss() {
                 Err(Failure::Incomplete)
             }
         );
-        assert!(s.sent[0].bytes != s.sent[1].bytes);
+        assert!(!s.sent[0].bytes.eq(&s.sent[1].bytes));
     }
 }
 

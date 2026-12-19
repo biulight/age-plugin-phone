@@ -1,7 +1,9 @@
-# Windows Beta quick start
+<a name="windows-beta-quick-start"></a>
 
-Use disposable data and an independent recovery identity. Read the versioned notes
-in this ZIP for compatibility and upgrade instructions. The online manual covers
+# Windows RC 1 quick start
+
+Use disposable data and an independent recovery identity. Read
+`v0.1.0-rc.1.md` in this ZIP before updating either device. The online manual covers
 published releases. [English](https://biulight.github.io/age-plugin-phone/installation/windows)
 · [简体中文](https://biulight.github.io/age-plugin-phone/zh-Hans/installation/windows)
 
@@ -16,20 +18,21 @@ published releases. [English](https://biulight.github.io/age-plugin-phone/instal
    updating either device** if a check fails.
 3. Update the desktop first using the instructions below. Reconnect the
    phone and test the original pairing with the old app before installing
-   the verified APK in place. Stop on a signer conflict. Never uninstall
-   or clear app data.
+   the verified RC 1 APK (build **1005**) in place. Stop on a signer conflict.
+   Never uninstall, clear app data or restore old replay files.
 4. Compare the original identity and full fingerprint. Stop on any change.
    Skip pairing and repeat both decryption checks with retained and new files.
 
 ## Prerequisites
 
-Use Windows 11 x64 with TPM 2.0, age and a phone with
-StrongBox P-256 and strong biometrics. From Beta 7 the Windows EXE is unsigned.
-SmartScreen may warn on first use. Check the ZIP and matching APK against
-`SHA256SUMS.txt`, then verify the extracted `age-plugin-phone.exe` against
-its own entry. Compare the APK signer with `android-signature-verification.txt`
-and the installed app before updating. Keep SmartScreen enabled. SHA-256
-checks rely on the integrity of the Release and its checksum list.
+Use Windows 11+ x64 with TPM 2.0, age and an ARM64 Android phone with
+StrongBox P-256 and strong biometrics. The Windows EXE is unsigned.
+Keep SmartScreen enabled. Check the ZIP before extraction, then check
+`age-plugin-phone.exe` before use against its own entry in `SHA256SUMS.txt`.
+Verify the APK and `android-signature-verification.txt` against the same
+list. Check for one signer matching the receipt and the installed app before
+updating. Stop on a missing, duplicate or mismatched entry. SHA-256 checks
+rely on the integrity of the Release and its checksum list.
 
 Alternatively, verify and review the separate `install.ps1` asset before
 running it in Windows PowerShell 5.1 or PowerShell 7. It installs just the EXE
@@ -47,8 +50,8 @@ Get-Command age-plugin-phone -All
 
 Stop if the first result of any lookup is missing, a wrapper, or a different
 file. Resolve the conflict and repeat the checks. Replace the example below
-with the absolute path of the verified EXE. Confirm the version matches
-the release notes and the platform checks report support.
+with the absolute path of the verified EXE. Confirm the version is
+`age-plugin-phone 0.1.0-rc.1` and the platform checks report support.
 
 ```powershell
 $pluginExe = 'C:\Tools\age-plugin-phone\age-plugin-phone.exe'

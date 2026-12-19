@@ -41,6 +41,43 @@ curl() {
 '''
 
 
+class VersionResolution(unittest.TestCase):
+    """Exercise the actual installer through URL selection, with no package or network."""
+
+    def test_invalid_versions_and_latest(self):
+        latest = f'https://api.github.com/repos/{candidate.REPOSITORY}/releases/latest'
+        base = f'https://github.com/{candidate.REPOSITORY}/releases/download/v0.1.0'
+        for version in ('0.1.0-beta.8', '0.1.0-rc.1', '0.1.0'):
+            with self.subTest(version=version), tempfile.TemporaryDirectory(dir='/private/tmp') as home:
+                assets = Path(home) / 'assets'
+                assets.mkdir()
+                (assets / 'install.sh').write_bytes(build.installer(version, 'install.sh'))
+                requests = Path(home) / 'requests'
+
+                def rejected(value):
+                    result = subprocess.run(['/bin/sh', '-c', HOST], cwd=home, text=True, capture_output=True,
+                                            timeout=30, env=dict(HOME=home, EXPECTED='0.1.0',
+                                                                 AGE_PLUGIN_PHONE_VERSION=value))
+                    self.assertNotEqual(result.returncode, 0)
+                    return result.stderr
+
+                for invalid in ('0.1.0-beta.7', '0.1.0-rc.0', '0.1.0-beta.08', '../bad', '0.1.0\n'):
+                    rejected(invalid)
+                self.assertFalse(requests.exists())
+                receipt = assets / 'latest.json'
+                for draft, pre, tag in ((True, False, 'v0.1.0'), (False, True, 'v0.1.0'),
+                                        (False, False, 'v0.1.0-rc.1')):
+                    receipt.write_text(json.dumps(dict(draft=draft, prerelease=pre, tag_name=tag)))
+                    rejected('latest')
+                self.assertEqual(requests.read_text().splitlines(), [latest] * 3)
+                # A valid latest must pin both downloads to stable. Stop at the missing archive.
+                receipt.write_text(json.dumps(dict(draft=False, prerelease=False, tag_name='v0.1.0')))
+                (assets / candidate.SUMS).write_bytes(b'')
+                self.assertIn('Could not download archive.gz', rejected('latest'))
+                self.assertEqual(requests.read_text().splitlines(), [latest] * 4 + [
+                    f'{base}/{candidate.SUMS}', f'{base}/age-plugin-phone-0.1.0-darwin-arm64.tar.gz'])
+
+
 class Installer(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -297,17 +334,12 @@ class Installer(unittest.TestCase):
         self.assertIn('Executable version mismatch', failure)
         self.assertEqual(self.target.read_bytes(), b'old')
 
-    def test_invalid_versions_and_latest(self):
-        for version in ('0.1.0-beta.7', '0.1.0-rc.0', '0.1.0-beta.08', '../bad', '0.1.0\n'):
-            self.install(False, AGE_PLUGIN_PHONE_VERSION=version)
-        self.assertFalse((self.home / 'requests').exists())
-        for draft, pre, tag in ((True, False, 'v0.1.0'), (False, True, 'v0.1.0'),
-                                (False, False, 'v' + self.version), (False, False, 'v0.1.0')):
-            (self.assets / 'latest.json').write_text(json.dumps(dict(draft=draft, prerelease=pre, tag_name=tag)))
-            self.install(False, AGE_PLUGIN_PHONE_VERSION='latest')
-        requests = (self.home / 'requests').read_text().splitlines()
-        self.assertEqual(len(requests), 5)
-        self.assertTrue(requests[-1].endswith('/v0.1.0/SHA256SUMS.txt'))
+    def test_latest_installs_the_stable_binary(self):
+        if self.version != '0.1.0':
+            self.skipTest('requires the actual stable binary')
+        (self.assets / 'latest.json').write_text(json.dumps(dict(draft=False, prerelease=False, tag_name='v0.1.0')))
+        self.install(AGE_PLUGIN_PHONE_VERSION='latest')
+        self.assertEqual(self.target.read_bytes(), self.binary)
 
     def test_directories_links_and_concurrency(self):
         self.install(False, CARGO_INSTALL_ROOT=str(self.home / 'managed'),

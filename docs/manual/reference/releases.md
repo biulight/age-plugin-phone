@@ -9,11 +9,11 @@ Use only disposable or synthetic data. Check the [official releases](https://git
 
 ## Beta 8 {#beta-8}
 
-[Beta 8](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8) stays compatible with Beta 3–7 for in-place upgrades and keeps all three recipient formats (`phone`, `p256tag`, and `p256tagv2`).
+[Beta 8](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8) was released on December 19, 2026. The matching [desktop CLI is on crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.8). You can upgrade in place from Beta 3–7 and keep using all three recipient formats (`phone`, `p256tag`, and `p256tagv2`).
 
-- **Prebuilt macOS Apple Silicon package and installer**: adds a [macOS archive and shell installer](../installation/macos.md#install-plugin) so Apple Silicon Mac users no longer need Rust or Xcode unless building from source. The installer verifies the archive, executable hash, and signature before replacing the plugin and keeps Cargo installations separate.
+- **macOS installation** — Apple Silicon users can install the [prebuilt ARM64 plugin](../installation/macos.md#install-plugin) with `install.sh` or by hand. The script verifies the archive, executable hash and signature before replacement and keeps Cargo installations separate. Intel Macs with T2 require a [source build](../installation/macos.md#build-from-source).
 - **Unified release checksums**: ships one `SHA256SUMS.txt` covering the macOS archive, Windows ZIP, both installers, both inner executables, and the signed Android APK.
-- **In-place upgrade from Beta 3–7**: [upgrade the desktop plugin first](../guides/recovery.md#upgrade-in-place), then install the Beta 8 Android APK over the existing app without re-pairing. macOS users moving from an earlier Cargo build to `install.sh` should verify `PATH` precedence or uninstall the old Cargo copy.
+- **In-place upgrade from Beta 3–7**: [upgrade the desktop plugin first](../guides/recovery.md#upgrade-in-place), then install the Beta 8 Android APK over the existing app without re-pairing. Apple Silicon users moving from an earlier Cargo build to `install.sh` should verify `PATH` precedence or uninstall the old Cargo copy.
 
 ## Beta 7 {#beta-7}
 
@@ -28,7 +28,7 @@ Use only disposable or synthetic data. Check the [official releases](https://git
 
 - Every decryption requires fresh native phone verification. No cached authorization or unattended mode exists.
 - Windows beta executables are not commercially code-signed yet; keep SmartScreen enabled.
-- macOS support is verified on recorded Apple Silicon hardware only. Intel/T2 Macs, other OS versions, and GUI callers remain unverified.
+- On macOS, [testing](../support.md) covered the Apple Silicon package and a source build on an Intel Mac with T2. A clean macOS 14 installation without developer tools, Gatekeeper behavior after a browser download and GUI callers remain unverified.
 - Wi-Fi is foreground-only. Bluetooth (BLE) is unavailable. Physical testing for QR/tag and multi-phone setups remains incomplete.
 - If Wi-Fi drops during verification or Lumekey restarts, the old prompt does not automatically reappear—always start a new decryption request from your computer.
 - Windows and macOS do not guarantee detection of older valid desktop replay snapshots. Never restore replay state from backups as recovery.

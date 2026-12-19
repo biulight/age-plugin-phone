@@ -90,7 +90,7 @@ function App() {
       case "created": return <Created model={model} nav={nav} />;
       case "add": return <AddDevice model={model} nav={nav} />;
       default: return "pair" in page
-        ? <Pairing model={model} nav={nav} method={page.pair} />
+        ? <Pairing theme={isDark ? "dark" : "light"} model={model} nav={nav} method={page.pair} />
         : <DeviceDetail model={model} nav={nav} handle={page.detail} />;
     }
   }

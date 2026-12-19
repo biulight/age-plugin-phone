@@ -54,10 +54,10 @@ export function headline(
 
 // Only failures before a verified request need a scanner notice. Once a request
 // exists, native runtime feedback owns the outcome and retry instructions.
-export function scanNotice(result: PhoneUnwrapReport): "" | { scanError: true } {
+export function scanNotice(result: PhoneUnwrapReport): "" | { scanError: "cameraDenied" | "qrFailed" } {
   if (result.requestFingerprint || result.authenticated || result.errorCategory === "user_cancelled"
     || result.errorCategory === "lifecycle_cancelled") return "";
-  return { scanError: true };
+  return { scanError: result.errorCategory === "camera_permission_denied" ? "cameraDenied" : "qrFailed" };
 }
 
 const outcomes = {

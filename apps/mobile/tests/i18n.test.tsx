@@ -28,6 +28,18 @@ test("the initial WebView locale respects script before region and falls back to
   for (const tag of ["zh-Hant-CN", "zh-TW", "zh-HK", "fr-FR", "invalid_tag"]) expect(fallbackLocale(tag)).toBe("en");
 });
 
+test("pairing distinguishes QR timeouts, interrupted scans and explicit cancellation", async () => {
+  for (const locale of ["en", "zh-CN"]) {
+    await i18n.changeLanguage(locale);
+    for (const code of ["scan_timeout", "qr_timeout", "timeout", "pairing_timeout"]) {
+      expect(t(pairingFailureKey(code))).toBe(t("pairTimeout"));
+    }
+    expect(t(pairingFailureKey("lifecycle_cancelled"))).toBe(t("pairBackground"));
+    expect(t(pairingFailureKey("user_cancelled"))).toBe(t("pairCancelled"));
+    expect(t(pairingFailureKey("wifi_transport_failure"))).toBe(t("wifiFailed"));
+  }
+});
+
 test("changing language refreshes status and retry guidance without changing the native result", async () => {
   const runtime: PhoneRuntimeStatus = {
     revision: 1, currentRequest: null,

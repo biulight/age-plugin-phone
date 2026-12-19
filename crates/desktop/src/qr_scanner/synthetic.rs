@@ -123,7 +123,8 @@ fn compare(chunk: usize, side: i32, tilts: &[i32]) -> [Counts; 2] {
             let mut pixels = camera_image(frame.as_str(), side, tilt);
             for (path, (scan, count)) in scans.iter_mut().zip(&mut counts).enumerate() {
                 let mut observe = |text: &str| {
-                    assert!(text == frame.as_str());
+                    // Never include decoded QR data in assertion diagnostics.
+                    assert!(text.eq(frame.as_str()));
                     count.frames += 1;
                     scan.push(text, index as u64 * 250)
                 };
@@ -140,7 +141,7 @@ fn compare(chunk: usize, side: i32, tilts: &[i32]) -> [Counts; 2] {
                     scan_pixels(WIDTH, HEIGHT, &mut pixels, observe).unwrap().1
                 };
                 let Some(bytes) = complete else { continue };
-                assert!(response == *bytes);
+                assert!(response.as_slice().eq(bytes.as_slice()));
                 count.complete += 1;
                 let signed = SignedUnwrapResponse::decode(&bytes).unwrap();
                 let mut replay = ReplayGuard::default();
@@ -168,7 +169,8 @@ fn recovers_a_response_with_contrast_compressed_near_white() {
     for pixel in &mut pixels {
         *pixel = 232 + *pixel / 11;
     }
-    assert!(decode_grids(WIDTH as usize, HEIGHT as usize, &pixels).is_empty());
+    let detected = decode_grids(WIDTH as usize, HEIGHT as usize, &pixels).len();
+    assert_eq!(detected, 0);
     assert!(detect_response(WIDTH, HEIGHT, &pixels).is_none());
     let mut scan = ScanSession::new(0, DEFAULT_SCAN_TIMEOUT);
     let (_, complete) = scan_pixels(WIDTH, HEIGHT, &mut pixels, |text| scan.push(text, 1)).unwrap();
@@ -193,7 +195,7 @@ fn malformed_neighbor_does_not_hide_a_low_contrast_response() {
     }
     let original = decode_grids(WIDTH as usize, HEIGHT as usize, &pixels);
     assert_eq!(original.len(), 1);
-    assert!(original[0].as_str() == "age-phone:qr1:invalid");
+    assert!(original[0].as_str().eq("age-phone:qr1:invalid"));
     let expanded: Vec<_> = pixels.iter().copied().map(highlight_contrast).collect();
     assert!(
         detect_response(WIDTH, HEIGHT, &expanded)

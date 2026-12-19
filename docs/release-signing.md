@@ -61,7 +61,7 @@ plugin. It leaves `age`, Shine, ADB, phone updates and `setup` to the user.
 Manual installation from the [portable ZIP](windows-beta-quickstart.md)
 remains available.
 
-Once Beta 8 has shipped, the fixed-version entry point is
+For example, the published Beta 8 entry point is
 
 ```powershell
 irm -UseBasicParsing https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.ps1 | iex
@@ -122,8 +122,8 @@ establish which file another process launched.
 
 ## macOS installer
 
-Use the [Mac installation guide](manual/installation/macos.md). Once Beta 8
-ships, the fixed script URL is
+Use the [Mac installation guide](manual/installation/macos.md). The published
+Beta 8 script URL is
 `https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.sh`.
 Use `https://github.com/biulight/age-plugin-phone/releases/latest/download/install.sh`
 only after stable publication. Verify and inspect a saved copy before running
@@ -205,6 +205,11 @@ certificate and the certificate on a Play-delivered APK are identical.
 
 ## Device checks by release scope
 
+For RC and stable use the [acceptance plan](rc-acceptance.md). Complete
+the [independent review](rc-acceptance.md#source-review) before signing.
+Keep the [public manual version](documentation-maintenance.md#publication)
+on the last verified publication during candidate preparation.
+
 For maintenance releases, verify the exact candidate artifacts together using disposable data.
 Check the affected paths, including installation or in-place upgrade, preservation of
 the pairing, decryption of retained and new files, cancellation with no output,
@@ -231,7 +236,54 @@ claims. Test each advertised integration through that caller. Limit release note
 the verified scope and document user-facing restrictions. See the
 [roadmap](roadmap.md#before-expanding-support) for wider rollout criteria.
 
+### RC and stable checklist
+
+**RC 1 environment branch restriction resolved on December 19, 2026.**
+Independent readback confirmed that `alpha-release` and
+`alpha-release-publish` each allow exactly one branch named `main` and
+no tags. The existing reviewer and approval settings were preserved.
+The environment rules match the branch name. GitHub protects `main`, and
+the [binary workflow](../.github/workflows/alpha-release.yml) checks both
+`refs/heads/main` and `github.ref_protected` before signing or promotion.
+
+This configuration review did not run a deployment or approve signing.
+Before each dispatch, recheck both allowlists, reviewer rules, branch
+protection and the workflow guard. Record the results privately and stop
+if any check fails. All other release and device checks still apply.
+
+The [RC 1 notes](releases/v0.1.0-rc.1.md) and manifests specify
+`0.1.0-rc.1` and Android RC 1 build `1005`. On December 19, 2026 the
+39 visible binary workflow runs referenced 37 distinct commits. The
+highest explicit versionCode in those manifests was Beta 8 build `1004`
+([run 50462055323](https://github.com/biulight/age-plugin-phone/actions/runs/50462055323)).
+This is a source check only. Before signing, reconcile all previous signed
+versions, including Android-only acceptance builds, and the intended
+installed versions. Stop on conflict. The workflow floor alone cannot
+prove a number is unused. Keep the original single pinned certificate.
+
+Use the exact RC 1 installers from the frozen inventory for prepublication
+checks. After promotion verify both scripts and archives at
+`releases/download/v0.1.0-rc.1/` before proceeding to crates. Keep
+`latest` reserved for stable. Leave both public manual locales on their
+[published version](manual-release.json) until the public checks pass.
+
+1. Reserve the [direct upgrade starting states](rc-acceptance.md#platform-and-upgrade-matrix)
+   for RC and final separately. Check the original pairings, old files and
+   independent recovery before upgrading either endpoint.
+2. Assemble and verify [one frozen inventory](rc-acceptance.md#candidate-and-evidence)
+   for the exact protected commit. Record each manual and scripted install
+   independently, including clean first launch and failure preservation.
+3. Complete the [sample sequence](rc-acceptance.md#samples-and-order),
+   [lifecycle tests](rc-acceptance.md#lifecycle-and-selection) and
+   [all eight carried checks](rc-acceptance.md#eight-carried-checks).
+   Review owner observations and machine evidence together before promotion.
+4. Follow the [post-publication checks](rc-acceptance.md#after-publication)
+   in order. A new build requires fresh device acceptance, including for final.
+
 ### Beta 8 candidate checklist
+
+Historical procedure for Beta 8 only. See the [recorded results](roadmap.md#shipped-in-beta-8)
+for what was completed. The waiver expired with that prerelease.
 
 Prepare the [versioned notes](releases/v0.1.0-beta.8.md), rendered installers
 and eight-file inventory from the same checkout. Before signing, check build
@@ -368,6 +420,7 @@ published releases.
    ZIP, tar.gz, both scripts and signed APK **together** on hardware. Record
    SHA, run, build attempt, artifact ID, digests and device observations
    separately. Never approve with missing [device checks](#device-checks-by-release-scope).
+   For RC and stable require the [full checklist](#rc-and-stable-checklist).
 5. Approve `alpha-release-publish` only for that frozen candidate. The job
    checks out the same commit, verifies the original and current CI, build
    attempts, source IDs and frozen contents, and verifies the APK again.

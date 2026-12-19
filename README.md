@@ -5,15 +5,20 @@ your phone with **Lumekey** while keeping the long-term decryption key off
 your computer. It works with standard `age` clients and compatible applications without relying on
 any third-party service.
 
-> **Limited technical beta (`0.1.0-beta.7`, December 18, 2026):** Use synthetic
-> or disposable data only, and always include an independently verified recovery
-> recipient when encrypting. Do not use this beta to protect real secrets.
+> **Prerelease testing only.** Use synthetic or disposable data and always
+> include an independently verified recovery recipient when encrypting.
+> Do not use Beta or RC builds to protect real secrets.
+
+This checkout prepares [RC 1](docs/releases/v0.1.0-rc.1.md). It includes
+updated native pairing and identity deletion dialogs, clearer QR feedback
+and the [RC acceptance plan](docs/rc-acceptance.md). The public download
+links below remain on Beta 8 while the candidate awaits verification.
 
 ## How it works
 
-1. **Pair once:** Pair your computer (Windows 11 x64 with TPM 2.0, or
-   experimental Apple Silicon macOS) with an Android phone that supports
-   StrongBox hardware keys.
+1. **Pair once:** Pair your computer with an Android phone that supports
+   StrongBox. Use Windows 11 x64 with TPM 2.0 or macOS 14+ with Secure Enclave
+   (Apple Silicon or Intel with the Apple T2 Security Chip).
 2. **Encrypt offline:** Encrypt files on your computer with `age` even when your
    phone is disconnected.
 3. **Approve each decryption:** When decrypting with `age -d -i <identity-stub>`,
@@ -32,20 +37,23 @@ any third-party service.
   [Upgrade, revoke, and recover](https://biulight.github.io/age-plugin-phone/guides/recovery) ·
   [Versions and known limitations](https://biulight.github.io/age-plugin-phone/reference/releases)
 - **Downloads:**
-  [Beta 7 release packages (Windows x64 ZIP & Android ARM64 APK)](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7) ·
-  [Desktop CLI on crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.7)
+  [Beta 8 packages and installers](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8) ·
+  [Desktop CLI on crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.8) ·
+  [Installation and upgrade notes](docs/releases/v0.1.0-beta.8.md)
 
-**Preparing Beta 8.** The [Beta 8 notes](docs/releases/v0.1.0-beta.8.md)
-cover the experimental Apple Silicon tar.gz, Shell installer and upgrade
-from Beta 7. Use those instructions only with the matching
-published [GitHub Release](https://github.com/biulight/age-plugin-phone/releases).
-The repository's `install.ps1` and `install.sh` are build templates.
+Beta 8 ships an unsigned Windows x64 ZIP, an Apple Silicon ARM64 tar.gz
+and a signed Android ARM64 APK. Use the release's `install.ps1` on Windows
+or `install.sh` on Apple Silicon. The repository scripts are build templates.
+Verify downloads against the release's `SHA256SUMS.txt`.
 
-**Platform boundaries:** Beta 7 provides an unsigned Windows x64 ZIP with an optional installer,
-Windows/macOS source installation, and a signed Android ARM64 APK. macOS remains
-experimental, iOS has no public distribution, Linux desktop hardware setup is
-unsupported, and BLE is not implemented. Published packages do not certify every
-hardware combination.
+On Intel Macs with T2, [build from source](https://biulight.github.io/age-plugin-phone/installation/macos#build-from-source)
+with `MACOSX_DEPLOYMENT_TARGET=14.0`. There is no Intel binary in the release.
+
+The Mac binary has an ad-hoc signature without Developer ID or Apple
+notarization. Keep Gatekeeper and SmartScreen enabled. See the
+[tested configurations and limits](https://biulight.github.io/age-plugin-phone/support).
+iOS has no public distribution, Linux desktop hardware setup is unsupported,
+and BLE is unavailable.
 
 **Upgrading an existing pairing?** [Verify recovery and update in place](https://biulight.github.io/age-plugin-phone/guides/recovery).
 Update `age-plugin-phone` first, then install the signed APK over the existing app.
@@ -56,7 +64,10 @@ and `p256tagv2` files.
 For [foreground Wi-Fi](https://biulight.github.io/age-plugin-phone/guides/transports), keep Lumekey open
 with **Wi-Fi auto-listen** enabled. After cancellation, timeout or a lost
 connection, wait for **Ready for requests** and retry on the computer.
-Each attempt needs fresh verification.
+Each attempt needs fresh verification. Developer USB is an Android developer
+option. QR remains experimental with the desktop preview off by default.
+Shine 2.14.2 can hide retry guidance for file groups and Hybrid when progress
+is off. Check the desktop result and Lumekey's **Last request** before retrying.
 
 Windows ZIPs built from this checkout include the versioned release notes,
 [setup instructions](docs/windows-beta-quickstart.md), and

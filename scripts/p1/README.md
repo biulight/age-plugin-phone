@@ -1,6 +1,10 @@
 # Windows and Android device checks
 
 Use PowerShell 7.2+ and the EXE and APK from the same release candidate.
+For RC and stable use the [full acceptance matrix](../../docs/rc-acceptance.md).
+This minimal harness covers only part of it. It requires a distinct valid
+nonmatching stub for Beta, RC and stable. Test the Windows PowerShell 5.1
+installer separately from this PowerShell 7 harness.
 From Beta 7, verify the unsigned Windows EXE against the frozen candidate and
 check the Android signature and installed APK. Run the separate
 [Android restart checks](../g3/android-restart.md) for all three interruption cases.
@@ -16,8 +20,8 @@ $parameters = @{
     ExpectedApkSha256 = '<64 lowercase hex from verified APK evidence>'
     Commit = '<candidate commit>'
     WorkflowRun = '<workflow run>'
-    WorkflowAttempt = '<workflow attempt>'
-    Version = '<candidate version>'
+    WorkflowAttempt = '<build attempt, independent of promotion retries>'
+    Version = '<exact version without v, for example 0.1.0-rc.1>'
     IdentityStub = '<absolute matching public stub>'
     NonmatchingIdentityStub = '<absolute valid nonmatching public stub>'
     RecipientMode = 'phone'
@@ -44,7 +48,7 @@ for the manual checks outside this script.
 ## Upgrade samples
 
 The minimal harness creates fresh disposable files. Its result cannot cover
-the [retained files from Beta 6](../../docs/release-signing.md#prepare-independent-upgrade-samples).
+the [retained files for each direct upgrade](../../docs/rc-acceptance.md#samples-and-order).
 Use the following read-only check from the repository root with Python 3.11+
 on each unarmored synthetic file. Use the exact format from the matrix.
 
@@ -66,6 +70,11 @@ decryption. Never pass a key or stub to this tool. Complete each phone
 and recovery read separately. Keep all private material and outputs local.
 
 ## Beta 7 recovery and feedback
+
+Repeat this procedure on each RC and final candidate for A5–A7. Verify
+the actual plugin path locally. Record its match result and digest, client versions and owner observations
+per host. Use the frozen packages for live runs. Keep the offline fixture
+results separate. A failed or incomplete live case blocks approval.
 
 Check Wi-Fi after 30 minutes and two hours idle, repeated foreground transitions,
 same-network reconnects with unchanged and changed addresses, AP roaming and

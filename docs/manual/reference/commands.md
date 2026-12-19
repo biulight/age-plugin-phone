@@ -73,7 +73,7 @@ For multiple Android devices, set `$env:AGE_PLUGIN_PHONE_ADB_SERIAL = "SERIAL"` 
 
 ### Installer environment variables
 
-Both the [Windows](../installation/windows.md#powershell-installer) and [macOS](../installation/macos.md#install-plugin) install scripts read these optional variables before running:
+Both the [Windows](../installation/windows.md#powershell-installer) and [macOS (Apple Silicon)](../installation/macos.md#install-plugin) install scripts read these optional variables before running:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |

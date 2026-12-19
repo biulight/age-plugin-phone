@@ -283,7 +283,8 @@ try {
                 throw 'Successful orchestration missed required rows.'
             }
         } elseif ($report.status -ne 'failed' -or $state.Unwraps -gt 2) { throw 'Failed run retried or lost its failure report.' }
-        if ($report.schema_version -ne 2 -or $report.recipient_mode -cne $RecipientMode -or $report.multi_identity -ne $WithNonmatch) {
+        if ($report.schema_version -ne 2 -or $report.version -cne $Version -or
+            $report.recipient_mode -cne $RecipientMode -or $report.multi_identity -ne $WithNonmatch) {
             throw 'Report scope mismatch.'
         }
         if ($FailureMode -ne 'passed' -and (@($report.rows | Where-Object result -eq 'not-run').Count -eq 0 -or
@@ -307,7 +308,15 @@ try {
         'invalid-stub', 'same-recipient', 'wrong-matching-recipient', 'wrong-negative-reason', 'negative-stdout', 'positive-stdout', 'recovery-stdout')) {
         Test-Orchestration $failure
     }
-    foreach ($version in @('0.1.0', '0.1.0-rc.1', '0.1.0-beta.0', '0.1.0-beta.2-extra', '0.1.0-BETA.2')) {
+    foreach ($version in @('0.1.0-rc.1', '0.1.0-rc.12', '0.1.0')) {
+        Test-Orchestration 'passed' $version 'phone'
+        Test-Orchestration 'passed' $version 'tag'
+        Test-Orchestration 'wrong-version' $version
+        Test-Orchestration 'passed' $version 'phone' $false 'requires a nonmatching'
+    }
+    foreach ($version in @('0.1.0-beta.0', '0.1.0-beta.2-extra', '0.1.0-BETA.2',
+        '0.1.0-rc.0', '0.1.0-rc.01', '0.1.0-rc.１', '0.1.0-RC.1', '0.1.0-rc.1+build',
+        '0.1.1-rc.1', '0.1.1', 'v0.1.0', "0.1.0-rc.1`n")) {
         Test-Orchestration 'passed' $version 'phone' $true 'invalid candidate provenance'
     }
     Test-Orchestration 'passed' '0.1.0-beta.2' 'phone' $false 'requires a nonmatching'

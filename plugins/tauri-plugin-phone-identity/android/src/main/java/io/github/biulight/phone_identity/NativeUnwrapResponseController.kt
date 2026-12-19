@@ -2,14 +2,11 @@ package io.github.biulight.phone_identity
 
 import android.app.Activity
 import android.app.Dialog
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
@@ -92,17 +89,8 @@ internal class NativeUnwrapResponseController(
         })
         root.addView(Button(activity).apply {
             layoutParams = actionLayout()
-            val received = language.text("Desktop received response", "电脑已收到响应")
-            val tooSmall = language.text("Enlarge window for QR", "请放大窗口以显示二维码")
-            text = tooSmall
-            isEnabled = false
-            qr.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                val fits = qr.fits()
-                if (isEnabled != fits) {
-                    isEnabled = fits
-                    text = if (fits) received else tooSmall
-                }
-            }
+            text = language.text("Desktop received response", "电脑已收到响应")
+            qr.bindAction(this)
             setOnClickListener { complete() }
         })
         root.addView(Button(activity).apply {
@@ -159,23 +147,5 @@ internal class NativeUnwrapResponseController(
 
     companion object {
         private const val FRAME_INTERVAL_MS = 250L
-    }
-}
-
-private class ResponseQrView(activity: Activity, var sequence: ResponseQrSequence?) : View(activity) {
-    private val black = Paint(0).apply { color = Color.BLACK }
-    var frameIndex = 0
-        set(value) {
-            field = value
-            invalidate()
-        }
-
-    fun fits() = sequence?.fits(width, height) == true
-
-    override fun onDraw(canvas: Canvas) {
-        val matrix = sequence?.symbol(frameIndex, width, height) ?: return
-        drawResponseQr(matrix, width, height) { left, top, right, bottom ->
-            canvas.drawRect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat(), black)
-        }
     }
 }

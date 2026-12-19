@@ -10,6 +10,7 @@ import WebKit
 
 private struct PairingArgs: Decodable {
     let attemptId: String?
+    let theme: PairingTheme?
 }
 
 final class PhoneIdentityPlugin: Plugin {
@@ -21,6 +22,9 @@ final class PhoneIdentityPlugin: Plugin {
     private var operationActive = false
     private var confirmation = NativeConfirmation()
     private weak var confirmationAlert: UIAlertController?
+    private weak var pairingView: PairingConfirmationViewController?
+    // A scanner result can still be in the crypto queue when the scene is lost.
+    private var foregroundGeneration = UUID()
     private var wifiEnabled = false
     private var wifiForeground = false
     private weak var hostWebView: WKWebView?
@@ -96,6 +100,7 @@ final class PhoneIdentityPlugin: Plugin {
         guard stateQueue.sync(execute: { wifiForeground }) else { return }
         let context = stateQueue.sync { () -> LAContext? in
             wifiForeground = false
+            foregroundGeneration = UUID()
             networkReady = false
             wifiMonitor?.cancel()
             wifiMonitor = nil
@@ -105,6 +110,7 @@ final class PhoneIdentityPlugin: Plugin {
             return value
         }
         context?.invalidate()
+        pairingView?.interrupt()
         if !cancelWifiPairing(attemptId: nil) {
             stopWifiResources(nextState: wifiEnabled ? "waiting_for_prerequisites" : "disabled", error: nil)
         }
@@ -193,23 +199,17 @@ final class PhoneIdentityPlugin: Plugin {
             invoke.resolve(LifecycleReport(completed: false, state: "ready", errorCategory: "operation_active"))
             return
         }
-        switch identity.status() {
-        case .success, .failure(.deletionPending): break
-        case .failure:
+        let status = statusReport()
+        guard let prompt = PresentationLanguage.current.deletionPrompt(status) else {
             endOperationAndResume()
-            invoke.resolve(LifecycleReport(completed: false, state: "unavailable", errorCategory: "identity_unavailable"))
+            invoke.resolve(LifecycleReport(completed: false, state: status.state, errorCategory: status.errorCategory ?? "identity_unavailable"))
             return
         }
-        let language = PresentationLanguage.current
-        confirm(
-            title: language.text("Delete phone identity?", "删除手机身份？"),
-            message: language.text("This permanently destroys the Secure Enclave identity and revokes every paired desktop. Verify an independent recovery recipient first.", "此操作将永久删除 Secure Enclave 身份并撤销所有电脑配对。请先验证独立恢复方式可用。"),
-            destructive: language.text("Delete identity", "删除身份")
-        ) { [weak self] accepted in
+        confirm(title: prompt.title, message: prompt.message, destructive: prompt.action) { [weak self] accepted in
             guard let self else { return }
             defer { self.endOperationAndResume() }
             guard accepted else {
-                invoke.resolve(LifecycleReport(completed: false, state: "ready", errorCategory: "user_cancelled"))
+                invoke.resolve(LifecycleReport(completed: false, state: status.state, errorCategory: "user_cancelled"))
                 return
             }
             switch self.identity.beginDeletion() {
@@ -258,7 +258,9 @@ final class PhoneIdentityPlugin: Plugin {
         }
     }
 
-    @objc func pairPhone(_ invoke: Invoke) {
+    @objc func pairPhone(_ invoke: Invoke) throws {
+        let args = try invoke.parseArgs(PairingArgs.self)
+        let generation = stateQueue.sync { foregroundGeneration }
         guard beginOperation() else {
             invoke.resolve(PhonePairingReport(paired: false, desktopLabel: nil, transcriptFingerprint: nil, errorCategory: "operation_active")); return
         }
@@ -278,16 +280,10 @@ final class PhoneIdentityPlugin: Plugin {
                         let fingerprint = transcript.fingerprint.hex
                         let frames = try QRFraming.fragment(transcript.response)
                         DispatchQueue.main.async {
-                            let language = PresentationLanguage.current
-                            self.presentResponse(
-                                frames: frames, title: language.text("Scan this pairing response", "请用电脑扫描配对响应码"),
-                                fingerprint: fingerprint, confirmLabel: language.text("Fingerprint matches · Save", "完整指纹一致，保存配对")
-                            ) { accepted in
-                                guard accepted == .completed else { self.finishPairing(invoke, label: offer.desktopLabel, fingerprint: fingerprint, error: "user_cancelled"); return }
-                                do {
-                                    _ = try self.pairings.create(transcript: transcript, nowUnix: try ProtocolBounds.unixTime())
-                                    self.finishPairing(invoke, label: offer.desktopLabel, fingerprint: fingerprint, error: nil)
-                                } catch { self.finishPairing(invoke, label: offer.desktopLabel, fingerprint: fingerprint, error: self.errorCategory(error)) }
+                            self.presentPairing(transcript, theme: args.theme, frames: frames, active: {
+                                self.stateQueue.sync { self.wifiForeground && self.foregroundGeneration == generation }
+                            }) { error in
+                                self.finishPairing(invoke, label: offer.desktopLabel, fingerprint: fingerprint, error: error)
                             }
                         }
                     } catch { self.finishPairing(invoke, error: self.errorCategory(error)) }
@@ -327,7 +323,7 @@ final class PhoneIdentityPlugin: Plugin {
                 }
                 self.stopDiscoveryOnly(pairing: token)
                 switch accepted {
-                case .failure(let error): self.finishWifiPairing(token, error: self.errorCategory(error))
+                case .failure(let error): self.finishWifiPairing(token, error: pairingTransportFailure(error))
                 case .success(let session):
                     let installed = self.stateQueue.sync { () -> Bool in
                         guard self.wifiPairingToken == token else { return false }
@@ -340,8 +336,8 @@ final class PhoneIdentityPlugin: Plugin {
                     }
                     session.start { result in
                         switch result {
-                        case .failure(let error): self.finishWifiPairing(token, error: self.errorCategory(error))
-                        case .success(let message): self.handleWifiPairingMessage(message, metadata: metadata, session: session, token: token)
+                        case .failure(let error): self.finishWifiPairing(token, error: pairingTransportFailure(error))
+                        case .success(let message): self.handleWifiPairingMessage(message, metadata: metadata, session: session, token: token, theme: args.theme)
                         }
                     }
                 }
@@ -357,7 +353,7 @@ final class PhoneIdentityPlugin: Plugin {
             DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 30) { [weak self] in
                 self?.finishWifiPairing(token, error: "pairing_timeout", onlyIfWaiting: true)
             }
-        } catch { finishWifiPairing(token, error: errorCategory(error)) }
+        } catch { finishWifiPairing(token, error: pairingTransportFailure(error)) }
         #endif
     }
 
@@ -396,7 +392,7 @@ final class PhoneIdentityPlugin: Plugin {
                             self.presentResponse(
                                 frames: frames,
                                 title: PresentationLanguage.current.text("Scan this one-time unwrap response", "请用电脑扫描本次解密的响应码"),
-                                fingerprint: requestFingerprint, confirmLabel: nil, deadline: deadline
+                                fingerprint: requestFingerprint, deadline: deadline
                             ) { result in
                                 let error = result == .expired ? "expired" : "response_qr_failed"
                                 self.finishUnwrap(invoke, fingerprint: requestFingerprint, authenticated: true,
@@ -627,7 +623,8 @@ final class PhoneIdentityPlugin: Plugin {
         _ raw: Data,
         metadata: IdentityPublicMetadata,
         session: PhoneStreamSession,
-        token: UUID
+        token: UUID,
+        theme: PairingTheme?
     ) {
         cryptoQueue.async {
             var message = raw; defer { message.resetBytes(in: 0..<message.count) }
@@ -638,9 +635,9 @@ final class PhoneIdentityPlugin: Plugin {
                 let fingerprint = transcript.fingerprint.hex
                 session.sendResponse(transcript.response) { result in
                     switch result {
-                    case .failure(let error): self.finishWifiPairing(token, error: self.errorCategory(error))
+                    case .failure(let error): self.finishWifiPairing(token, error: pairingTransportFailure(error))
                     case .success:
-                        // Once the native alert owns the transcript, only its buttons or
+                        // Once the native pairing dialog owns the transcript, only its buttons or
                         // lifecycle cancellation can end confirmation.
                         let transferred = self.stateQueue.sync { () -> Bool in
                             guard self.wifiPairingToken == token else { return false }
@@ -648,24 +645,12 @@ final class PhoneIdentityPlugin: Plugin {
                             return true
                         }
                         guard transferred else { return }
-                        let language = PresentationLanguage.current
-                        let label = displayHint(offer.desktopLabel)
-                        self.confirm(
-                            title: language.text("Compare pairing fingerprint", "核对配对指纹"),
-                            message: language.text("Untrusted label: \(label)\n\nFingerprint: \(fingerprint)\n\nSave only if the desktop shows the same full fingerprint.", "电脑名称（未经验证）：\(label)\n\n配对指纹：\(fingerprint)\n\n仅在两端完整指纹完全一致时保存配对。"),
-                            destructive: language.text("Fingerprint matches · Save", "完整指纹一致，保存配对"),
-                            pairingToken: token
-                        ) { [weak self] accepted in
-                            guard let self else { return }
-                            guard accepted else {
-                                self.finishWifiPairing(token, label: offer.desktopLabel, fingerprint: fingerprint, error: "user_cancelled")
-                                return
+                        DispatchQueue.main.async {
+                            self.presentPairing(transcript, theme: theme, frames: nil, active: {
+                                self.stateQueue.sync { self.wifiForeground && self.wifiPairingToken == token }
+                            }) { error in
+                                self.finishWifiPairing(token, label: offer.desktopLabel, fingerprint: fingerprint, error: error)
                             }
-                            guard self.wifiPairingIsActive(token) else { return }
-                            do {
-                                _ = try self.pairings.create(transcript: transcript, nowUnix: try ProtocolBounds.unixTime())
-                                self.finishWifiPairing(token, label: offer.desktopLabel, fingerprint: fingerprint, error: nil)
-                            } catch { self.finishWifiPairing(token, error: self.errorCategory(error)) }
                         }
                     }
                 }
@@ -980,11 +965,42 @@ final class PhoneIdentityPlugin: Plugin {
         }
     }
 
-    private func presentResponse(frames: [String], title: String, fingerprint: String, confirmLabel: String?,
-                                 deadline: QRResponseDeadline? = nil, completion: @escaping (QRResponseResult) -> Void) {
+    // Main thread. A native confirmation is bound to this exact verified transcript.
+    private func presentPairing(_ transcript: VerifiedPairingTranscript, theme: PairingTheme?, frames: [String]?,
+                                active: @escaping () -> Bool, completion: @escaping (String?) -> Void) {
+        guard active(), let root = manager.viewController, root.presentedViewController == nil,
+              root.viewIfLoaded?.window?.windowScene?.activationState == .foregroundActive else {
+            completion("lifecycle_cancelled")
+            return
+        }
+        let dark = theme.map { $0 == .dark } ?? (root.traitCollection.userInterfaceStyle == .dark)
+        let controller = PairingConfirmationViewController(
+            dark: dark, label: transcript.offer.desktopLabel, fingerprint: transcript.fingerprint.hex, frames: frames
+        ) { result in
+            guard active() else { completion("lifecycle_cancelled"); return }
+            switch result {
+            case .confirmed:
+                do {
+                    _ = try self.pairings.create(transcript: transcript, nowUnix: try ProtocolBounds.unixTime())
+                    completion(nil)
+                } catch { completion(self.errorCategory(error)) }
+            case .cancelled: completion("user_cancelled")
+            case .interrupted: completion("lifecycle_cancelled")
+            case .mismatch: completion("fingerprint_mismatch")
+            case .expired: completion("confirmation_timeout")
+            case .qrFailure: completion("response_qr_failed")
+            }
+        }
+        guard let controller else { completion("response_qr_failed"); return }
+        pairingView = controller
+        root.present(controller, animated: true)
+    }
+
+    private func presentResponse(frames: [String], title: String, fingerprint: String,
+                                 deadline: QRResponseDeadline, completion: @escaping (QRResponseResult) -> Void) {
         guard let root = manager.viewController, root.presentedViewController == nil else { completion(.dismissed); return }
         let view = NativeQRResponseViewController(frames: frames, title: title, fingerprint: fingerprint,
-                                                  confirmLabel: confirmLabel, deadline: deadline, completion: completion)
+                                                  deadline: deadline, completion: completion)
         root.present(view, animated: true)
     }
 
@@ -1048,11 +1064,10 @@ final class PhoneIdentityPlugin: Plugin {
         title: String,
         message: String,
         destructive: String,
-        pairingToken: UUID? = nil,
         completion: @escaping (Bool) -> Void
     ) {
         let token = stateQueue.sync { () -> UUID? in
-            guard wifiForeground, wifiPairingToken == pairingToken else { return nil }
+            guard wifiForeground, wifiPairingToken == nil else { return nil }
             return confirmation.begin(completion)
         }
         guard let token else { completion(false); return }
