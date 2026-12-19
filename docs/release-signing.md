@@ -238,13 +238,18 @@ the verified scope and document user-facing restrictions. See the
 
 ### RC and stable checklist
 
-**RC 1 signing hold, December 19, 2026.** The environment branch
-restriction check is still open. Before dispatch, verify that both
-`alpha-release` and `alpha-release-publish` allow only the protected
-`main` branch. Check each environment's deployment rules separately from
-the branch's protection and the workflow's ref check. Required reviewers
-alone do not satisfy this gate. Record the live configuration review
-privately and keep signing blocked until it passes.
+**RC 1 environment branch restriction resolved on December 19, 2026.**
+Independent readback confirmed that `alpha-release` and
+`alpha-release-publish` each allow exactly one branch named `main` and
+no tags. The existing reviewer and approval settings were preserved.
+The environment rules match the branch name. GitHub protects `main`, and
+the [binary workflow](../.github/workflows/alpha-release.yml) checks both
+`refs/heads/main` and `github.ref_protected` before signing or promotion.
+
+This configuration review did not run a deployment or approve signing.
+Before each dispatch, recheck both allowlists, reviewer rules, branch
+protection and the workflow guard. Record the results privately and stop
+if any check fails. All other release and device checks still apply.
 
 The [RC 1 notes](releases/v0.1.0-rc.1.md) and manifests specify
 `0.1.0-rc.1` and Android RC 1 build `1005`. On December 19, 2026 the
