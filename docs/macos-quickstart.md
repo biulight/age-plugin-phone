@@ -1,3 +1,5 @@
+<a name="apple-silicon-quick-start-experimental"></a>
+
 # Apple Silicon RC 1 quick start
 
 This ARM64 package and `install.sh` are for Apple Silicon. On Intel Macs
@@ -15,6 +17,8 @@ Read the enclosed `v0.1.0-rc.1.md`. Before updating either device, check
 your original identity, full pairing fingerprint and public stub. Verify
 retained files with only the original stub and then with only the independent
 recovery key and the phone offline. Compare bytes. Stop on any failure.
+
+<a name="build-and-inspect"></a>
 
 ## Install and inspect
 
@@ -65,6 +69,8 @@ switching installers. Reinstalling the CLI cannot replace a lost pairing.
 
 Keep the phone on the same reachable Wi-Fi network. Allow local network
 access for the caller. For QR, allow camera access for the actual caller.
+
+<a name="source-candidate-optional-native-tag-recipients"></a>
 
 ## Optional native tag recipients
 

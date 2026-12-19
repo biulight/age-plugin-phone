@@ -1,3 +1,5 @@
+<a name="windows-beta-quick-start"></a>
+
 # Windows RC 1 quick start
 
 Use disposable data and an independent recovery identity. Read
