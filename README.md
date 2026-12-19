@@ -5,9 +5,14 @@ your phone with **Lumekey** while keeping the long-term decryption key off
 your computer. It works with standard `age` clients and compatible applications without relying on
 any third-party service.
 
-> **Limited technical beta (`0.1.0-beta.8`, December 19, 2026)** — Use synthetic
-> or disposable data only, and always include an independently verified recovery
-> recipient when encrypting. Do not use this beta to protect real secrets.
+> **Prerelease testing only.** Use synthetic or disposable data and always
+> include an independently verified recovery recipient when encrypting.
+> Do not use Beta or RC builds to protect real secrets.
+
+This checkout prepares [RC 1](docs/releases/v0.1.0-rc.1.md). It includes
+updated native pairing and identity deletion dialogs, clearer QR feedback
+and the [RC acceptance plan](docs/rc-acceptance.md). The public download
+links below remain on Beta 8 while the candidate awaits verification.
 
 ## How it works
 
@@ -59,7 +64,10 @@ and `p256tagv2` files.
 For [foreground Wi-Fi](https://biulight.github.io/age-plugin-phone/guides/transports), keep Lumekey open
 with **Wi-Fi auto-listen** enabled. After cancellation, timeout or a lost
 connection, wait for **Ready for requests** and retry on the computer.
-Each attempt needs fresh verification.
+Each attempt needs fresh verification. Developer USB is an Android developer
+option. QR remains experimental with the desktop preview off by default.
+Shine 2.14.2 can hide retry guidance for file groups and Hybrid when progress
+is off. Check the desktop result and Lumekey's **Last request** before retrying.
 
 Windows ZIPs built from this checkout include the versioned release notes,
 [setup instructions](docs/windows-beta-quickstart.md), and

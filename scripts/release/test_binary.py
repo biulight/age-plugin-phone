@@ -27,11 +27,12 @@ from test_candidate import SHA, CI, windows_archive, windows_fixture
 import macos
 from test_macos import image
 
-VERSION = '0.1.0-beta.8'
+VERSION = '0.1.0-rc.1'
+ANDROID_CODE = 1005
 
 ROOT = Path(__file__).resolve().parents[2]
 SIGNATURE = f'Number of signers: 1\nSigner #1 certificate SHA-256 digest: {ANDROID_SIGNER}\n'
-BADGING = (f"package: name='io.github.biulight.age_plugin_phone' versionCode='1004' versionName='{VERSION}' "
+BADGING = (f"package: name='io.github.biulight.age_plugin_phone' versionCode='{ANDROID_CODE}' versionName='{VERSION}' "
            "compileSdkVersion='36'\nnative-code: 'arm64-v8a'\n")
 
 
@@ -158,28 +159,33 @@ class CheckoutInputs(unittest.TestCase):
                        'age-plugin-phone-platform-storage', 'age-plugin-phone-mobile', 'tauri-plugin-phone-identity')
             self.assertCountEqual(local, [(name, version) for name in members])
             code = candidate.android_code()
-            self.assertGreater(code, 1003)
+            self.assertGreater(code, 1004)
             notes = build.notes(version)
             self.assertTrue(notes.startswith(f'# v{version} '))
             for name in (*(n for names in candidate.payloads(version).values() for n in names),
                          candidate.EVIDENCE, candidate.SUMS):
                 self.assertIn(f'`{name}`', notes)
             self.assertIn(f"$releaseVersion = '{version}'".encode(), build.installer(version))
+            self.assertIn(f"release_version='{version}'".encode(), build.installer(version, 'install.sh'))
+            for guide in ('windows-beta-quickstart.md', 'macos-quickstart.md'):
+                with self.subTest(guide=guide):
+                    text = (ROOT / 'docs' / guide).read_text(encoding='utf-8')
+                    self.assertIn(f'`v{version}.md`', text)
+                    self.assertEqual(re.findall(r'`age-plugin-phone ([^`\s]+)`', text), [version])
+                    self.assertEqual(re.findall(r'build \*\*(\d+)\*\*', text), [str(code)])
 
-    def test_beta8_upgrade_instructions_match_build_inputs(self):
+    def test_rc1_upgrade_instructions_match_build_inputs(self):
         with contextlib.chdir(ROOT):
             version = candidate.manifest_version()
-            if version != VERSION:
-                self.skipTest('Beta 8 candidate only')
-            code = str(candidate.android_code())
-            notes = build.notes(version)
-            self.assertIn(f"release_version='{version}'".encode(), build.installer(version, 'install.sh'))
-        # Check the roles of both numbers, not a mention elsewhere in the notes.
-        self.assertEqual(re.findall(r'Install build \*\*(\d+)\*\* over\s+\*\*(\d+)\*\*', notes),
-                         [(code, '1003')])
-        self.assertEqual(re.findall(r'`age-plugin-phone ([^`\s]+)`', notes), [version])
+            if version == VERSION:
+                self.assertEqual(candidate.android_code(), ANDROID_CODE)
+            notes = build.notes(VERSION)
+        self.assertEqual(re.findall(r'Install build \*\*(\d+)\*\* over', notes), [str(ANDROID_CODE)])
+        self.assertEqual(re.findall(r'Beta ([678]) \*\*(\d+)\*\*', notes),
+                         [('6', '1002'), ('7', '1003'), ('8', '1004')])
+        self.assertEqual(re.findall(r'`age-plugin-phone ([^`\s]+)`', notes), [VERSION])
         signing = (ROOT / 'docs/release-signing.md').read_text(encoding='utf-8')
-        self.assertEqual(re.findall(r'Before signing, check build\s+`(\d+)`', signing), [code])
+        self.assertIn(f'RC 1 build `{ANDROID_CODE}`', signing)
 
 
 class Pipeline(unittest.TestCase):
@@ -217,7 +223,7 @@ class Pipeline(unittest.TestCase):
         self.apk = Path('apps/mobile/src-tauri/gen/android/app/build/outputs/apk/arm64/release/app.apk')
         self.apk.parent.mkdir(parents=True)
         Path('apps/mobile/src-tauri/tauri.conf.json').write_text(json.dumps(
-            dict(version=VERSION, bundle=dict(android=dict(versionCode=1004)))))
+            dict(version=VERSION, bundle=dict(android=dict(versionCode=ANDROID_CODE)))))
         Path('apps/mobile/package.json').write_text(json.dumps(dict(version=VERSION)))
         cargo = (ROOT / 'Cargo.toml').read_text()
         Path('Cargo.toml').write_text(cargo.replace(tomllib.loads(cargo)['workspace']['package']['version'], VERSION))
@@ -266,10 +272,11 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(len(public['assets']), 8)
         installer = Path('candidate/install.ps1').read_bytes()
         self.assertEqual(installer, self.template.replace(build.VERSION_TOKEN, VERSION.encode('ascii')))
-        self.assertIn(b"$releaseVersion = '0.1.0-beta.8'", installer)
-        self.assertIn(b"release_version='0.1.0-beta.8'", Path('candidate/install.sh').read_bytes())
+        self.assertIn(f"$releaseVersion = '{VERSION}'".encode(), installer)
+        self.assertIn(f"release_version='{VERSION}'".encode(), Path('candidate/install.sh').read_bytes())
         doc = evidence.read(Path('candidate/release-evidence.json').read_bytes())
         self.assertEqual(doc['schema_version'], 2)
+        self.assertEqual(doc['sources']['android']['version_code'], ANDROID_CODE)
         self.assertEqual(doc['sources']['macos']['signing'], 'ad-hoc')
         self.assertEqual(len(Path('candidate/SHA256SUMS.txt').read_text().splitlines()), 9)
         self.assertIn(f"{evidence.digest(image())}  age-plugin-phone\n", Path('candidate/SHA256SUMS.txt').read_text())
@@ -310,10 +317,20 @@ class Pipeline(unittest.TestCase):
         with self.assertRaisesRegex(Stop, 'installer-missing'):
             self.step('metadata')
 
-    def test_beta6_build_number_or_invalid_notes_stop_candidate_preparation(self):
+    def test_beta8_build_number_stops_rc_and_stable_even_for_acceptance_only(self):
+        for version in (VERSION, '0.1.0'):
+            for acceptance in (False, True):
+                with self.subTest(version=version, acceptance=acceptance), \
+                        patch('check_signing.verify', return_value=(version, SHA, CI)), \
+                        patch('candidate.android_code', return_value=1004), \
+                        self.assertRaisesRegex(Stop, 'android-build-not-newer'):
+                    build.metadata(self.api, acceptance)
+        self.assertFalse(self.api.writes)
+
+    def test_old_build_number_or_invalid_notes_stop_candidate_preparation(self):
         config = Path('apps/mobile/src-tauri/tauri.conf.json')
         original = config.read_bytes()
-        for code in (1001, 1002, 1003, True, '1004'):
+        for code in (1001, 1002, 1003, 1004, True, str(ANDROID_CODE)):
             config.write_text(json.dumps(dict(version=VERSION, bundle=dict(android=dict(versionCode=code)))))
             with self.subTest(code=code), self.assertRaisesRegex(Stop, 'android-(build-not-newer|version-code)'):
                 self.step('metadata')
@@ -591,10 +608,10 @@ class PlatformChecks(unittest.TestCase):
                     (SIGNATURE.replace('signers: 1', 'signers: 2'), BADGING), (SIGNATURE * 2, BADGING),
                     (SIGNATURE.replace(ANDROID_SIGNER, 'f' * 64), BADGING), ('', BADGING),
                     (SIGNATURE, BADGING.replace('_phone', '_phone.wifipoc')), (SIGNATURE, BADGING + 'application-debuggable'),
-                    (SIGNATURE, BADGING.replace('1004', '1003')), (SIGNATURE, BADGING.replace(VERSION, '0.1.0')),
+                    (SIGNATURE, BADGING.replace(str(ANDROID_CODE), '1004')), (SIGNATURE, BADGING.replace(VERSION, '0.1.0')),
                     (SIGNATURE, BADGING.replace('arm64-v8a', 'x86_64')), (SIGNATURE, BADGING + "native-code: 'x86'\n")]:
                 with patch('build_release.command', side_effect=[signature, badging]), self.assertRaises(Stop):
-                    build.verify_apk(Path('test.apk'), VERSION, 1004)
+                    build.verify_apk(Path('test.apk'), VERSION, ANDROID_CODE)
 
     def test_keystore_requires_both_registered_and_public_pin(self):
         pin = evidence.digest(b'fixture certificate')

@@ -1,17 +1,27 @@
-# Apple Silicon quick start
+# Apple Silicon RC 1 quick start
 
 This ARM64 package and `install.sh` are for Apple Silicon. On Intel Macs
-with T2, [build from source](https://biulight.github.io/age-plugin-phone/installation/macos#build-from-source).
+with T2, [build from source](https://biulight.github.io/age-plugin-phone/installation/macos#build-from-source)
+with `MACOSX_DEPLOYMENT_TARGET=14.0`. Use the matching RC version even if
+the online manual still shows an earlier release.
 
 Use macOS 14 or later with Secure Enclave, age and Lumekey on an ARM64
 Android phone with StrongBox P-256 and strong biometrics. Use disposable
 data with an independent recovery recipient.
 
-## Build and inspect
+## Before an upgrade
 
-The prebuilt CLI needs no Rust or Xcode. Check the archive and extracted
-`age-plugin-phone` against their separate entries in the matching Release's
-`SHA256SUMS.txt`. Verify and inspect the separate `install.sh` before running
+Read the enclosed `v0.1.0-rc.1.md`. Before updating either device, check
+your original identity, full pairing fingerprint and public stub. Verify
+retained files with only the original stub and then with only the independent
+recovery key and the phone offline. Compare bytes. Stop on any failure.
+
+## Install and inspect
+
+Check the archive before extraction and the extracted `age-plugin-phone`
+before use against their separate entries in the matching Release's
+`SHA256SUMS.txt`. Stop on a missing, duplicate or mismatched entry.
+Verify and inspect the separate `install.sh` before running
 `sh ./install.sh` if you prefer scripted installation. The linker ad-hoc
 signature has no Developer ID or notarization. Stop if Gatekeeper blocks it.
 Do not remove quarantine attributes or change system security settings.
@@ -19,13 +29,19 @@ Do not remove quarantine attributes or change system security settings.
 Keep the manual copy in its own folder or use the installer's default
 `~/.local/bin`. Put your chosen directory first on PATH and restart Shine.
 Check `type -a age-plugin-phone` for older copies including Cargo. Run the
-verified binary by absolute path with `--version` and `status`. A read-only
-status check cannot establish key usability.
+verified binary by absolute path with `--version` and `status`. Expect
+`age-plugin-phone 0.1.0-rc.1`. A read-only status check cannot establish
+key usability. Check that both age and Shine use the same verified copy.
 
 ## Pair the Android phone
 
-Already paired? Skip setup. Follow the enclosed versioned notes before
-changing either device. Preserve your original public stub and desktop state.
+Verify the signed APK and `android-signature-verification.txt` against the
+checksum list. Check the original certificate and Android build **1005**.
+Already paired? Skip setup. Read retained files with the new CLI and old
+phone app first. Update the app in place, then check the original identity,
+all 64 fingerprint digits and unchanged stub. Stop on any discrepancy.
+Never uninstall the app or clear data to resolve an upgrade failure.
+
 For a new pairing install the matching APK, keep Lumekey in the foreground,
 choose **Add computer → Wi-Fi pairing → Start waiting** and run
 `age-plugin-phone setup --label "My Mac" --transport wifi`.
@@ -50,7 +66,7 @@ switching installers. Reinstalling the CLI cannot replace a lost pairing.
 Keep the phone on the same reachable Wi-Fi network. Allow local network
 access for the caller. For QR, allow camera access for the actual caller.
 
-## Source candidate: optional native tag recipients
+## Optional native tag recipients
 
 Keep `phone` as the default. The tag address serves both `p256tag` and
 `p256tagv2`. See the versioned notes for the upgrade checks.

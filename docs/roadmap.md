@@ -5,7 +5,11 @@ synthetic or disposable data. It supports in-place upgrades from Beta 3–7.
 See [what shipped](#shipped-in-beta-8), [current support](manual/support.md)
 and the [upgrade guide](manual/guides/recovery.md).
 
-RC 1 is in [freeze preparation](rc-acceptance.md#decisions-and-owners).
+The [RC 1 candidate inputs](releases/v0.1.0-rc.1.md) are in
+[freeze preparation](rc-acceptance.md#decisions-and-owners).
+The [independent source review](independent-rc1-review-2026-12-19.md)
+and its fixes through `8683187` precede the version change. Reconcile
+the remaining delta against protected `main` before signing.
 The Beta 8 release waiver applies only to that prerelease.
 The [remaining checks](#checks-carried-into-rc-1) are still open.
 
@@ -127,6 +131,20 @@ how to report issues and how deprecations work. Document known limits,
 including the [desktop snapshot restore boundary](threat-model.md#desktop-replay-persistence-and-restore-boundary).
 Align the README, security policy, crate READMEs, package guides and both
 manuals (English and Simplified Chinese) with the verified scope.
+
+The following policy is proposed for stable and still needs a maintainer
+decision. Keep all RC builds limited to disposable data.
+
+- Allow personal secrets only on verified configurations with independent
+  recovery tested offline. Exclude unattended decryption and sole-copy
+  storage of irreplaceable credentials.
+- Maintain the newest patch of the current stable minor series. Offer
+  90 days of security fixes for the previous series after the next minor
+  release. Use the [private reporting channel](../SECURITY.md#reporting-a-vulnerability).
+- Announce normal deprecations at least one minor release and 90 days
+  ahead. For urgent safety issues explain the immediate restriction,
+  affected releases and recovery path. Preserve access to existing
+  ciphertext and document transitions explicitly.
 
 ## RC 2 — Only if needed
 

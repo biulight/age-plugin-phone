@@ -2,7 +2,8 @@
 
 Windows TPM and macOS CryptoKit Secure Enclave desktop key custody.
 
-Use this beta only with disposable data. TPM and Secure Enclave key custody
+Use RC 1 only with disposable data and verified independent recovery.
+TPM and Secure Enclave key custody
 do not guarantee desktop replay snapshot freshness on either platform.
 
 On macOS 14 or later, the desktop plugin uses Secure Enclave on Apple Silicon

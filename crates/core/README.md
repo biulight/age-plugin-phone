@@ -1,8 +1,10 @@
 # age-plugin-phone-core
 
-Experimental P-256 recipient cryptography and canonical phone protocol.
+P-256 recipients and the frozen phone protocol v2, suite 1. RC 1 keeps
+the default paired `phone` format and both `p256tag` and `p256tagv2`.
 
-Use this beta only with disposable data. Desktop hardware key support requires
+Use RC 1 only with disposable data and verified independent recovery.
+Desktop hardware key support requires
 Windows with TPM 2.0 or macOS with Secure Enclave (Apple Silicon or Intel with T2).
 Other desktop targets remain software prototypes.
 

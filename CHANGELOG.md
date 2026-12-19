@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here.
 
+## [0.1.0-rc.1](docs/releases/v0.1.0-rc.1.md) — Unreleased
+
+- Use native pairing dialogs for Wi-Fi and Developer USB and a full-screen
+  QR confirmation page. Android requires the entire QR sequence to fit
+  before enabling confirmation. Keep comparing all 64 fingerprint characters.
+- Show the public recipient, affected pairing count and recovery
+  acknowledgement before identity deletion. Separate pending cleanup
+  from a new deletion.
+- Distinguish QR scan timeout and invalid fragments from camera failure.
+  Direct users to system settings when camera access is denied. Improve
+  interrupted pairing feedback and expire idle iOS QR assemblies in internal tests.
+- Prepare Android build 1005 with the existing signing identity. Keep the
+  protocol v2 baseline, three recipient formats and original pairing state.
+  [Exact-package acceptance](docs/rc-acceptance.md) is pending.
+
 ## [0.1.0-beta.8] - 2026-12-19
 
 [Release packages](https://github.com/biulight/age-plugin-phone/actions/runs/50462055323)

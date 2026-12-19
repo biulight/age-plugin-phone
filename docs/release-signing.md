@@ -61,7 +61,7 @@ plugin. It leaves `age`, Shine, ADB, phone updates and `setup` to the user.
 Manual installation from the [portable ZIP](windows-beta-quickstart.md)
 remains available.
 
-Once Beta 8 has shipped, the fixed-version entry point is
+For example, the published Beta 8 entry point is
 
 ```powershell
 irm -UseBasicParsing https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.ps1 | iex
@@ -122,8 +122,8 @@ establish which file another process launched.
 
 ## macOS installer
 
-Use the [Mac installation guide](manual/installation/macos.md). Once Beta 8
-ships, the fixed script URL is
+Use the [Mac installation guide](manual/installation/macos.md). The published
+Beta 8 script URL is
 `https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-beta.8/install.sh`.
 Use `https://github.com/biulight/age-plugin-phone/releases/latest/download/install.sh`
 only after stable publication. Verify and inspect a saved copy before running
@@ -237,6 +237,30 @@ the verified scope and document user-facing restrictions. See the
 [roadmap](roadmap.md#before-expanding-support) for wider rollout criteria.
 
 ### RC and stable checklist
+
+**RC 1 signing hold, December 19, 2026.** The environment branch
+restriction check is still open. Before dispatch, verify that both
+`alpha-release` and `alpha-release-publish` allow only the protected
+`main` branch. Check each environment's deployment rules separately from
+the branch's protection and the workflow's ref check. Required reviewers
+alone do not satisfy this gate. Record the live configuration review
+privately and keep signing blocked until it passes.
+
+The [RC 1 notes](releases/v0.1.0-rc.1.md) and manifests specify
+`0.1.0-rc.1` and Android RC 1 build `1005`. On December 19, 2026 the
+39 visible binary workflow runs referenced 37 distinct commits. The
+highest explicit versionCode in those manifests was Beta 8 build `1004`
+([run 50462055323](https://github.com/biulight/age-plugin-phone/actions/runs/50462055323)).
+This is a source check only. Before signing, reconcile all previous signed
+versions, including Android-only acceptance builds, and the intended
+installed versions. Stop on conflict. The workflow floor alone cannot
+prove a number is unused. Keep the original single pinned certificate.
+
+Use the exact RC 1 installers from the frozen inventory for prepublication
+checks. After promotion verify both scripts and archives at
+`releases/download/v0.1.0-rc.1/` before proceeding to crates. Keep
+`latest` reserved for stable. Leave both public manual locales on their
+[published version](manual-release.json) until the public checks pass.
 
 1. Reserve the [direct upgrade starting states](rc-acceptance.md#platform-and-upgrade-matrix)
    for RC and final separately. Check the original pairings, old files and

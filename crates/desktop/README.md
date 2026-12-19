@@ -5,15 +5,19 @@ decryption. Encrypt files offline on your computer and approve each decryption
 with fresh biometric verification on your phone, keeping the long-term
 decryption key off the desktop.
 
-> **Limited technical beta:** Use disposable or synthetic data only, together
-> with an independently verified recovery recipient. Do not use this beta to
-> protect real secrets.
+> **Release candidate 0.1.0-rc.1.** Use disposable or synthetic data with an
+> independently verified recovery recipient. Do not protect real secrets
+> with this prerelease.
 
 ## User manual and companion phone app
 
 This crate installs only the **desktop plugin** (`age-plugin-phone`). You also
 need the matching **signed Android ARM64 APK** from the
 [GitHub Releases page](https://github.com/biulight/age-plugin-phone/releases).
+Check the versioned notes for RC 1 and the original signing certificate
+before installing Android build 1005. If upgrading, verify independent
+recovery with the phone offline, then update the desktop plugin first.
+Keep the original pairing and public stub. Each unwrap needs fresh approval.
 
 - User manual: [English](https://biulight.github.io/age-plugin-phone/) ·
   [简体中文](https://biulight.github.io/age-plugin-phone/zh-Hans/)
@@ -42,8 +46,12 @@ need the matching **signed Android ARM64 APK** from the
   - Source builds require Rust 1.88+ and Xcode Command Line Tools
     (`xcrun swiftc`). The Swift bridge is bundled. No mobile build tools
     or Developer ID certificate are needed.
-- **Other platforms:** No supported hardware-key desktop setup path in this
-  beta; no software-key fallback is provided on Windows or macOS.
+- Other desktop platforms have no supported hardware-key setup path in RC 1.
+  Windows and macOS provide no software-key fallback.
+
+Use foreground Wi-Fi for daily testing. Developer USB is an Android developer
+option and QR remains experimental. Keep `phone` as the default recipient.
+The plugin also reads `p256tag` and `p256tagv2` with compatible phone versions.
 
 Windows and macOS do not guarantee detection of older valid desktop replay
 snapshots; never restore replay files from an older backup.

@@ -13,9 +13,9 @@ const apple = "gen/apple";
 
 test("the candidate advances native builds and keeps the displayed version in sync", () => {
   expect(config.version).toBe(manifest.version);
-  // Tauri's default Android version code ignores the beta suffix.
+  // Prerelease suffixes do not advance Tauri's default Android build number.
   expect(Number.isInteger(config.bundle.android.versionCode)).toBe(true);
-  expect(config.bundle.android.versionCode).toBeGreaterThan(1002);
+  expect(config.bundle.android.versionCode).toBeGreaterThan(1004);
   const build = ios.bundle.iOS.bundleVersion;
   expect(build).toMatch(/^[1-9]\d*$/);
   expect(Number(build)).toBeGreaterThan(8);

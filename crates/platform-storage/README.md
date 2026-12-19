@@ -22,7 +22,8 @@ Windows likewise has no independent replay freshness anchor. Stronger snapshot
 protection is deferred for cross-platform validation. Sudden-power-loss and
 expanded-platform evidence remain separate; successful local tests do not establish them.
 
-Use this beta only with disposable data. Desktop hardware key support requires
+Use RC 1 only with disposable data and verified independent recovery.
+Desktop hardware key support requires
 Windows with TPM 2.0 or macOS with Secure Enclave (Apple Silicon or Intel with T2).
 Other desktop targets remain software prototypes.
 

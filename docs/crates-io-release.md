@@ -183,7 +183,9 @@ run. HTTP errors other than a registry 404 never count as “not published”. A
 preflight can include explicitly blocked production dry-runs: inspect result.json.
 The alternate-registry evidence is separate and its archives are never uploaded.
 
-Use the exact workspace version without a leading `v` for both dispatches.
+Use the exact workspace version without a leading `v` for both dispatches
+(`0.1.0-rc.1` for RC 1). Keep the public manual on its previous pin until
+the release downloads, registry versions and fresh installs have been verified.
 Retain the successful first-attempt preflight for that exact commit. The
 binary workflow checks the most recent matching preflight. Complete the
 [candidate checklist](release-signing.md#rc-and-stable-checklist) before

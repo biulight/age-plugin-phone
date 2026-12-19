@@ -63,7 +63,9 @@ def metadata(api, acceptance):
     version, sha, ci = check_signing.verify(api)
     expected = evidence.context(version, sha, number('GITHUB_RUN_ID'), number('GITHUB_RUN_ATTEMPT'), ci)
     if not candidate.legacy(version):
-        minimum = 1003 if candidate.requires_macos(version) else 1002
+        # Published build floor. Check later signing runs, including acceptance-only
+        # builds, separately before reserving a new versionCode.
+        minimum = {'0.1.0-beta.7': 1002, '0.1.0-beta.8': 1003}.get(version, 1004)
         require(candidate.android_code() > minimum, 'android-build-not-newer')
     if not acceptance:
         notes(version)
