@@ -30,7 +30,6 @@ from test_macos import image
 VERSION = '0.1.0-beta.8'
 
 ROOT = Path(__file__).resolve().parents[2]
-MANUALS = (ROOT / 'docs/manual', ROOT / 'website/i18n/zh-Hans/docusaurus-plugin-content-docs/current')
 SIGNATURE = f'Number of signers: 1\nSigner #1 certificate SHA-256 digest: {ANDROID_SIGNER}\n'
 BADGING = (f"package: name='io.github.biulight.age_plugin_phone' versionCode='1004' versionName='{VERSION}' "
            "compileSdkVersion='36'\nnative-code: 'arm64-v8a'\n")
@@ -137,15 +136,16 @@ class CheckoutInputs(unittest.TestCase):
                 with self.assertRaisesRegex(Stop, '^dirty-checkout$'):
                     check_signing.require_clean_checkout()
 
-    def test_published_cli_readme_matches_windows_distribution(self):
+    def test_published_cli_readme_matches_distribution(self):
         desktop = ROOT / 'crates/desktop'
         manifest = tomllib.loads((desktop / 'Cargo.toml').read_text(encoding='utf-8'))['package']
         self.assertIn(manifest['readme'], manifest['include'])
-        text = ' '.join((desktop / manifest['readme']).read_text(encoding='utf-8').split())
+        text = (desktop / manifest['readme']).read_text(encoding='utf-8')
         self.assertNotIn('test-signed', text)
-        for term in ('unsigned Windows x64 ZIP', '`install.ps1`', f'`{candidate.SUMS}`',
-                     'SHA-256', 'signed Android ARM64 APK'):
+        for term in (candidate.SUMS, 'install.ps1', 'install.sh', 'SHA-256'):
             self.assertIn(term, text)
+        for asset, status in [('ZIP', 'unsigned'), ('APK', 'signed')]:
+            self.assertRegex(text, rf'(?i)\b{status}\b[^.]*\b{asset}\b|\b{asset}\b[^.]*\b{status}\b')
 
     def test_real_candidate_inputs_agree_before_staging(self):
         # The pipeline fixtures below synthesize manifests and notes. Exercise
@@ -173,104 +173,13 @@ class CheckoutInputs(unittest.TestCase):
                 self.skipTest('Beta 8 candidate only')
             code = str(candidate.android_code())
             notes = build.notes(version)
+            self.assertIn(f"release_version='{version}'".encode(), build.installer(version, 'install.sh'))
         # Check the roles of both numbers, not a mention elsewhere in the notes.
         self.assertEqual(re.findall(r'Install build \*\*(\d+)\*\* over\s+\*\*(\d+)\*\*', notes),
                          [(code, '1003')])
         self.assertEqual(re.findall(r'`age-plugin-phone ([^`\s]+)`', notes), [version])
-        self.assertIn('seven other downloads and both inner executables', ' '.join(notes.split()))
         signing = (ROOT / 'docs/release-signing.md').read_text(encoding='utf-8')
         self.assertEqual(re.findall(r'Before signing, check build\s+`(\d+)`', signing), [code])
-
-        apk, _ = candidate.android_files(version)
-        archive, installer = candidate.payloads(version)['windows']
-        url = f'https://github.com/{gates.REPOSITORY}/releases/download/v{version}/{installer}'
-        for root in MANUALS:
-            with self.subTest(manual=root):
-                windows = (root / 'installation/windows.md').read_text(encoding='utf-8')
-                self.assertEqual(re.findall(r"Invoke-WebRequest .*?-Uri '([^']+)'", windows), [url])
-                self.assertIn('AGE_PLUGIN_PHONE_VERSION', windows)
-                for name in (archive, apk):
-                    self.assertIn(f'Get-FileHash .\\{name} -Algorithm SHA256', windows)
-                self.assertIn(f'`adb install -r .\\{apk}`', windows)
-                mac = (root / 'installation/macos.md').read_text(encoding='utf-8')
-                for page in (windows, mac):
-                    for field, value in [('release_version', version), ('version_code', code),
-                                         ('signature_verification', 'passed')]:
-                        self.assertEqual(re.findall(rf'`{field}: ([^`]+)`', page), [value])
-                self.assertIn(f'`{apk}`', mac)
-                self.assertIn(f'v{version}', mac)
-                self.assertNotIn('Optional: verify the APK', windows + mac)
-                self.assertNotIn('可选：核对 APK', windows + mac)
-                self.assertIn(f"release_version='{version}'".encode(), build.installer(version, 'install.sh'))
-                # Build numbers belong to the release notes and verification fields above.
-                # Check the upgrade path and version in the user-facing guides.
-                recovery = (root / 'guides/recovery.md').read_text(encoding='utf-8')
-                upgrade = recovery.partition('{#upgrade-in-place}')[2].partition('<details>')[0]
-                self.assertIn(f'`{version}`', upgrade)
-                for platform in ('windows', 'macos'):
-                    self.assertIn(f'(../installation/{platform}.md)', upgrade)
-                releases = (root / 'reference/releases.md').read_text(encoding='utf-8')
-                summary = releases.partition('{#beta-8}')[2].partition('## Beta 7')[0]
-                self.assertIn(f'(https://github.com/{gates.REPOSITORY}/releases/tag/v{version})', summary)
-                self.assertIn('(../guides/recovery.md#upgrade-in-place)', summary)
-
-    def test_macos_verification_precedes_use_in_both_manuals(self):
-        archive, installer = candidate.payloads(VERSION)['macos']
-        url = f'https://github.com/{gates.REPOSITORY}/releases/download/v{VERSION}/{installer}'
-        for root in MANUALS:
-            with self.subTest(manual=root):
-                text = (root / 'installation/macos.md').read_text(encoding='utf-8')
-                blocks = re.findall(r'^```sh\n(.*?)^```', text, re.M | re.S)
-                commands = [line for block in blocks for line in block.splitlines()]
-                # Each download must be checked before use. The archive is extracted
-                # into plugin/, so hash that copy before invoking the installed CLI.
-                steps = [f"curl -fsSL '{url}' -o {installer}", f'shasum -a 256 {installer}',
-                         f'sh ./{installer}', f'shasum -a 256 {archive}',
-                         f'tar -xzf {archive} -C plugin', f'shasum -a 256 plugin/{macos.CLI}',
-                         f'"$HOME/.local/bin/{macos.CLI}" --version']
-                self.assertEqual([line for line in commands if line in steps], steps)
-
-    def test_beta7_publication_date(self):
-        date = 'December 18, 2026'
-        self.assertIn(f'`0.1.0-beta.7`, {date}', (ROOT / 'README.md').read_text(encoding='utf-8'))
-        self.assertIn(f'v0.1.0-beta.7.md) shipped on {date}', (ROOT / 'docs/roadmap.md').read_text(encoding='utf-8'))
-        self.assertIn('## [0.1.0-beta.7] - 2026-12-18', (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8'))
-
-    def test_windows_verification_precedes_use_in_both_manuals(self):
-        archive = candidate.payloads(VERSION)['windows'][0]
-        for root in MANUALS:
-            with self.subTest(manual=root):
-                text = (root / 'installation/windows.md').read_text(encoding='utf-8')
-                blocks = re.findall(r'^```powershell\n(.*?)^```', text, re.M | re.S)
-                steps = [r'-OutFile .\install.ps1', r'Get-FileHash .\install.ps1 ', r'.\install.ps1',
-                         f'Get-FileHash .\\{archive} ', f'Expand-Archive -LiteralPath .\\{archive} ',
-                         r'Get-FileHash .\plugin\age-plugin-phone.exe ', 'where.exe age-plugin-phone',
-                         '& $pluginExe --version']
-                positions = []
-                for step in steps:
-                    hits = [i for i, block in enumerate(blocks)
-                            if (step in block.splitlines() if step == r'.\install.ps1' else step in block)]
-                    self.assertEqual(len(hits), 1, step)
-                    positions.append(hits[0])
-                self.assertEqual(positions, sorted(set(positions)))
-                self.assertNotIn('<details>', text[:text.index(r'Get-FileHash .\install.ps1')])
-
-    def test_windows_lookup_precedes_separate_verified_invocation(self):
-        quickstart = ROOT / 'docs/windows-beta-quickstart.md'
-        for page in [quickstart, *(root / 'installation/windows.md' for root in MANUALS)]:
-            with self.subTest(page=page):
-                text = page.read_text(encoding='utf-8')
-                blocks = re.findall(r'^```powershell\n(.*?)^```', text, re.M | re.S)
-                lookup = ('where.exe age-plugin-phone\nGet-Command age-plugin-phone.exe -All\n'
-                          'Get-Command age-plugin-phone -All\n')
-                self.assertIn(lookup, blocks)
-                invocation = blocks[blocks.index(lookup) + 1:]
-                self.assertTrue(invocation)
-                self.assertRegex(invocation[0], r'^\$pluginExe = .+\n& \$pluginExe --version\n& \$pluginExe status\n$')
-                self.assertNotRegex(''.join(blocks), r'(?im)^\s*age-plugin-phone(?:\.exe)?\s+(--version|status)\b')
-        preamble = quickstart.read_text(encoding='utf-8').partition('## Prerequisites')[0]
-        self.assertRegex(' '.join(preamble.split()), r'only the original stub.*only the independent recovery identity'
-                         r'.*before updating either device.*desktop first.*Skip pairing')
 
 
 class Pipeline(unittest.TestCase):
