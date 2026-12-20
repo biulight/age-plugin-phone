@@ -271,8 +271,11 @@ checks. After promotion verify both scripts and archives at
    for RC and final separately. Check the original pairings, old files and
    independent recovery before upgrading either endpoint.
 2. Assemble and verify [one frozen inventory](rc-acceptance.md#candidate-and-evidence)
-   for the exact protected commit. Record each manual and scripted install
-   independently, including clean first launch and failure preservation.
+   for the exact protected commit. Apply [A1 and A3](rc-acceptance.md#a1-and-a3-desktop-distribution)
+   separately. Record manual archive verification, offline installer and
+   failure-preservation tests, and actual use of the installed frozen binaries.
+   Keep additional installation environments conditional for RC and stable.
+   Investigate reported failures without lowering system protections.
 3. Complete the [sample sequence](rc-acceptance.md#samples-and-order),
    [lifecycle tests](rc-acceptance.md#lifecycle-and-selection) and
    [all eight carried checks](rc-acceptance.md#eight-carried-checks).

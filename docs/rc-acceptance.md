@@ -213,31 +213,46 @@ mark that row BLOCKED and continue independent work.
 
 ### A1 and A3. Desktop distribution
 
-Beta 8 used a Mac with Xcode and local download mapping. Neither establishes
-clean first launch. Run [offline installer tests](../scripts/release/README.md#freeze-and-verify)
-and map downloads to the unchanged frozen files before publication. Separately
-download the frozen candidate through a browser. Record actual provenance marks
-on the inner archive and program. If the outer ZIP loses these marks, obtain a
-real browser transfer of the exact archive through an approved private channel.
-Local copies cannot close the download checks.
+For each RC and final build, decide A1 (Apple Silicon) and A3 (Windows x64)
+separately. Require all three checks below for each package.
 
-- **A1** — Apple Silicon macOS 14, standard account without Rust, Xcode or CLT.
-  Check runtime dependencies, quarantine, Archive Utility, Gatekeeper and first
-  launch. Check the linker ad-hoc signature and script installation. No Developer
-  ID or notarization is claimed. Never remove quarantine or lower protections.
-- **A3** — Windows 11 x64 standard account with SmartScreen enabled. Record
-  the browser download and first launch outcome. Run the interactive installer
-  in fresh Windows PowerShell 5.1 with inbox PSReadLine 2.0.0 and separately
-  PowerShell 7. Keep execution policy intact.
+1. **Distribution integrity.** Verify the [frozen inventory](#candidate-and-evidence),
+   including both scripts rendered from the candidate commit. Check the manual
+   archive layout, version, architecture and inner program digest. Verify the
+   ARM64 deployment target, runtime dependencies and linker ad-hoc signature
+   (no Developer ID or notarization), or the unsigned Windows x64 PE. Keep
+   Intel T2 source checks separate.
+2. **Installer protections.** Require the candidate commit's
+   [offline installer tests](../scripts/release/README.md#freeze-and-verify).
+   Cover fresh install, repeat, upgrade, version and directory overrides, PATH
+   conflicts including Cargo or wrappers, bad or duplicate checksums,
+   failed or interrupted downloads and failed replacement. Check the archive before
+   extraction and the program before replacement. Preserve the working copy
+   on failure. Leave PATH, configuration, pairings, keys and replay state
+   untouched. Use isolated fixtures for failure cases.
+3. **Installed program.** Exercise the unchanged frozen installer with the
+   matching archive and checksums on the target platform. Local download
+   mapping is valid. Record installation and version, then the actual plugin
+   path match, digest and successful output through age and Shine separately.
+   Reuse verified upgrade and caller records for those same bytes. A shell
+   lookup or source build alone cannot establish this result.
 
-For both hosts test manual and scripted fresh install, repeat, upgrade,
-version and directory overrides, path conflicts including Cargo or wrappers,
-bad or duplicate checksums, interrupted download and failed replacement.
-Check the archive before extraction and executable before replacement.
-On failure preserve the working copy and configuration. Neither installer
-changes PATH, pairing, keys or replay state. Verify the actual running program
-and digest through age and Shine separately. Block on a required path that
-cannot work under normal protections.
+**Conditional compatibility coverage.** For both RC and stable, use additional
+machines and interactive sessions when investigating a reported issue or
+extending support. Examples include a standard macOS 14 account without Rust,
+Xcode or CLT, Archive Utility, browser provenance marks and first launch under
+Gatekeeper or SmartScreen, and interactive Windows PowerShell 5.1 (including
+inbox PSReadLine 2.0.0) or PowerShell 7. These combinations are optional at
+both stages. Record actual environments and any unrun cases privately. Do not
+count untested combinations as passes or carry them forward as mandatory
+final checks. Keep Gatekeeper, quarantine, SmartScreen and execution policy
+intact throughout.
+
+Track reported compatibility problems in issues with reproduction steps.
+Block approval on missing required evidence, integrity or preservation
+failures, or a known widespread failure of a supported installation path
+under normal protections. Do not reclassify a failed check as untested.
+Keep [public asset verification](#after-publication) mandatory.
 
 ### A2. Secure Enclave
 
@@ -356,16 +371,20 @@ and byte-identical decryption. Keep QR experimental even after these checks.
 ## After publication
 
 Approve only the reviewed frozen artifact. Check the annotated tag, provenance,
-public inventory and digests. Before crates publication repeat both real manual
-and scripted download paths from the versioned Release on clean hosts with
-protections enabled. On failure stop downstream publication and follow the
+public inventory and digests. Before crates publication fetch both archives,
+both installers and the checksum list from the versioned Release URLs. Match
+their bytes and both inner program digests to the approved inventory. Keep
+the [same compatibility policy](#a1-and-a3-desktop-distribution) after
+publication. On failure stop downstream publication and follow the
 [recovery procedure](release-signing.md#interrupted-publication). Never move
 a public tag or replace public assets.
 
 [Publish and verify all four crates](crates-io-release.md#normal-publication)
 from the same commit and check fresh installs, including Intel T2 source use.
-For stable also verify both `releases/latest/download/` installer URLs from
-clean environments. Only then [advance both public manuals](documentation-maintenance.md#publication).
+For stable also check that both `releases/latest/download/` installer URLs
+return the approved stable scripts. This check supersedes the stable `latest`
+installation step in the [preparation review](independent-rc1-review-2026-12-19.md#remaining-work).
+Only then [advance both public manuals](documentation-maintenance.md#publication).
 
 If published RC 1 exposes a blocker, fix it, add regression coverage and
 repeat acceptance on RC 2. Add no new features. If RC 1 passes, proceed

@@ -30,9 +30,10 @@ to GitHub. Historical Beta 6 staging remains isolated in legacy fixtures.
    `__AGE_PLUGIN_PHONE_VERSION__` token. Each desktop job replaces the token
    with the exact version without a leading `v` and normalizes CRLF to LF.
    Assembly and promotion compare the resulting bytes with the checkout.
-   Use the [Windows installation checks](../../docs/release-signing.md#windows-installer)
-   for each candidate. Android-only acceptance uses a separate artifact name. The Windows job must
-   check the EXE is unsigned. The Android job must verify the APK with
+   Apply the [desktop installation checks](../../docs/rc-acceptance.md#a1-and-a3-desktop-distribution)
+   to each RC and stable candidate. Android-only acceptance uses a separate
+   artifact name. The Windows job must check the EXE is unsigned.
+   The Android job must verify the APK with
    apksigner and check its single signer, package, ABI and version before
    generating the fixed-field `android_report`. The receipt alone cannot
    authenticate an APK.
@@ -94,16 +95,18 @@ The Windows tests exercise junctions on both sides of the directory check,
 locked executables and PATH conflicts with a `.cmd` file. The Windows
 PowerShell run also loads the oldest available PSReadLine assembly before
 parsing the installer and exercises the 32-bit host on x64 Windows.
-Record the PSReadLine version for acceptance and verify the interactive
-entry point with Windows PowerShell 5.1 and inbox PSReadLine 2.0.0.
+Keep both PowerShell runs in CI. Interactive combinations, including
+Windows PowerShell 5.1 with inbox PSReadLine 2.0.0, are conditional for
+[RC and stable](../../docs/rc-acceptance.md#a1-and-a3-desktop-distribution).
 
 Other hosts use symbolic links and a bare command in place of junctions
 and Windows command extensions. They substitute the host, drive-root and
 executable permission checks for the Windows success paths. Before
-publication, repeat the installation checks using
-the verified frozen script, ZIP and checksum list with the download commands
-mapped to those exact local files. Keep the script unchanged. Verify the
-public URLs separately after publication.
+publication, verify a real Windows installation using the unchanged frozen
+script, ZIP and checksum list. Download commands may map to those exact
+local files. Record the installed program used by age and Shine. Verify
+the [public downloads](../../docs/rc-acceptance.md#after-publication)
+separately after publication.
 
 ## Apple Silicon offline regression
 
@@ -115,5 +118,7 @@ python3 -B scripts/test-install-macos.py -v
 ```
 
 The test maps downloads to local files in an isolated home. It uses the actual
-CLI and rendered script. It cannot establish Gatekeeper behavior after a real
-download. See the [candidate checklist](../../docs/release-signing.md#rc-and-stable-checklist).
+CLI and rendered script. Also verify installation and use of the frozen
+ARM64 package under [A1](../../docs/rc-acceptance.md#a1-and-a3-desktop-distribution).
+Local mapping provides no evidence of browser quarantine or Gatekeeper
+first launch. Record those observations only when exercised.

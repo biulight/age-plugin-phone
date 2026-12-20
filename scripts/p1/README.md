@@ -3,8 +3,10 @@
 Use PowerShell 7.2+ and the EXE and APK from the same release candidate.
 For RC and stable use the [full acceptance matrix](../../docs/rc-acceptance.md).
 This minimal harness covers only part of it. It requires a distinct valid
-nonmatching stub for Beta, RC and stable. Test the Windows PowerShell 5.1
-installer separately from this PowerShell 7 harness.
+nonmatching stub for Beta, RC and stable. Run the [offline installer tests](../release/README.md#freeze-and-verify)
+separately from this PowerShell 7 harness. For RC and stable, follow
+[A3](../../docs/rc-acceptance.md#a1-and-a3-desktop-distribution) for the
+installed binary and conditional interactive coverage.
 From Beta 7, verify the unsigned Windows EXE against the frozen candidate and
 check the Android signature and installed APK. Run the separate
 [Android restart checks](../g3/android-restart.md) for all three interruption cases.

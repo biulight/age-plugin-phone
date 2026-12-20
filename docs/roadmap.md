@@ -58,9 +58,9 @@ Missing required equipment or observations block approval.
 
 | Area | Evidence still needed |
 | --- | --- |
-| macOS distribution | Use a standard account on an Apple Silicon Mac running macOS 14 without Rust, Xcode or Command Line Tools. Test the versioned installer and manual download. Check runtime dependencies, browser quarantine, Archive Utility and first launch with Gatekeeper enabled. |
+| macOS distribution | [A1](rc-acceptance.md#a1-and-a3-desktop-distribution) requires the verified ARM64 archive, installer protections and actual use of the installed program through age and Shine. Keep Gatekeeper and quarantine intact. |
 | Secure Enclave | After a Mac reboot and unlock, reopen the original pairing and decrypt with the same keys and public stub. Keep this separate from restarting the CLI. |
-| Windows distribution | Check a real download with SmartScreen enabled and the interactive Windows PowerShell 5.1 installer with inbox PSReadLine 2.0.0. |
+| Windows distribution | [A3](rc-acceptance.md#a1-and-a3-desktop-distribution) requires the verified x64 ZIP, installer protections and actual use of the installed program through age and Shine. Keep SmartScreen and execution policy intact. |
 | Android restart | Complete the [signed APK restart checks](../scripts/g3/android-restart.md), including Wi-Fi loss during verification. For each case require both phone-local rejections before expiry and a successful fresh request. |
 | Recovery without restart | [A5](rc-acceptance.md#a5-and-a6-recovery-and-foreground-wi-fi) requires device checks of rejection, cancellation, verification timeout, connection loss and recovery. Require no plaintext on failure and fresh approval on retry. Use deterministic tests for callback ordering, delivery deadlines and signed expiry. |
 | Foreground Wi-Fi | [A6](rc-acceptance.md#a6-foreground-wi-fi) requires separate 30-minute and two-hour idle checks, repeated foreground transitions and same-address reconnect on hardware. Verify signed discovery and fresh decryption after recovery. Always test address changes and persistent discovery receive and send faults in automation. Track changed-address reconnect, AP roaming, subnet changes and both fault directions separately as conditional hardware checks. |
@@ -98,13 +98,18 @@ before release.
 
 | Check | Windows x64 | macOS ARM64 |
 | --- | --- | --- |
-| Manual and scripted install, fresh pairing, existing pairing after upgrade | Required | Required |
+| [Manual archive verification and scripted installation](rc-acceptance.md#a1-and-a3-desktop-distribution), fresh pairing, existing pairing after upgrade | Required | Required |
 | Foreground Wi-Fi, retained and new `phone`, `p256tag` and `p256tagv2` files | Required | Required |
 | Cancellation, timeout, disconnect, restart, replay rejection and fresh retry | Required | Required |
 | Independent recovery with the phone offline | Required | Required |
 | Shine | Required | Verify the advertised scope |
 | Developer USB | Required | Verify the advertised scope |
 | QR pairing, decryption and response replay rejection | Experimental checks | Experimental checks |
+
+For RC and stable, additional desktop installation environments are conditional
+coverage. Reproduce reported compatibility issues and track fixes. A known
+widespread installation failure blocks approval. Repeat the mandatory checks
+on each build without requiring a new machine for each environment.
 
 On Intel Macs with T2, build the matching source with `MACOSX_DEPLOYMENT_TARGET=14.0`.
 Check startup, Secure Enclave pairing, Wi-Fi decryption and independent recovery
@@ -168,8 +173,8 @@ Proceed directly to the final candidate if RC 1 passes.
    remote digests and [versioned downloads](rc-acceptance.md#after-publication).
    [Publish and verify all four crates](crates-io-release.md#normal-publication)
    from the same commit, including a fresh install.
-4. Test the one-line installs from clean environments using
-   `releases/latest/download/install.ps1` and `releases/latest/download/install.sh`.
+4. Verify that `releases/latest/download/install.ps1` and
+   `releases/latest/download/install.sh` deliver the approved stable scripts.
    Publish both manual locales.
 
 | Planned GitHub Release assets | Files |
