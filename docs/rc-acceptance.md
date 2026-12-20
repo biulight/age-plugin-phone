@@ -13,7 +13,7 @@ No Beta waiver carries forward.
 | Stop feature work | Maintainer | Fixes, regression tests, acceptance tooling and documentation only. Keep the [target scope](roadmap.md#target-scope-for-v010). No new platforms, routes or protocol capabilities. |
 | Assemble a candidate | Independent reviewer and release operator | Complete the [source review](#source-review), resolve blockers and recheck fixes. Prepare matching versions and exact internal dependencies, a new Android build number, versioned notes and package guides. Follow the [protected build procedure](release-signing.md#candidate-dispatch-device-checks-and-publication) through assembly only. |
 | Confirm feature freeze and approve RC publication | Device owners, independent evidence reviewer and publication approver | Match the frozen inventory, both archives, both installers and signed APK. Complete physical Mac, upgrade, lifecycle and A1–A8 checks on that build. Reconcile every required observation before approving promotion. RC stays a prerelease. |
-| Approve v0.1.0 | Maintainer and publication approver | Resolve RC blockers. Confirm supported devices and uses, independent recovery, security maintenance, reporting and deprecation policy. Repeat **all** build, review of changes, device and promised direct upgrade checks using the final commit and final packages. Only stable may become latest. |
+| Approve v0.1.0 | Maintainer and publication approver | Resolve RC blockers. Confirm supported devices and uses, independent recovery, security maintenance, reporting and deprecation policy. Repeat **all** build, review of changes, device and in-place upgrade checks using the final commit and final packages. Only stable may become latest. |
 
 After each public promotion complete the [public download and registry checks](#after-publication).
 Keep Beta and RC use limited to disposable or synthetic data with independent recovery.
@@ -56,28 +56,36 @@ tests, before approving promotion. Keep these two decisions separate.
 
 ### Native pairing regression
 
-Run the TS bridge and presentation tests, Android `PairingViewsDeviceTest`
-and iOS `PairingConfirmationTests` explicitly. Record which suites actually
-ran. JVM and Swift Core unit tests alone do not execute the native UI suites.
-Use an isolated test environment for instrumentation. Repeat Android owner
-checks on the unmodified signed candidate. iOS is internal development only.
+For each RC and final build, combine owner observations on the signed Android
+package with isolated tests of the matching sources. Reuse evidence from the
+same candidate across checks. Only native controls can confirm. The WebView
+may suggest a theme. Treat desktop names as untrusted hints.
 
-- Exercise Wi-Fi and Android USB dialogs and full-screen QR pairing in both
-  languages and themes. Check long untrusted names, large fonts and narrow screens.
-  The WebView can supply a theme hint. Only native controls can confirm.
-- Compare all 64 hex digits on both devices before confirming either end.
-  Test mismatch in fixtures and cancel on any real discrepancy. Check the grouped
-  display, the five-minute deadline including a delayed tap, double taps, back,
-  dismissal, backgrounding, lock, retry and stale callbacks. An interrupted
-  confirmation cannot commit or overwrite another attempt.
-- On Android resize and fold during multi-frame QR display. If only the last
-  frame fits, confirmation stays disabled and cancel remains available. Enlarge
-  and recheck the full sequence. Retest unwrap display through the shared QR view.
-- On iOS interrupt presentation, cover and uncover the page, change foreground
-  scene and retry. Require a single completion and dismissal of the stale page
-  without closing its replacement. During scanning, take a partial multi-frame
-  sequence out of view. Check timeout after the 30-second assembly window
-  without another frame and retry with a new sequence.
+- **Signed Android.** Check Wi-Fi pairing and retry. Open the Developer USB
+  confirmation dialog and cancel or let it expire. Check full-screen QR pairing
+  and decryption on a narrow screen. Compare all 64 hex digits on both
+  devices before confirming either end. Cancel on any discrepancy.
+  Check that back, backgrounding,
+  lock and timeout leave no new pairing or reusable confirmation. Cover both
+  languages and themes, long names and large text across representative cases.
+- **Isolated regression.** Record actual runs of the TS bridge and presentation
+  tests, Android `PairingViewsDeviceTest` and iOS `PairingConfirmationTests`.
+  Check grouped digits, mismatch, the five-minute deadline, late and duplicate
+  taps, dismissal and stale callbacks. An interrupted attempt cannot commit or
+  replace another session. Test whole-sequence QR sizing in automation.
+  When only the last frame fits, disable confirmation, allow cancellation and
+  restore confirmation when all frames fit. Live resizing and folding are
+  optional. Record only what ran.
+- **Internal iOS.** Keep UIKit coverage of interrupted presentation, full-screen
+  cover, single completion and retry without dismissing the replacement.
+  Keep Swift Core coverage of partial QR expiry without another frame and
+  reset. Track physical scene changes, scanner timeout, camera release and
+  rescan before expanding iOS support. These hardware checks do not gate
+  Android and desktop releases.
+
+Block on missing required evidence, broken pairing or any violation of the
+confirmation or persistence rules. Track other presentation issues with
+reproduction steps. Do not count optional observations as completed by automation.
 
 ## Candidate and evidence
 
@@ -131,19 +139,20 @@ Reserve test devices and old installations **before** updating either endpoint.
 | --- | --- | --- |
 | Windows 11+ x64 | Unsigned ZIP, install.ps1, TPM 2.0 and Microsoft Platform Crypto Provider | Fresh pairing, upgrades, all sample rows, Wi-Fi, restart driver, direct callers, Shine, Developer USB and experimental QR. |
 | Apple Silicon macOS 14+ | ARM64 tar.gz, install.sh and separate source check, Secure Enclave | Fresh pairing, upgrades, all sample rows, Wi-Fi, reboot, failure and replay checks, experimental QR. Run Shine and Developer USB for the advertised scope. Plan the full caller matrix. |
-| Intel T2 macOS 14+ | Matching locked source only with `MACOSX_DEPLOYMENT_TARGET=14.0` | Record toolchain, x86_64 binary digest, startup, Secure Enclave pairing and reopen, Wi-Fi reads across formats and independent recovery. Check retained pairings for promised upgrades. Keep results separate from ARM64. |
+| Intel T2 macOS 14+ | Matching locked source only with `MACOSX_DEPLOYMENT_TARGET=14.0` | Record toolchain, x86_64 binary digest, startup, Secure Enclave pairing and reopen, Wi-Fi reads across formats and independent recovery. Check retained pairings during the upgrade. Keep results separate from ARM64. |
 
-For each promised direct path reserve a separate starting state on the intended
-hardware. Check Beta 6, 7 and 8 directly to RC 1. For final, repeat from each
-and from every later published prerelease. A sequence of incremental upgrades
-cannot prove a direct path. Preserve Beta 4/5 format access and list tested paths.
-Beta 3 supports the frozen baseline, with `p256tagv2` requiring Beta 4 or later
-on both devices. For Beta 2 and earlier document recovery and re-encryption
-without an automatic migration promise.
+For each RC and the final v0.1.0 candidate, require one in-place upgrade
+origin per host. Use the immediately preceding published release, including
+prereleases. Exclude drafts, unpromoted candidates and acceptance-only builds.
+Record the source version and installed build before changing either endpoint.
+For RC 1 this is Beta 8 (Android 1004) to RC 1 (1005). For final, repeat
+the sequence with the last published release and the exact final packages.
+Do not reserve older starting states or infer support for older upgrade paths
+from retained files. Keep all recipient formats and recovery checks below.
 
 ### Samples and order
 
-Prepare a distinct retained and new sample per row, host and upgrade origin.
+Prepare a distinct retained and new sample per row and host.
 Record the writer and version. Exercise both writers for interoperability.
 Use unarmored synthetic files with exactly one phone-related stanza and one
 independent classic X25519 recovery recipient. Keep the recovery key separate

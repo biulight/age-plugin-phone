@@ -43,8 +43,12 @@ and request binding, durable replay consumption, identity selection,
 revocation and cleanup. Include installer integrity and release provenance.
 Use the [source review checklist](rc-acceptance.md#source-review) and
 [upgrade matrix](rc-acceptance.md#platform-and-upgrade-matrix) before
-approving any candidate. Reserve separate old installations for the final
-direct upgrades before updating either endpoint for RC.
+approving any candidate. Preserve the [upgrade baseline](#upgrade-and-support-policy)
+before updating either endpoint.
+
+For RC and stable, follow the [native pairing checks](rc-acceptance.md#native-pairing-regression).
+Keep real small-screen QR use and automated whole-sequence sizing. Live
+window resizing and folding are optional.
 
 ### Checks carried into RC 1
 
@@ -124,12 +128,11 @@ if only one family is available.
 
 ### Upgrade and support policy
 
-| Starting version | Target for v0.1.0 |
-| --- | --- |
-| Beta 6 and later prereleases | Verify direct in-place upgrades with the original keys, pairing and public stub. |
-| Beta 4 and Beta 5 | Preserve format compatibility. Document the upgrade paths verified on devices. |
-| Beta 3 | Preserve the frozen baseline and explain that `p256tagv2` requires Beta 4 or later on both devices. |
-| Beta 2 and earlier | Make no automatic migration promise. Document independent recovery and re-encryption. |
+Through v0.1.0, verify [in-place upgrade](rc-acceptance.md#platform-and-upgrade-matrix)
+from the immediately preceding published release only, including prereleases.
+Keep the original identity, pairings and public stubs. Verify retained and new
+files across all supported recipient formats and test independent recovery.
+These checks make no compatibility commitment for older installations.
 
 Define the supported uses for real secrets and the requirements for
 independent recovery. State how long each version receives security fixes,
@@ -166,8 +169,8 @@ Proceed directly to the final candidate if RC 1 passes.
    final protected `main` commit.
 2. Build and audit the planned release assets below. Repeat [A1–A8](rc-acceptance.md#eight-carried-checks)
    against the final source and frozen packages, reassessing conditional coverage.
-   Repeat the [device checks](#device-checks) and verify the promised
-   [upgrade paths](#upgrade-and-support-policy) on those packages before
+   Repeat the [device checks](#device-checks) and verify the
+   [in-place upgrade](#upgrade-and-support-policy) on those packages before
    publication approval. RC results cannot substitute for final acceptance.
 3. Verify the annotated tag, publish a stable GitHub Release and recheck
    remote digests and [versioned downloads](rc-acceptance.md#after-publication).
@@ -342,7 +345,10 @@ backends. Verify both transports on Windows before declaring it resolved.
   and network with a build signed for [UDP broadcast reception](development.md#foreground-wi-fi-on-ios).
   Test both Wi-Fi pairing and paired discovery. If a miss recurs, compare
   broadcast and unicast probes with phone-side receive and send counts.
-- Verify iOS file protection while locked and QR timeout feedback on hardware.
+- Before expanding iOS support, verify file protection while locked, foreground
+  scene changes and pairing retry on hardware. After a partial scan, check
+  timeout without another frame after the 30-second assembly window, camera
+  release and a fresh scan.
 - **iOS launch with SDK 27.** The [scene configuration](development.md#mobile-development)
   is now part of the project. An isolated iPhone installation launched after an in-place
   upgrade and used its existing pairing over Wi-Fi. Verify the default bundle on a

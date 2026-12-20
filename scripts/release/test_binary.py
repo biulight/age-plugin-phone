@@ -181,8 +181,6 @@ class CheckoutInputs(unittest.TestCase):
                 self.assertEqual(candidate.android_code(), ANDROID_CODE)
             notes = build.notes(VERSION)
         self.assertEqual(re.findall(r'Install build \*\*(\d+)\*\* over', notes), [str(ANDROID_CODE)])
-        self.assertEqual(re.findall(r'Beta ([678]) \*\*(\d+)\*\*', notes),
-                         [('6', '1002'), ('7', '1003'), ('8', '1004')])
         self.assertEqual(re.findall(r'`age-plugin-phone ([^`\s]+)`', notes), [VERSION])
         signing = (ROOT / 'docs/release-signing.md').read_text(encoding='utf-8')
         self.assertIn(f'RC 1 build `{ANDROID_CODE}`', signing)

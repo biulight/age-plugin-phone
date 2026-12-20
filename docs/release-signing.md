@@ -267,9 +267,11 @@ checks. After promotion verify both scripts and archives at
 `latest` reserved for stable. Leave both public manual locales on their
 [published version](manual-release.json) until the public checks pass.
 
-1. Reserve the [direct upgrade starting states](rc-acceptance.md#platform-and-upgrade-matrix)
-   for RC and final separately. Check the original pairings, old files and
-   independent recovery before upgrading either endpoint.
+1. For each RC and final candidate through v0.1.0, record the
+   [upgrade baseline](rc-acceptance.md#platform-and-upgrade-matrix) from the
+   immediately preceding published release, including prereleases. Check the
+   original pairings, old files and independent recovery before upgrading
+   either endpoint. Keep the full signed-build history for versionCode checks.
 2. Assemble and verify [one frozen inventory](rc-acceptance.md#candidate-and-evidence)
    for the exact protected commit. Apply [A1 and A3](rc-acceptance.md#a1-and-a3-desktop-distribution)
    separately. Record manual archive verification, offline installer and
@@ -280,6 +282,9 @@ checks. After promotion verify both scripts and archives at
    [lifecycle tests](rc-acceptance.md#lifecycle-and-selection) and
    [all eight carried checks](rc-acceptance.md#eight-carried-checks).
    Review owner observations and machine evidence together before promotion.
+   For [R1](rc-acceptance.md#native-pairing-regression), reuse signed Android
+   observations and matching isolated test results. Keep optional live resizing
+   and internal iOS hardware checks separate from the release decision.
    For [A5](rc-acceptance.md#a5-and-a6-recovery-and-foreground-wi-fi) and
    [A6](rc-acceptance.md#a6-foreground-wi-fi), require frozen-package observations
    and deterministic tests separately. Record the source and test revisions.
