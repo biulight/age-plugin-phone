@@ -267,11 +267,27 @@ Loss of focus during the Wi-Fi interruption invalidates that case.
 Beta 7 checked same-address recovery and both idle intervals. Supplement clock,
 listener ownership and fault fixtures with the [live recovery procedure](../scripts/p1/README.md#beta-7-recovery-and-feedback).
 
-- **A5** — Keep the process alive on Wi-Fi and Developer USB. Distinguish cancel,
-  verification timeout, delivery timeout, signed expiry and disconnect. Test
-  replacement requests with late callbacks, both languages, countdowns and invalid
-  input. No stale completion, changed result on unverified input or plaintext on
-  failure. Require new verification on retry. Only the desktop confirms decryption.
+- **A5** — Require both sets of evidence below. Record them separately and
+  reconcile them in independent review. Missing evidence in either set blocks
+  approval. Any observed safety failure stops acceptance.
+  - **Frozen packages on hardware.** Keep the app process alive on Wi-Fi and
+    Developer USB. Check cancellation, verification timeout, connection loss
+    during verification and a fresh request after each. Check both languages,
+    the verification countdown, the final `response_sent` indication and retry
+    guidance. Input rejected before verification must cause no prompt or
+    response and preserve the last result. Require empty stdout on failure, fresh native
+    verification on each retry and byte equality on the desktop. Check that
+    old results never replace new ones.
+  - **Deterministic tests against candidate source.** Check that rejected
+    input, including expiry before acceptance, preserves the last transport,
+    outcome and completion time. Exercise late callbacks while a replacement
+    is active. Require a single terminal result per accepted operation.
+    Distinguish verification timeout, response delivery timeout, signed
+    expiry after acceptance and disconnect. Check deadline precedence across
+    stages, expired response rejection, both countdowns and bilingual feedback.
+    Review how the candidate plugin connects these components. Ordinary
+    retries do not establish overlapping callbacks. Record simulated timing
+    separately from outcomes observed on the phone.
 - **A6** — Measure separate uninterrupted 30-minute and two-hour idle periods,
   foreground transitions, reconnect at the same and a changed address, AP roaming,
   subnet change and persistent discovery receive and send failures separately.

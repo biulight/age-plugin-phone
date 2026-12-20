@@ -28,6 +28,53 @@ class RuntimeFeedbackTest {
     }
 
     @Test
+    fun firstSendDeadlineWinsOnceDespiteLateCompletionsAndRetry() {
+        for (route in listOf(RequestTransport.WIFI, RequestTransport.USB)) {
+            for ((expires, delayMs, outcome) in listOf(
+                Triple(399L, 30_000L, "send_timed_out"),
+                Triple(109L, 10_000L, "request_expired"),
+                Triple(129L, 30_000L, "request_expired"), // inclusive last second ties the send limit
+            )) {
+                val state = UnwrapOperationState<UUID> { it }
+                var updates = 0
+                val feedback = RuntimeFeedback { updates++ }
+                fun start(): UUID {
+                    val token = UUID.randomUUID()
+                    state.pending = token
+                    return checkNotNull(state.beginResponse(token))
+                }
+                fun complete(token: UUID, error: String?, at: Long) {
+                    state.takeResponse(token)?.let { feedback.finish(route, error, at) }
+                }
+
+                val old = start()
+                val deadline = UnwrapDeadline(
+                    SignedRequestDeadline(expires, 100_000, 0), 100_000, 0,
+                    PhoneStreamSession.WRITE_TIMEOUT_MS, "send_timeout",
+                )
+                assertEquals(delayMs, deadline.timeoutMillis)
+                assertNull(deadline.elapsedReason(100_000 + delayMs - 1, delayMs - 1))
+                assertEquals(deadline.timeoutReason, deadline.elapsedReason(100_000 + delayMs, delayMs))
+                val at = 100 + delayMs / 1_000
+                complete(old, deadline.timeoutReason, at)
+                val timedOut = RuntimeFeedback.Result(route.wireName, outcome, at)
+                assertEquals(timedOut, feedback.lastRequest)
+
+                val retry = start()
+                complete(old, null, at + 1)
+                complete(old, "send_timeout", at + 2)
+                assertEquals(timedOut, feedback.lastRequest)
+                assertEquals(1, updates)
+                assertEquals(retry, state.response)
+                complete(retry, null, at + 3)
+                complete(old, "request_expired", at + 4)
+                assertEquals(RuntimeFeedback.Result(route.wireName, "response_sent", at + 3), feedback.lastRequest)
+                assertEquals(2, updates)
+            }
+        }
+    }
+
+    @Test
     fun displayHintsCannotInsertLinesOrOverrideTextDirection() {
         assertEquals("电脑 example", displayHint("电脑\nexample"))
         assertEquals("user  shown", displayHint("user\u202e\u2028shown\u0000"))

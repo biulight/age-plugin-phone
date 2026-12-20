@@ -85,13 +85,28 @@ authenticated discovery without an address override and a **new** decryption
 with fresh verification. Record the duration of each step. A ready label alone
 does not establish reachability.
 
-For Wi-Fi and Developer USB, distinguish verification timeout, response
-delivery timeout, signed expiry and connection loss on the phone. Try cancellation,
-loss during verification and a fresh request in the same process. Late callbacks
-must leave that new request alone. For QR, verify expiry and retry with a new
-code. Check both languages, the countdown and long untrusted desktop names.
-Invalid input before verification must leave the last result unchanged.
-Only the computer can confirm decryption.
+For [A5](../../docs/rc-acceptance.md#a5-and-a6-recovery-and-foreground-wi-fi),
+use the frozen packages on Wi-Fi and Developer USB. In the same phone process,
+try cancellation, verification timeout and connection loss during verification.
+After each, check the phone outcome and retry hint, an unsuccessful desktop
+exit with empty stdout, then a new decryption with fresh native verification.
+Check both languages, long untrusted desktop names and the verification
+countdown. Confirm that the new result persists. Only the computer can confirm
+decryption by comparing the synthetic sample byte for byte.
+
+For each route, establish a known last result and wait until the phone shows
+at least one minute elapsed. Record the route, outcome and displayed time.
+Confirm that the phone received the invalid test input, produced no prompt
+or response and retained that result without resetting its time. A desktop
+rejection, discovery failure or closed connection alone cannot establish
+phone receipt. Mark the case BLOCKED if receipt or preservation is uncertain.
+Verify a fresh decryption in the same process.
+
+Keep separate automated evidence for the exact last-result fields, overlapping
+callbacks, response delivery timeout and signed expiry. Include the source
+revision, test revision and cases run. Check both countdowns and retry hints in
+both languages. A desktop timeout alone cannot establish a phone send timeout.
+For QR, verify expiry and retry with a new code.
 
 Run the following optional **offline caller check** from the repository root
 with Python 3, a working `rustc` and the actual Shine and age executables

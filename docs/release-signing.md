@@ -277,6 +277,13 @@ checks. After promotion verify both scripts and archives at
    [lifecycle tests](rc-acceptance.md#lifecycle-and-selection) and
    [all eight carried checks](rc-acceptance.md#eight-carried-checks).
    Review owner observations and machine evidence together before promotion.
+   For [A5](rc-acceptance.md#a5-and-a6-recovery-and-foreground-wi-fi), require
+   the frozen-package observations and deterministic tests separately. When
+   tests come from a later revision, verify that they ran against unchanged
+   candidate production sources. For an already assembled candidate, record
+   maintainer approval of the applicable checklist revision for that exact
+   candidate separately from independent evidence review and publication
+   approval. Keep [the protected commit fixed](#candidate-dispatch-device-checks-and-publication).
 4. Follow the [post-publication checks](rc-acceptance.md#after-publication)
    in order. A new build requires fresh device acceptance, including for final.
 

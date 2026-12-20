@@ -48,9 +48,10 @@ direct upgrades before updating either endpoint for RC.
 
 ### Checks carried into RC 1
 
-These gaps were waived for Beta 8 only. Keep them open until verified on
-the relevant hardware. Both desktop archives, both installers, the signed
-APK and physical Mac acceptance remain required for feature freeze.
+These gaps were waived for Beta 8 only. Keep each open until all required
+hardware and automated evidence is verified. Both desktop archives, both
+installers, the signed APK and physical Mac acceptance remain required
+for feature freeze.
 Repeat the [device checks](#device-checks) on the exact RC packages.
 Record each [A1–A8 result](rc-acceptance.md#eight-carried-checks) separately.
 Missing required equipment or observations block approval.
@@ -61,7 +62,7 @@ Missing required equipment or observations block approval.
 | Secure Enclave | After a Mac reboot and unlock, reopen the original pairing and decrypt with the same keys and public stub. Keep this separate from restarting the CLI. |
 | Windows distribution | Check a real download with SmartScreen enabled and the interactive Windows PowerShell 5.1 installer with inbox PSReadLine 2.0.0. |
 | Android restart | Complete the [signed APK restart checks](../scripts/g3/android-restart.md), including Wi-Fi loss during verification. For each case require both phone-local rejections before expiry and a successful fresh request. |
-| Recovery without restart | Check that late callbacks cannot complete a replacement request. Distinguish verification timeout, delivery timeout, signed expiry and connection loss. Require no plaintext on failure and fresh approval on retry. |
+| Recovery without restart | [A5](rc-acceptance.md#a5-and-a6-recovery-and-foreground-wi-fi) requires device checks of rejection, cancellation, verification timeout, connection loss and recovery. Require no plaintext on failure and fresh approval on retry. Use deterministic tests for callback ordering, delivery deadlines and signed expiry. |
 | Foreground Wi-Fi | Repeat the 30-minute and two-hour idle checks and foreground transitions. Check reconnects with unchanged and changed addresses, AP roaming, subnet changes and persistent discovery send/receive faults. Verify recovery with signed discovery and a new decryption. |
 | Developer USB and Shine | Check direct caller failures and retries over Wi-Fi and Developer USB. Exercise Shine text, file groups and Hybrid with progress off and on. Preserve output isolation and single-attempt behavior. |
 | Experimental QR | Check camera permission denial and recovery, pairing, scanning with the viewfinder off, visible and hidden, cancellation, expiry, response replay rejection and fresh retry. Record frame collection and successful decryption separately. |
@@ -234,9 +235,10 @@ succeeded. Foreground recovery included same-address reconnects and separate
 30-minute and two-hour idle checks. These results apply to that candidate.
 
 Remaining network and feedback cases, Developer USB and dedicated Shine
-checks were waived for this release only. Persistent UDP faults, late callbacks,
-delivery deadlines, address changes, roaming and subnet changes need separate
-hardware evidence. Track [Shine 2.14.2 feedback](#shine-3x-follow-up) separately.
+checks were waived for this release only. Beta 7 lacked hardware evidence for
+persistent UDP faults, late callbacks, delivery deadlines, address changes,
+roaming and subnet changes. See the current [A5 and A6 requirements](rc-acceptance.md#a5-and-a6-recovery-and-foreground-wi-fi).
+Track [Shine 2.14.2 feedback](#shine-3x-follow-up) separately.
 
 ## Shipped in Beta 6
 
