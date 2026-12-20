@@ -24,10 +24,20 @@ class WifiNetworkMonitorTest {
         state.properties("network", "wlan0:192.168.1.2/24")
         state.available("network")
         state.properties("network", "wlan0:192.168.1.2/24")
+        assertEquals(listOf(true), events)
+
+        state.properties("network", "wlan0:192.168.1.3/24")
+        assertEquals(listOf(true, true), events)
+        state.properties("network", "wlan0:192.168.1.3/24")
+        assertEquals(listOf(true, true), events)
+        state.properties("network", "wlan0:192.168.1.3/25")
+        assertEquals(listOf(true, true, true), events)
+
+        events.clear()
         state.properties("network", null)
         state.properties("network", "wlan0:192.168.2.2/24")
         state.properties("network", "wlan0:192.168.3.2/24")
-        assertEquals(listOf(true, false, true, true), events)
+        assertEquals(listOf(false, true, true), events)
     }
 
     @Test

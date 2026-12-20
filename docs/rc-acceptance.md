@@ -1,7 +1,7 @@
 # RC and final acceptance
 
-**Freeze preparation only.** All eight [carried checks](roadmap.md#checks-carried-into-rc-1)
-are open for RC 1. [Beta 8](roadmap.md#shipped-in-beta-8) shipped at `b510582`.
+**Freeze preparation only.** Apply all eight [carried checks](roadmap.md#checks-carried-into-rc-1)
+to each RC and final candidate. [Beta 8](roadmap.md#shipped-in-beta-8) shipped at `b510582`.
 The support update at `be11146` and native pairing changes at `b9adb61`
 followed that tag. Neither is covered by the Beta 8 device results.
 No Beta waiver carries forward.
@@ -207,9 +207,9 @@ unreadable pairing list must not appear as zero affected pairings.
 
 ## Eight carried checks
 
-Run A1–A8 on each frozen candidate. Keep subcases separate. Use synthetic data.
-Historical results below guide retesting and confer no pass. When equipment is
-missing, mark the exact row BLOCKED and continue independent work.
+Keep subcases separate and use synthetic data. Historical results below guide
+retesting and confer no pass. When equipment for a required check is missing,
+mark that row BLOCKED and continue independent work.
 
 ### A1 and A3. Desktop distribution
 
@@ -288,11 +288,43 @@ listener ownership and fault fixtures with the [live recovery procedure](../scri
     Review how the candidate plugin connects these components. Ordinary
     retries do not establish overlapping callbacks. Record simulated timing
     separately from outcomes observed on the phone.
-- **A6** — Measure separate uninterrupted 30-minute and two-hour idle periods,
-  foreground transitions, reconnect at the same and a changed address, AP roaming,
-  subnet change and persistent discovery receive and send failures separately.
-  Withdraw readiness during persistent faults. Only passive listening may restart.
-  After each recovery require signed discovery without overrides and fresh decryption.
+
+#### A6. Foreground Wi-Fi
+
+Review both required evidence sets independently for each RC and final candidate.
+Keep conditional hardware observations separate.
+
+- **Required on frozen packages.** Measure separate uninterrupted 30-minute
+  and two-hour foreground idle periods, repeated background and foreground
+  transitions, and a same-network reconnect that preserves the phone's
+  IPv4 address.
+  Keep the same app process and pairings. After each idle period or recovery,
+  require both Windows and Apple Silicon to find exactly one signed match
+  without an address override and decrypt a new sample with fresh native
+  verification. Compare bytes on each desktop.
+- **Required against candidate source.** Test same-subnet address changes,
+  prefix and subnet changes, duplicate notifications, network replacement
+  and stale callbacks. Check that a network change invalidates old operations.
+  Exercise persistent discovery receive and send errors separately. Verify
+  resource release and bounded backoff. Once the fault clears, passive
+  listening must resume automatically. Old callbacks must leave the
+  replacement listener intact.
+  Review how the plugin uses these components. If either the TCP listener
+  or UDP responder fails, the phone must stop reporting that listener as
+  ready. A replacement needs both endpoints to be live. Only passive
+  listening may restart. Never retry an accepted request or reuse approval.
+  Check phone feedback and desktop rejection of invalid or ambiguous discovery.
+- **Conditional on hardware.** Track a same-network reconnect that changes
+  the phone's IPv4 address, AP roaming, subnet changes and persistent discovery
+  receive and send faults as five distinct cases. Run them when a suitable setup is
+  available. Reassess affected cases after implementation changes or reported
+  problems. Require a live check when needed to verify a support claim or
+  resolve a regression. If required evidence is unavailable, mark it BLOCKED.
+  For each remaining unrun case, record the reason and residual risk as
+  conditional coverage. Do not claim a pass or use N/A for missing equipment.
+  Stop and investigate any failure, including in conditional cases. Never
+  reclassify a failure as missing equipment. Unresolved safety failures or
+  regressions in supported behavior block approval.
 
 ### A7. Developer USB and Shine
 

@@ -63,7 +63,7 @@ Missing required equipment or observations block approval.
 | Windows distribution | Check a real download with SmartScreen enabled and the interactive Windows PowerShell 5.1 installer with inbox PSReadLine 2.0.0. |
 | Android restart | Complete the [signed APK restart checks](../scripts/g3/android-restart.md), including Wi-Fi loss during verification. For each case require both phone-local rejections before expiry and a successful fresh request. |
 | Recovery without restart | [A5](rc-acceptance.md#a5-and-a6-recovery-and-foreground-wi-fi) requires device checks of rejection, cancellation, verification timeout, connection loss and recovery. Require no plaintext on failure and fresh approval on retry. Use deterministic tests for callback ordering, delivery deadlines and signed expiry. |
-| Foreground Wi-Fi | Repeat the 30-minute and two-hour idle checks and foreground transitions. Check reconnects with unchanged and changed addresses, AP roaming, subnet changes and persistent discovery send/receive faults. Verify recovery with signed discovery and a new decryption. |
+| Foreground Wi-Fi | [A6](rc-acceptance.md#a6-foreground-wi-fi) requires separate 30-minute and two-hour idle checks, repeated foreground transitions and same-address reconnect on hardware. Verify signed discovery and fresh decryption after recovery. Always test address changes and persistent discovery receive and send faults in automation. Track changed-address reconnect, AP roaming, subnet changes and both fault directions separately as conditional hardware checks. |
 | Developer USB and Shine | Check direct caller failures and retries over Wi-Fi and Developer USB. Exercise Shine text, file groups and Hybrid with progress off and on. Preserve output isolation and single-attempt behavior. |
 | Experimental QR | Check camera permission denial and recovery, pairing, scanning with the viewfinder off, visible and hidden, cancellation, expiry, response replay rejection and fresh retry. Record frame collection and successful decryption separately. |
 
@@ -159,10 +159,11 @@ Proceed directly to the final candidate if RC 1 passes.
 1. Confirm the version and exact internal dependencies. Run full CI and
    [registry preflight](crates-io-release.md#dispatch-a-preflight) on the
    final protected `main` commit.
-2. Build and audit the planned release assets below. Repeat the [device checks](#device-checks)
-   and verify the promised [upgrade paths](#upgrade-and-support-policy) on
-   these exact packages before publication approval. RC results cannot
-   substitute for final package acceptance.
+2. Build and audit the planned release assets below. Repeat [A1–A8](rc-acceptance.md#eight-carried-checks)
+   against the final source and frozen packages, reassessing conditional coverage.
+   Repeat the [device checks](#device-checks) and verify the promised
+   [upgrade paths](#upgrade-and-support-policy) on those packages before
+   publication approval. RC results cannot substitute for final acceptance.
 3. Verify the annotated tag, publish a stable GitHub Release and recheck
    remote digests and [versioned downloads](rc-acceptance.md#after-publication).
    [Publish and verify all four crates](crates-io-release.md#normal-publication)

@@ -74,16 +74,39 @@ and recovery read separately. Keep all private material and outputs local.
 Repeat this procedure on each RC and final candidate for A5–A7. Verify
 the actual plugin path locally. Record its match result and digest, client versions and owner observations
 per host. Use the frozen packages for live runs. Keep the offline fixture
-results separate. A failed or incomplete live case blocks approval.
+results separate. A failed or incomplete required live case blocks approval.
 
-Check Wi-Fi after 30 minutes and two hours idle, repeated foreground transitions,
-same-network reconnects with unchanged and changed addresses, AP roaming and
-a subnet change. Exercise persistent discovery receive and send faults separately.
-While either socket is unavailable, the phone must withdraw readiness. Only
-the passive listener can retry. After recovery check foreground readiness,
-authenticated discovery without an address override and a **new** decryption
-with fresh verification. Record the duration of each step. A ready label alone
-does not establish reachability.
+For [A6](../../docs/rc-acceptance.md#a6-foreground-wi-fi), start with the
+paired phone listening in the foreground. Check signed discovery on both
+desktops without an address override. Keep the app process and pairings intact.
+
+1. Time two independent idle periods of 30 minutes and two hours. Check a
+   fresh decryption on each desktop before each period. During the interval
+   allow only passive observation. Do not touch the phone, run discovery
+   or request decryption.
+2. Background the app and return repeatedly. Check that neither desktop
+   finds a matching phone in the background and that listening resumes
+   automatically on return.
+3. Disconnect and reconnect Wi-Fi on the same network. Verify actual link
+   loss, withdrawal of readiness and return of the phone's original IPv4 address.
+
+After each interval and each recovery, check foreground readiness and repeat
+signed discovery on Windows and Apple Silicon. Require one match per host
+without an address override. On each desktop decrypt a new sample with
+fresh native verification and compare the bytes. Record the duration of
+each step. Stop on unexpected requests or automatic retries of accepted
+operations.
+
+For a conditional same-network address change, verify that the phone gets
+a different IPv4 address on the same AP and subnet. Record a verified AP
+handoff and a subnet change separately. Test discovery from desktops on
+the reachable destination LAN. For persistent discovery faults, identify
+receive and send exceptions separately. Packet loss or a
+desktop timeout alone cannot establish either. Check that a failed endpoint
+withdraws readiness and only passive listening retries. Apply the same
+recovery checks. Record unrun cases and follow the A6 escalation criteria.
+Keep deterministic tests of network changes and both fault directions
+mandatory even when these hardware setups are unavailable.
 
 For [A5](../../docs/rc-acceptance.md#a5-and-a6-recovery-and-foreground-wi-fi),
 use the frozen packages on Wi-Fi and Developer USB. In the same phone process,
