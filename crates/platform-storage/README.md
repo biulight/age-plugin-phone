@@ -22,7 +22,8 @@ Windows likewise has no independent replay freshness anchor. Stronger snapshot
 protection is deferred for cross-platform validation. Sudden-power-loss and
 expanded-platform evidence remain separate; successful local tests do not establish them.
 
-Use RC 1 only with disposable data and verified independent recovery.
+Always include a verified independent recovery recipient when encrypting;
+this project is provided as-is without a third-party security audit.
 Desktop hardware key support requires
 Windows with TPM 2.0 or macOS with Secure Enclave (Apple Silicon or Intel with T2).
 Other desktop targets remain software prototypes.

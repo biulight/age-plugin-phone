@@ -251,8 +251,8 @@ Before each dispatch, recheck both allowlists, reviewer rules, branch
 protection and the workflow guard. Record the results privately and stop
 if any check fails. All other release and device checks still apply.
 
-The [RC 1 notes](releases/v0.1.0-rc.1.md) and manifests specify
-`0.1.0-rc.1` and Android RC 1 build `1005`. On December 19, 2026 the
+The [RC 1 notes](releases/v0.1.0-rc.1.md) identify `0.1.0-rc.1`.
+The Android manifest records build `1005`. On December 19, 2026 the
 39 visible binary workflow runs referenced 37 distinct commits. The
 highest explicit versionCode in those manifests was Beta 8 build `1004`
 ([run 50462055323](https://github.com/biulight/age-plugin-phone/actions/runs/50462055323)).

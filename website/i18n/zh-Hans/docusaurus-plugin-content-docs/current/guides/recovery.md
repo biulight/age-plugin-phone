@@ -17,26 +17,26 @@ sidebar_position: 4
 
 ## 升级时保留配对 {#upgrade-in-place}
 
-从 Beta 3–7 原地升级到 **Beta 8** 后，原有配对和已有加密文件都能继续使用，无需重新配对或重新加密（从 Beta 1 或 Beta 2 原地升级仍未验证）。版本变动参见[版本与已知限制](../reference/releases.md)。
+已有配对时，请保留手机身份、电脑上的配对状态和公开身份存根，不要重新运行 `setup`（新配对无法打开原配对的 `phone` 文件）。版本变化见[发布说明](../reference/releases.md#rc-1)。
 
-1. **先确认恢复密钥可用** — 断开手机连接，确认独立恢复密钥能正常解开需要保留的文件。
-2. **先更新桌面插件** — 按 [Windows](../installation/windows.md) 或 [macOS](../installation/macos.md) 指南安装 Beta 8，确认 `age-plugin-phone --version` 输出 `0.1.0-beta.8`（修改 `PATH` 后请重启 Shine）。如果你此前在 Apple Silicon Mac 上通过 Cargo（`~/.cargo/bin`）安装过旧测试版，改用 `install.sh`（`~/.local/bin`）后请运行 `type -a age-plugin-phone` 确认 `~/.local/bin` 排在前面，或执行 `cargo uninstall age-plugin-phone` 仅移除旧版可执行文件（不影响配对状态）。
-3. **用 Beta 8 Android APK 覆盖安装** — 直接安装覆盖旧版，不要先卸载 Lumekey 或清除应用数据。若提示签名冲突或 Lumekey 要求重新创建身份，请立即停止并保留两端状态。
-4. **验证原配对** — 在**设置 → 关于 Lumekey**中确认版本为 `0.1.0-beta.8`，在**设备**中查看原电脑仍在，并用原存根试解一份文件确认正常。切勿重新运行 `setup`——新配对无法解开旧的 `phone` 文件。
+1. **先验证恢复方式**。断开手机，确认独立恢复密钥能打开你需要保留的文件。如果失败，先停止升级。
+2. **先更新电脑插件**。按 [Windows](../installation/windows.md) 或 [macOS](../installation/macos.md) 指南安装，确认 `age-plugin-phone --version` 输出 `0.1.0-rc.1`；如果使用 Shine，请重启 Shine。在 Apple Silicon 上从 Cargo 改用 `install.sh` 时，请确认 `~/.local/bin` 在 `PATH` 中排在前面（也可运行 `cargo uninstall age-plugin-phone` 仅移除旧可执行文件，不会删除配对状态）。
+3. **覆盖安装签名 APK**。切勿通过卸载 Lumekey 或清除应用数据来解决升级问题。如果 Android 提示签名冲突，或 Lumekey 要求重新创建身份，立即停止并保留两端状态。
+4. **复查配对与解密**。在**设置 → 关于 Lumekey**中核对 `0.1.0-rc.1`，确认原电脑仍在**设备**列表中，并用原公开身份存根测试解密已有文件。
 
 <details>
-<summary>可选：严格升级核对清单</summary>
+<summary>严格升级核对清单（适合完整逐项验证）</summary>
 
-- 升级前，在 Lumekey 的**设备**页私下记下原电脑的完整 64 位配对指纹，并分别用原存根和独立恢复密钥试解保留文件。
-- 更新桌面插件后、安装新版 APK 前，先用原配对测试一次解密。
-- 安装 APK 前，将 `android-signature-verification.txt` 中的 `certificate_sha256` 与上一版本的可信记录比对。
-- 更新 Lumekey 后，在**设备**中逐位核对全部 64 位配对指纹，并对旧文件和新测试文件复测。如需分别验证 `phone`、`p256tag` 和 `p256tagv2`，每种格式单独准备测试文件，每个文件只含该手机收件人和一个恢复收件人（参见[收件人选择](recipients.md)）。
+- **更新前**：记下手机的原公开地址，并在**设备**中私下记录电脑的全部 64 位配对指纹。用原存根和手机验证解密保留的文件，再断开手机仅用独立恢复密钥解密同一批文件，逐字节比对结果。
+- **更新电脑后**：先重新连接手机，用新版电脑插件配合旧版手机应用打开旧文件，确认兼容后再更新 Lumekey。
+- **安装 APK 前**：将 `android-signature-verification.txt` 中的 `certificate_sha256` 与上一版本的可信记录比对，不一致时立即停止。
+- **更新手机后**：复查公开地址、设备列表和全部 64 位配对指纹均未变化，并分别用手机验证和离线恢复密钥测试旧文件与新测试文件。如需逐项核对 `phone`、`p256tag` 和 `p256tagv2`，请为每种格式准备单独的测试文件并同时加入独立恢复收件人（参见[收件人选择](recipients.md)）。
 
 </details>
 
 切勿通过降级、从旧备份快照恢复重放文件、用设备迁移工具复制配对状态或手动删除配置目录里的文件来试图修复升级问题。
 
-## 恢复中断的配对
+## 恢复中断的配对 {#interrupted-setup}
 
 如果配对过程在**电脑端已经确认完 64 位指纹之后**中断，可以运行以下命令继续完成：
 
@@ -72,7 +72,7 @@ age-plugin-phone remove-desktop-state --identity-stub "<identity-stub-path>"
 age-plugin-phone remove-orphaned-desktop-state --locator "<absolute-locator-path>"
 ```
 
-不要使用通配符，也不要按电脑名称猜测；尽量优先使用基于存根的清理。macOS 删除本地密钥引用不代表同一 Mac 上复制过的所有引用都已销毁，手机侧撤销才是最终依据。
+不要使用通配符，也不要按电脑名称猜测；尽量优先使用基于存根的清理。在 macOS 上，清理本机记录不能保证同一 Mac 上复制过的所有密钥引用都已销毁，请务必以手机侧撤销为准。
 
 <details>
 <summary>进阶清理说明（共享状态冲突与 macOS 自定义 <code>pair</code> 路径）</summary>
@@ -91,4 +91,8 @@ age-plugin-phone remove-orphaned-desktop-state --locator "<absolute-locator-path
 2. 配对新设备，向新收件人和独立恢复密钥重新加密。
 3. 验证手机解密和独立恢复两条路径都成功，再撤销旧配对或删除旧手机身份。
 
-在**设置 → 我的身份 → 删除手机身份**中完成原生确认后，会永久移除这个 Lumekey 身份的**全部**配对和密钥。若只想移除某一台电脑，请在**设备**中打开该电脑再点**撤销配对**。手机丢失时，电脑本地清理不等于撤销手机。更改收件人也不会撤销对旧密文副本的访问。
+在**设置 → 我的身份 → 删除手机身份**的原生确认页，核对**公开收件人**和**受影响的配对数**。只有确认独立恢复密钥能打开需要保留的文件后，才点**已验证恢复，删除身份**。这会永久删除手机密钥并撤销全部配对。密文仍在，但可能再也无法解密。
+
+如果上次删除中断，回到**我的身份**，展开**删除手机身份**，点**完成身份清理**，再在原生对话框中点**完成清理**，继续移除剩余密钥和配对。
+
+若只想移除某一台电脑，请在**设备**中打开该电脑再点**撤销配对**。手机丢失时，电脑本地清理不等于撤销手机。更改收件人也不会撤销对旧密文副本的访问。

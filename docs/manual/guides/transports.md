@@ -11,14 +11,16 @@ In Lumekey, open **Devices → Add computer**. For any new pairing, compare all 
 | --- | --- | --- | --- |
 | **Foreground Wi-Fi (`wifi`)** | Everyday use on the same local network, no cable needed | **Phone first.** Tap **Wi-Fi pairing → Start waiting**, then run `setup` on the computer. | Keep Lumekey open on screen with **Wi-Fi auto-listen** enabled. |
 | **Developer USB (`adb`, Android only)** | Wired use when USB debugging and ADB are enabled | **Computer first.** Run `setup` before tapping **Developer USB pairing → Connect to computer**. | Connect and authorize ADB. The computer launches the phone approval flow. |
-| **QR (`qr`)** | Offline or cross-network fallback (depends on camera, lighting, and screen size) | **Computer first.** Run `setup --transport qr`, scan the screen with Lumekey (**QR pairing → Scan pairing code**), then scan the phone's response with your computer's webcam. | Tap the scan icon on **Home** to scan the computer's QR code, then hold the phone's response up to your computer's webcam. |
+| **QR (`qr`)** | Offline or cross-network fallback (depends on camera, lighting, and screen size) | **Computer first.** Run `age-plugin-phone setup --label "My PC" --transport qr`, scan the screen with Lumekey (**QR pairing → Scan pairing code**), then scan the phone's response with your computer's webcam. | Tap the top-right scan icon on **Home** to scan the computer's QR code, then hold the phone's response up to your computer's webcam. |
 
 :::tip Remember the opposite pairing order
-- **Wi-Fi**: **Phone first** (**Wi-Fi pairing → Start waiting**) → **Computer second** (`setup --transport wifi`).
-- **Developer USB**: **Computer first** (`setup --transport adb`) → **Phone second** (**Developer USB pairing → Connect to computer**).
+- **Wi-Fi**: **Phone first** (**Wi-Fi pairing → Start waiting**) → **Computer second** (`age-plugin-phone setup --label "My PC" --transport wifi`).
+- **Developer USB**: **Computer first** (`age-plugin-phone setup --label "My PC" --transport adb`) → **Phone second** (**Developer USB pairing → Connect to computer**).
 :::
 
-If you are still waiting for a Wi-Fi or USB connection, tap **Cancel pairing** to stop. If the native confirmation dialog is already open, cancel there.
+Wi-Fi and Developer USB confirm pairing in a native dialog, while QR pairing uses a full-screen confirmation page. Choose **Fingerprints match · Pair** and confirm on the computer only after all 64 fingerprint characters match.
+
+While waiting for a connection, tap **Cancel pairing** to stop. Once confirmation opens, cancel there. If locking the screen or switching apps closes the page, check **Devices** and the desktop result before [resuming an interrupted pairing](recovery.md#interrupted-setup).
 
 ## Developer USB
 
@@ -53,11 +55,13 @@ Android automatically restarts local-network discovery if receive errors persist
 
 `ble` is reserved and unavailable. For standard `age` decryption, environment overrides take precedence over the saved route.
 
-## Decrypt with QR and use the viewfinder {#qr-viewfinder}
+## Pair or decrypt with QR and use the viewfinder {#qr-viewfinder}
 
-You can switch an existing pairing to QR for one test without re-pairing. Clear conflicting `AGE_PLUGIN_PHONE_ADB_SERIAL` and `AGE_PLUGIN_PHONE_WIFI_ADDRESS` overrides first, and check camera access in the actual caller. Device testing of QR with `tag` remains incomplete.
+For **QR pairing**, run `age-plugin-phone setup --label "My PC" --transport qr` on your computer first, then tap **QR pairing → Scan pairing code** in Lumekey. On the full-screen confirmation page, let your computer scan the complete sequence of response codes (if confirmation is disabled, unfold the phone or enlarge the app window so every frame fits), then verify all 64 fingerprint characters and confirm on both devices.
 
-The optional desktop viewfinder opens a small live camera preview window on your computer so you can align a phone screen (especially a small or folded cover screen) with your webcam. It is off by default; setting `AGE_PLUGIN_PHONE_QR_PREVIEW=1` enables it for both `age` decryption and `setup --transport qr`. The examples below select QR and enable the viewfinder—omit `AGE_PLUGIN_PHONE_QR_PREVIEW` to scan without a preview window. Replace `<identity-stub-path>` with your original public stub path and choose an unused output filename.
+You can also switch an existing pairing to QR for decryption without re-pairing. Clear conflicting `AGE_PLUGIN_PHONE_ADB_SERIAL` and `AGE_PLUGIN_PHONE_WIFI_ADDRESS` overrides first, and check camera access in the actual caller. QR remains experimental.
+
+The optional desktop viewfinder opens a small live camera preview window on your computer so you can align a phone screen (especially a small or folded cover screen) with your webcam. It is off by default; setting `AGE_PLUGIN_PHONE_QR_PREVIEW=1` enables it for both `age` decryption and QR pairing. The examples below select QR and enable the viewfinder—omit `AGE_PLUGIN_PHONE_QR_PREVIEW` to scan without a preview window. Replace `<identity-stub-path>` with your original public stub path and choose an unused output filename.
 
 Run in a new PowerShell window and close it after the test.
 

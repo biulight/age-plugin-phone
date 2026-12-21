@@ -96,8 +96,9 @@ class Manual(unittest.TestCase):
                     self.assertEqual(tags, {f'{self.base}/tag/v{self.version}'})
                     cargo = re.findall(r"""cargo install age-plugin-phone --version ['"]?=([^\s'"]+)""", text)
                     self.assertEqual(set(cargo), {self.version})
-                    for key, expected in [('release_version', self.version), ('version_code', str(self.code)),
-                                          ('signature_verification', 'passed')]:
+                    self.assertNotIn('version_code', text)
+                    self.assertNotRegex(text, rf'\b{self.code}\b')
+                    for key, expected in [('release_version', self.version), ('signature_verification', 'passed')]:
                         self.assertEqual(set(re.findall(rf'\b{key}:\s*([\w.-]+)', text)), {expected}, key)
                     apks = re.findall(r"""adb\s+install\s+-r\s+["']?(?:\.[\\/])?([^\s`"']+)""", text)
                     self.assertEqual(set(apks), {self.files['android'][0]})

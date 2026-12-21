@@ -5,7 +5,7 @@ sidebar_position: 4
 
 # 第一次加密与解密
 
-按 [Windows 安装指南](installation/windows.md)或 [macOS 安装指南](installation/macos.md)准备电脑和 Android 手机，并新建一个空目录存放测试文件。已有配对？请先[核对升级步骤](guides/recovery.md)，然后用原存根和[电脑导出的配对地址](guides/recipients.md)直接从第 2 步开始。
+按 [Windows 安装指南](installation/windows.md)或 [macOS 安装指南](installation/macos.md)准备电脑和 Android 手机，并新建一个空目录存放测试文件。已有配对？请先[核对升级步骤](guides/recovery.md#upgrade-in-place)，然后用原存根和[电脑导出的配对地址](guides/recipients.md)直接从第 2 步开始。
 
 ## 1. 配对手机
 
@@ -17,7 +17,7 @@ sidebar_position: 4
 age-plugin-phone setup --label "My PC" --transport wifi
 ```
 
-- **开发者 USB（先电脑，后手机）**：连接 Android 手机并授权 ADB。**先执行下方命令**，再在手机点**开发者 USB 配对 → 连接电脑**。若有多台设备，配对时加上 `--adb-serial SERIAL`，解密时设置 [`AGE_PLUGIN_PHONE_ADB_SERIAL`](reference/commands.md)。
+- **开发者 USB（先电脑，后手机）**：连接 Android 手机并授权 ADB。**先执行下方命令**，再在手机点**开发者 USB 配对 → 连接电脑**。若有多台设备，配对时加上 `--adb-serial SERIAL`，解密时设置 [`AGE_PLUGIN_PHONE_ADB_SERIAL`](reference/commands.md#environment-variables)。
 
 ```sh
 age-plugin-phone setup --label "My PC" --transport adb
@@ -26,10 +26,10 @@ age-plugin-phone setup --label "My PC" --transport adb
 **核对并确认 64 位配对指纹：**
 
 1. 逐位核对两端显示的**全部 64 位配对指纹**。电脑名称未经验证。任何一位不同请立即取消。
-2. 核对无误后，在 Lumekey 的原生配对对话框中点**完整指纹一致**。
-3. 在 5 分钟内向电脑终端输入**不含空格**的 64 位小写十六进制指纹（确认与手机逐位一致后，可手输或直接复制电脑终端打印出的连续指纹粘贴确认）。
+2. 核对无误后，在 Lumekey 的原生配对对话框中点**指纹一致，确认配对**。
+3. 逐位核对一致后，直接复制电脑终端显示的 64 位连续小写十六进制字符串并粘贴（或手动输入，**不含空格**），按回车确认。电脑端配对会话的 5 分钟时限包含等待手机响应的时间。
 
-保存电脑输出的 `Public identity stub`（公开身份存根路径）和 `Recipient`（收件人地址）。默认存根保存在 Windows 的 `%LOCALAPPDATA%\age-plugin-phone` 或 macOS 的 `~/Library/Application Support/age-plugin-phone`，随时可运行 `age-plugin-phone recipients -i "<identity-stub-path>"` 重新查看收件人地址。若配对中断，请按[恢复中断的配对](guides/recovery.md)处理。
+保存电脑输出的 `Public identity stub`（公开身份存根路径）和 `Recipient`（收件人地址）。默认存根保存在 Windows 的 `%LOCALAPPDATA%\age-plugin-phone` 或 macOS 的 `~/Library/Application Support/age-plugin-phone`，随时可运行 `age-plugin-phone recipients -i "<identity-stub-path>"` 重新查看收件人地址。若配对中断，请按[恢复中断的配对](guides/recovery.md#interrupted-setup)处理。
 
 :::caution 请使用电脑输出的配对地址
 Lumekey 中**设置 → 公开地址**里的**手机地址 · v1** 仅用于兼容旧格式。加密新文件请始终使用电脑端 `setup` 或 [`age-plugin-phone recipients`](guides/recipients.md) 输出的地址。
@@ -50,7 +50,7 @@ $identityStub = "<printed-public-identity-stub-path>"
 $phoneRecipient = "<printed-recipient>"
 age-keygen -pq=false -o .\recovery-test-identity.txt
 $recoveryRecipient = age-keygen -y .\recovery-test-identity.txt
-Set-Content -NoNewline -Encoding utf8 .\probe.txt "synthetic beta probe"
+Set-Content -NoNewline -Encoding utf8 .\probe.txt "synthetic test file"
 age -e -r $phoneRecipient -r $recoveryRecipient -o .\probe.txt.age .\probe.txt
 ```
 
@@ -66,7 +66,7 @@ age -d -i $identityStub -o .\probe.phone.txt .\probe.txt.age
 age -d -i .\recovery-test-identity.txt -o .\probe.recovery.txt .\probe.txt.age
 ```
 
-查看两份解密内容（应输出 `synthetic beta probe`），并校验 SHA-256 哈希与原文件完全一致（一致时后两行不会输出任何内容）：
+查看两份解密内容（应输出 `synthetic test file`），并校验 SHA-256 哈希与原文件完全一致（一致时后两行不会输出任何内容）：
 
 ```powershell
 Get-Content .\probe.phone.txt
@@ -84,7 +84,7 @@ identityStub='<printed-public-identity-stub-path>'
 phoneRecipient='<printed-recipient>'
 age-keygen -pq=false -o recovery-test-identity.txt
 recoveryRecipient=$(age-keygen -y recovery-test-identity.txt)
-printf '%s' 'synthetic beta probe' > probe.txt
+printf '%s' 'synthetic test file' > probe.txt
 age -e -r "$phoneRecipient" -r "$recoveryRecipient" -o probe.txt.age probe.txt
 ```
 
@@ -100,7 +100,7 @@ age -d -i "$identityStub" -o probe.phone.txt probe.txt.age
 age -d -i recovery-test-identity.txt -o probe.recovery.txt probe.txt.age
 ```
 
-查看两份解密内容（应输出 `synthetic beta probe`），并用 `cmp` 校验与原文件逐字节一致（一致时 `cmp` 不会输出任何内容）：
+查看两份解密内容（应输出 `synthetic test file`），并用 `cmp` 校验与原文件逐字节一致（一致时 `cmp` 不会输出任何内容）：
 
 ```sh
 cat probe.phone.txt; echo

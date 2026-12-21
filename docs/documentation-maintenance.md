@@ -83,7 +83,10 @@ Do not include unpublished downloads in a site deployment.
 After verifying the public Release, versioned downloads, all four crates
 and fresh installs, update the pin and both locales together in a separate
 documentation change. Take the version and build from the verified release
-record. Run the [local checks](#local-checks) before merging. The offline
+record. Use the release version in public instructions and release notes.
+Keep the Android versionCode in the pin and verification records. Check the
+release version, signature result and certificate in the installation guides.
+Run the [local checks](#local-checks) before merging. The offline
 checker allows the workspace to lead the pin only with a newer version
 and higher Android build. It cannot verify that publication took place.
 

@@ -172,7 +172,8 @@ class CheckoutInputs(unittest.TestCase):
                     text = (ROOT / 'docs' / guide).read_text(encoding='utf-8')
                     self.assertIn(f'`v{version}.md`', text)
                     self.assertEqual(re.findall(r'`age-plugin-phone ([^`\s]+)`', text), [version])
-                    self.assertEqual(re.findall(r'build \*\*(\d+)\*\*', text), [str(code)])
+                    self.assertNotIn('version_code', text)
+                    self.assertNotRegex(text, rf'\b{code}\b')
 
     def test_rc1_upgrade_instructions_match_build_inputs(self):
         with contextlib.chdir(ROOT):
@@ -180,10 +181,12 @@ class CheckoutInputs(unittest.TestCase):
             if version == VERSION:
                 self.assertEqual(candidate.android_code(), ANDROID_CODE)
             notes = build.notes(VERSION)
-        self.assertEqual(re.findall(r'Install build \*\*(\d+)\*\* over', notes), [str(ANDROID_CODE)])
+        self.assertIn('Install the signed Android APK over the existing app.', notes)
+        self.assertNotIn('version_code', notes)
+        self.assertNotRegex(notes, rf'\b{ANDROID_CODE}\b')
         self.assertEqual(re.findall(r'`age-plugin-phone ([^`\s]+)`', notes), [VERSION])
         signing = (ROOT / 'docs/release-signing.md').read_text(encoding='utf-8')
-        self.assertIn(f'RC 1 build `{ANDROID_CODE}`', signing)
+        self.assertIn(f'Android manifest records build `{ANDROID_CODE}`', signing)
 
 
 class Pipeline(unittest.TestCase):

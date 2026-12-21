@@ -40,7 +40,7 @@ key usability. Check that both age and Shine use the same verified copy.
 ## Pair the Android phone
 
 Verify the signed APK and `android-signature-verification.txt` against the
-checksum list. Check the original certificate and Android build **1005**.
+checksum list. Check the original certificate and release version `0.1.0-rc.1`.
 Already paired? Skip setup. Read retained files with the new CLI and old
 phone app first. Update the app in place, then check the original identity,
 all 64 fingerprint digits and unchanged stub. Stop on any discrepancy.

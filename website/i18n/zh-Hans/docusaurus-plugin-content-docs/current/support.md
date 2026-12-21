@@ -9,11 +9,11 @@ sidebar_position: 2
 
 | 平台 | 当前状态 | 要求与限制 |
 | --- | --- | --- |
-| **Windows** | Beta 测试 | Windows 11（或更新版本）x64 系统，配备 TPM 2.0 与 Microsoft Platform Crypto Provider。提供 PowerShell 安装脚本、便携 ZIP 与源码安装方式。不支持 Windows Server，也不回退到软件密钥。 |
-| **macOS** | Beta 测试 | 需要 macOS 14 或更高版本和 Secure Enclave。Apple Silicon Mac 可用[预编译包](installation/macos.md#install-plugin)或从源码安装。Intel Mac 必须配备 Apple T2 安全芯片，且只能[从源码安装](installation/macos.md#build-from-source)。 |
-| **Android** | Beta 测试 | 已签名的 ARM64 APK。需要设备具备 StrongBox（P-256）安全硬件并开启强生物识别（指纹或安全面容解锁）。仅满足 Android 系统版本不代表一定具备 StrongBox。 |
+| **Windows** | RC 1 | Windows 11（或更新版本）x64 系统，配备 TPM 2.0 与 Microsoft Platform Crypto Provider。提供 PowerShell 安装脚本、便携 ZIP 与源码安装方式。不支持 Windows Server，也不回退到软件密钥。 |
+| **macOS** | RC 1 | 需要 macOS 14 或更高版本和 Secure Enclave。Apple Silicon Mac 可用[预编译包](installation/macos.md#install-plugin)或从源码安装。Intel Mac 必须配备 Apple T2 安全芯片，且只能[从源码安装](installation/macos.md#build-from-source)。 |
+| **Android** | RC 1 | 已签名的 ARM64 APK。需要设备具备 StrongBox（P-256）安全硬件并开启强生物识别（指纹或安全面容解锁）。仅满足 Android 系统版本不代表一定具备 StrongBox。 |
 | **iOS** | 暂未公开分发 | 仅限内部开发测试（iOS 17+，使用 Secure Enclave 与 Face ID/Touch ID）。暂无 App Store 或 TestFlight 安装包，不支持开发者 USB。 |
-| **Linux 桌面** | 暂不支持 | 当前 Beta 尚未提供受支持的桌面硬件密钥配置路径。 |
+| **Linux 桌面** | 暂不支持 | RC 1 尚未提供受支持的桌面硬件密钥配置路径。 |
 
 ## 如何检查硬件是否支持
 
@@ -31,12 +31,12 @@ sidebar_position: 2
 
 ## 项目实测设备
 
-Beta 8 实测使用了下表中的三星手机。Windows 电脑和 Apple Silicon Mac 沿用原配对，验证了新旧密文。Intel Mac 使用全新配对和新密文。三台电脑均通过前台 Wi-Fi 解密了三种格式的文件，并在手机离线时独立恢复了这些文件。早期版本还在 Windows 上测试过开发者 USB 和手机折叠外屏扫码。iPhone 测试使用开发版。
+RC 1 使用下表中的三星手机验证了 Windows、Apple Silicon 和 Intel T2 三台电脑的原配对。三台电脑均通过前台 Wi-Fi 解密了全部三种格式（`phone`、`p256tag` 和 `p256tagv2`）的新旧文件，并在手机离线时独立恢复。Windows 和 Apple Silicon 还验证了开发者 USB 以及使用手机折叠外屏的二维码配对和解密。下表中的 iPhone 仅用于内部开发测试。
 
 | 平台 | 测试设备 |
 | --- | --- |
 | Android | 三星 SM-F9660（Android 16） |
-| iOS | iPhone 15 Pro |
+| iOS（仅内部开发，暂未公开） | iPhone 15 Pro |
 | Windows | Windows 11 x64 电脑，配备 TPM 2.0 |
 | macOS | Apple Silicon MacBook Pro（MacBookPro18,3，macOS 27.0.1，已安装 Xcode），使用 ARM64 预编译包 |
 | macOS | 配备 T2 的 Intel MacBook Pro（MacBookPro15,2，macOS 15.7.7），从源码编译 x86_64 版本 |
@@ -45,7 +45,7 @@ Beta 8 实测使用了下表中的三星手机。Windows 电脑和 Apple Silicon
 
 ## 所需工具与网络说明
 
-- **age 客户端**：安装 `age` 1.3.1 或 1.4.0（默认 `phone` 示例均适用）。使用原生 `tag` 地址时，请核对[加密端版本](guides/recipients.md)。
+- **age 客户端**：安装 `age` 1.3 或更高版本（已在 1.3.1、1.3.2 和 1.4.0 上实测；默认 `phone` 示例均适用）。使用原生 `tag` 地址时，请核对[加密端版本](guides/recipients.md)。
 - Intel Mac 需要**从源码编译**，Apple Silicon 和 Windows 用户可自行选择。需要 Rust 1.88+，macOS 还需要 Xcode Command Line Tools，Windows 还需要 MSVC C++ Build Tools 和 Windows SDK。
 - **前台 Wi-Fi**：因为 Lumekey 不依赖云端推送服务器，所以使用时需保持应用在前台并连在可互通的本地 IPv4 网络中，不支持后台唤醒。
 - **开发者 USB**：需要 Android Platform-Tools（`adb`）、USB 调试和明确的 ADB 授权。请注意，获准使用 ADB 的电脑对手机拥有比本应用所需更广的访问能力。

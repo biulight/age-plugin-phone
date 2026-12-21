@@ -1,9 +1,8 @@
 # RC and final acceptance
 
-**Freeze preparation only.** Apply all eight [carried checks](roadmap.md#checks-carried-into-rc-1)
-to each RC and final candidate. [Beta 8](roadmap.md#shipped-in-beta-8) shipped at `b510582`.
-The support update at `be11146` and native pairing changes at `b9adb61`
-followed that tag. Neither is covered by the Beta 8 device results.
+[RC 1](roadmap.md#shipped-in-rc-1) shipped at `9bf87ac` after independent
+review and acceptance. Apply all eight [checks](roadmap.md#checks-carried-into-rc-1)
+to each subsequent RC and the final candidate using its own frozen packages.
 No Beta waiver carries forward.
 
 ## Decisions and owners
@@ -16,8 +15,9 @@ No Beta waiver carries forward.
 | Approve v0.1.0 | Maintainer and publication approver | Resolve RC blockers. Confirm supported devices and uses, independent recovery, security maintenance, reporting and deprecation policy. Repeat **all** build, review of changes, device and in-place upgrade checks using the final commit and final packages. Only stable may become latest. |
 
 After each public promotion complete the [public download and registry checks](#after-publication).
-Keep Beta and RC use limited to disposable or synthetic data with independent recovery.
-The freeze does not authorize production use. Before stable publication, document the
+Acceptance tests use synthetic or disposable samples with independent recovery so no real
+secrets enter verification records. Protocol freeze alone is not a third-party security audit
+or a stable maintenance commitment. Before stable publication, document the
 [desktop snapshot restore limit](threat-model.md#desktop-replay-persistence-and-restore-boundary)
 and align SECURITY, README, crate READMEs and package guides with verified claims.
 Review proposed changes for both manual locales separately. Keep the public
@@ -414,5 +414,5 @@ installation step in the [preparation review](independent-rc1-review-2026-12-19.
 Only then [advance both public manuals](documentation-maintenance.md#publication).
 
 If published RC 1 exposes a blocker, fix it, add regression coverage and
-repeat acceptance on RC 2. Add no new features. If RC 1 passes, proceed
+repeat acceptance on RC 2. Add no new features. Otherwise proceed
 directly to a separate final candidate. Never promote RC results to final.

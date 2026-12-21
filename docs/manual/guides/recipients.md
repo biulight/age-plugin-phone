@@ -14,19 +14,17 @@ Choose the public address format for new encryption. Both formats use the same p
 
 | Choice | Address prefix | Encrypting machine | Privacy and compatibility |
 | --- | --- | --- | --- |
-| `phone` (default) | `age1phone1…` | Compatible age client and `age-plugin-phone` | Phone v2 uses private paired-desktop selection; unambiguous legacy v1 files remain readable |
+| `phone` (default) | `age1phone1…` | Compatible age client and `age-plugin-phone` | Stronger recipient privacy (observers cannot tell from a ciphertext whether it targets your address); unambiguous legacy v1 files remain readable |
 | `tag` (explicit) | `age1tag1…` | Any client with native tag encryption; no phone plugin needed | Anyone who knows the tag address can test whether a ciphertext stanza may target it |
 
 :::note Use the address from your computer
 In Lumekey, **Settings → Public address → Phone address · v1** shows a legacy phone-only address. Both v1 and paired v2 addresses start with `age1phone1…`. Always use `age-plugin-phone setup` or `age-plugin-phone recipients` on the paired computer to get your v2 or tag address.
 :::
 
-For the same P-256 tag address (`age1tag1…`), the encrypting client determines the file format. Hybrid post-quantum addresses (`age1tagpq1…`) are unsupported.
+You do not choose between `p256tag` and `p256tagv2` manually: for the same P-256 tag address (`age1tag1…`), the encrypting client selects the format automatically, and RC 1 reads both. Hybrid post-quantum addresses (`age1tagpq1…`) are unsupported.
 
-- **`p256tag`** — Supported since Beta 3. Verified clients that write it include `age` 1.3.1, `age` 1.3.2, and `rage` 0.12.1. Its short recipient-hash prefix allows an observer to correlate files by enumeration.
-- **`p256tagv2`** — `age` 1.4.0 and `rage` 0.13.0 write this format. Both devices need Beta 4 or later. If either is older, [upgrade the desktop plugin and phone app](recovery.md) together. Your tag address and P-256 key stay the same, with no re-encryption needed.
-
-If either device still runs Beta 3, use the default `phone` recipient for new files with `age` 1.4.0 or `rage` 0.13.0. For existing `p256tagv2` files, use a recovery identity included at encryption or keep the files until both devices are updated.
+- **`p256tag`** — Written by `age` 1.3.1, `age` 1.3.2, and `rage` 0.12.1. Its short recipient-hash prefix allows an observer to correlate files by enumeration.
+- **`p256tagv2`** — Written by `age` 1.4.0 and `rage` 0.13.0. If either device is out of date, [upgrade in place](recovery.md#upgrade-in-place). Keep the original identity and pairing to continue using the same tag address without re-encrypting files.
 
 ## Export from an existing pairing
 
@@ -39,10 +37,10 @@ age-plugin-phone recipients -i "<identity-stub-path>" --recipient-type phone
 
 Each command prints one public recipient without contacting the phone or reading private state. You can export both addresses from the same pairing.
 
-Use the following command only if you are creating a **new** pairing and want it to display a tag address right away:
+Use the following command only if you are creating a **new** pairing and want it to display a tag address right away (add `--json` if you need machine-readable output):
 
 ```sh
-age-plugin-phone setup --label "My PC" --recipient-type tag --json
+age-plugin-phone setup --label "My PC" --recipient-type tag
 ```
 
 This example uses the default `auto` connection policy; follow its [platform-specific order](transports.md). Full fingerprint comparison is still required. When resuming a confirmed setup whose public file was already created with `tag`, repeat `--recipient-type tag`; a conflicting type is rejected.
