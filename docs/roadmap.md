@@ -260,6 +260,27 @@ See the [protocol](protocol.md) and [version guide](manual/reference/releases.md
 
 ## After v0.1.0
 
+### v0.2.0 — Unified automatic transport selection
+
+Use the same `auto` policy on Windows and macOS for pairing and decryption.
+[Explicit transport choices](manual/guides/transports.md#automatic-routing-and-manual-overrides)
+and route hints continue to take precedence over automatic selection.
+
+1. Prefer foreground Wi-Fi when discovery finds one matching listener.
+2. If none responds, check whether ADB is available and exactly one eligible
+   Android device is online and authorized. For decryption, confirm that the
+   device matches the existing pairing. Skip ADB for iPhone.
+3. Offer QR when neither Wi-Fi nor Developer USB is available.
+
+Report the selected route or explain why selection stopped. Stop on discovery
+errors or a device mismatch. If multiple devices match, ask the user to choose.
+Finish selection before creating a pairing offer or unwrap request. Never
+switch routes or silently retry after that point.
+
+Verify upgrades with existing `auto` pairings on both desktop platforms.
+Preserve identities, pairings and access to existing ciphertext. Each unwrap
+still requires fresh native verification on the phone.
+
 ### Before expanding support
 
 - Apply the [device checks](release-signing.md#device-checks-by-release-scope)
