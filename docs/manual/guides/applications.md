@@ -20,7 +20,7 @@ age -d -i "<identity-stub-path>" -o recovered.txt example.age
 
 Pass the stub to `-i` (not `-R`, which is for recipient lists). Encryption needs no phone authorization. Decryption is interactive: keep the phone reachable and approve each native verification prompt—no unattended or cached-approval mode exists. Always use a fresh output filename and check the exit status before using decrypted data.
 
-You can pair multiple computers to one phone (each computer keeps its own pairing and stub) and pass multiple identity files to `age` using repeated `-i` flags. Beta 2 and later let `age` continue past a valid v2 phone stanza that targets a different identity. Missing or corrupt private state is still fatal, and once a pairing is selected, cancellation or failure never falls back to another pairing.
+You can pair multiple computers to one phone (each computer keeps its own pairing and stub) and pass multiple identity files to `age` using repeated `-i` flags. `age` can continue past a valid v2 phone stanza that targets a different identity. Missing or corrupt private state is still fatal, and once a pairing is selected, cancellation or failure never falls back to another pairing.
 
 ## Use Shine or another compatible application
 
@@ -33,13 +33,13 @@ After changing `PATH` on Windows or macOS, restart Shine so it picks up the upda
 <details>
 <summary>Note for Shine 2.14.2</summary>
 
-When progress messages are off (the default), Shine 2.14.2 may omit retry guidance after a failed decryption over Wi-Fi or Developer USB. Check **Last request** on Lumekey and verify whether decryption succeeded in Shine before starting a fresh request. If no prompt appeared on the phone, check the selected plugin and transport first.
+When progress messages are off (the default), Shine 2.14.2 can omit retry guidance for its file groups and Hybrid mode after a failed decryption over Wi-Fi or Developer USB. Check **Last request** on Lumekey and verify whether decryption succeeded in Shine before starting a fresh request. If no prompt appeared on the phone, check the selected plugin and transport first.
 
 </details>
 
 Other `age`-compatible applications need the same two values (public recipient and identity-stub path) plus an interactive plugin path. For [tag mode](recipients.md), check which `age` or `rage` version the application invokes.
 
-For GUI apps, check their inherited `PATH`, camera/network permissions, and transport environment variables separately from Terminal. USB and Wi-Fi progress hints are quiet by default; set `AGE_PLUGIN_PHONE_MESSAGES=1` to enable payload-free hints (QR stays visible because the phone must scan the request). See the [environment reference](../reference/commands.md).
+For GUI apps, check their inherited `PATH`, camera/network permissions, and transport environment variables separately from Terminal. USB and Wi-Fi progress hints are quiet by default; set `AGE_PLUGIN_PHONE_MESSAGES=1` to enable payload-free hints (QR stays visible because the phone must scan the request). See the [environment reference](../reference/commands.md#environment-variables).
 
 ## Verify the caller
 

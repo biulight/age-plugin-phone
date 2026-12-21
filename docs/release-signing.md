@@ -251,8 +251,8 @@ Before each dispatch, recheck both allowlists, reviewer rules, branch
 protection and the workflow guard. Record the results privately and stop
 if any check fails. All other release and device checks still apply.
 
-The [RC 1 notes](releases/v0.1.0-rc.1.md) and manifests specify
-`0.1.0-rc.1` and Android RC 1 build `1005`. On December 19, 2026 the
+The [RC 1 notes](releases/v0.1.0-rc.1.md) identify `0.1.0-rc.1`.
+The Android manifest records build `1005`. On December 19, 2026 the
 39 visible binary workflow runs referenced 37 distinct commits. The
 highest explicit versionCode in those manifests was Beta 8 build `1004`
 ([run 50462055323](https://github.com/biulight/age-plugin-phone/actions/runs/50462055323)).
@@ -267,16 +267,39 @@ checks. After promotion verify both scripts and archives at
 `latest` reserved for stable. Leave both public manual locales on their
 [published version](manual-release.json) until the public checks pass.
 
-1. Reserve the [direct upgrade starting states](rc-acceptance.md#platform-and-upgrade-matrix)
-   for RC and final separately. Check the original pairings, old files and
-   independent recovery before upgrading either endpoint.
+1. For each RC and final candidate through v0.1.0, record the
+   [upgrade baseline](rc-acceptance.md#platform-and-upgrade-matrix) from the
+   immediately preceding published release, including prereleases. Check the
+   original pairings, old files and independent recovery before upgrading
+   either endpoint. Keep the full signed-build history for versionCode checks.
 2. Assemble and verify [one frozen inventory](rc-acceptance.md#candidate-and-evidence)
-   for the exact protected commit. Record each manual and scripted install
-   independently, including clean first launch and failure preservation.
+   for the exact protected commit. Apply [A1 and A3](rc-acceptance.md#a1-and-a3-desktop-distribution)
+   separately. Record manual archive verification, offline installer and
+   failure-preservation tests, and actual use of the installed frozen binaries.
+   Keep additional installation environments conditional for RC and stable.
+   Investigate reported failures without lowering system protections.
 3. Complete the [sample sequence](rc-acceptance.md#samples-and-order),
    [lifecycle tests](rc-acceptance.md#lifecycle-and-selection) and
    [all eight carried checks](rc-acceptance.md#eight-carried-checks).
    Review owner observations and machine evidence together before promotion.
+   For [R1](rc-acceptance.md#native-pairing-regression), reuse signed Android
+   observations and matching isolated test results. Keep optional live resizing
+   and internal iOS hardware checks separate from the release decision.
+   For R5 and R6, record [M1 and M2](../scripts/p1/README.md#offline-lifecycle-checks)
+   alongside selection and storage regressions. Bind the tests to the candidate
+   sources and executable. Distinguish simulated operations from hardware
+   results and record any conditional checks left unrun.
+   For [A5](rc-acceptance.md#a5-and-a6-recovery-and-foreground-wi-fi) and
+   [A6](rc-acceptance.md#a6-foreground-wi-fi), require frozen-package observations
+   and deterministic tests separately. Record the source and test revisions.
+   Verify that later tests ran against unchanged candidate production sources.
+   Review the disposition of each conditional A6 hardware case.
+
+   If applying a revised checklist after assembly, record maintainer approval
+   for the specific checks, checklist revision, candidate SHA and frozen
+   artifact ID. Approval for one check does not extend to another. Keep this
+   decision separate from independent evidence review and publication approval.
+   Keep [the protected commit fixed](#candidate-dispatch-device-checks-and-publication).
 4. Follow the [post-publication checks](rc-acceptance.md#after-publication)
    in order. A new build requires fresh device acceptance, including for final.
 

@@ -12,9 +12,11 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.PosixFilePermission
 import java.util.Base64
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
@@ -223,6 +225,50 @@ class PairingStateStoreTest {
                 OfflineEnvelopeCrypto.verifyRequestAndConsume(request().copyOf(12), it, now())
             }
             OfflineEnvelopeCrypto.verifyRequestAndConsume(request(), it, now())
+        }
+    }
+
+    @Test
+    fun rejectedInputCannotOwnOrReplaceTheLastStreamResult() {
+        for (route in listOf(RequestTransport.WIFI, RequestTransport.USB)) {
+            for (priorError in listOf(null, "user_cancelled")) {
+                val root = temporary.newFolder()
+                val state = UnwrapOperationState<UUID> { it }
+                var updates = 0
+                val feedback = RuntimeFeedback { updates++ }
+                fun finishFailure(token: UUID, error: String, at: Long) {
+                    state.takePending(token)?.let { feedback.finish(route, error, at) }
+                }
+
+                feedback.finish(route, priorError, now() - 60)
+                val expected = requireNotNull(feedback.lastRequest)
+                PairingStateStore.createAt(root, record(), now(), 2, JvmDurableFileOperations).use { store ->
+                    // Component boundary only. The Android listener and native prompt run on device.
+                    val file = stateFiles(root).single()
+                    val before = file.readBytes()
+                    for ((input, at) in listOf(request().copyOf(12) to now(), request() to expires() + 1)) {
+                        val worker = UUID.randomUUID()
+                        assertThrows(OfflineEnvelopeCrypto.ProtocolException::class.java) {
+                            OfflineEnvelopeCrypto.requestScope(input)
+                            OfflineEnvelopeCrypto.verifyRequestAndConsume(input, store, at)
+                            state.pending = worker
+                        }
+                        // Even a late completion for this worker must have no effect.
+                        finishFailure(worker, "authentication_failed", at)
+                        assertNull(state.pending)
+                        assertNull(state.response)
+                        assertArrayEquals(before, file.readBytes())
+                        assertEquals(expected, feedback.lastRequest)
+                        assertEquals(1, updates)
+                    }
+                }
+                // A new owner can still update feedback through the same completion gate.
+                val next = UUID.randomUUID()
+                state.pending = next
+                finishFailure(next, "user_cancelled", expires() + 2)
+                assertEquals(RuntimeFeedback.Result(route.wireName, "cancelled", expires() + 2), feedback.lastRequest)
+                assertEquals(2, updates)
+            }
         }
     }
 

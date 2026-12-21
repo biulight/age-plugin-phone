@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # 命令与环境变量
 
-本参考适用于 **0.1.0-beta.8**。日常使用优先选择自动管理本地文件路径的 `setup`。运行 `age-plugin-phone --help` 或 `age-plugin-phone <command> --help` 查看完整用法；不带子命令执行等同于 `status`。
+本参考适用于 **0.1.0-rc.1**。日常使用优先选择自动管理本地文件路径的 `setup`。运行 `age-plugin-phone --help` 或 `age-plugin-phone <command> --help` 查看完整用法；不带子命令执行等同于 `status`。
 
 ## 常用命令
 
@@ -52,7 +52,7 @@ Windows 要求电脑状态、重放状态、自动生成的重放锁文件（`<r
 
 `unwrap` 处理单个密文段，而不是整个加密文件；不要在报告中收集原始密文段或请求值。`qr-capture-probe` 仅验证扫描，不完成配对或解密；不要公开其 QR 输出。隐藏的 age 协议与清理辅助命令不是用户接口。
 
-## 环境变量
+## 环境变量 {#environment-variables}
 
 在启动 `age` 的进程中设置这些变量。`setup` 和显式诊断命令使用各自的连接选项。
 
@@ -61,7 +61,7 @@ Windows 要求电脑状态、重放状态、自动生成的重放锁文件（`<r
 | `AGE_PLUGIN_PHONE_TRANSPORT` | 配对保存的选择 | 覆盖标准 age 调用的连接方式；接受 `auto`、`adb`、`wifi`、`qr` 和保留的 `ble` |
 | `AGE_PLUGIN_PHONE_ADB_SERIAL` | 不显式指定设备 | 为标准 age 调用选择 Android 设备；有多台 ADB 设备时需要设置 |
 | `AGE_PLUGIN_PHONE_WIFI_ADDRESS` | 符合条件时自动发现 | 诊断用私有 IPv4 端点，包含端口；通常无需指定地址 |
-| `AGE_PLUGIN_PHONE_QR_PREVIEW` | 关闭 | 设为 `1`、`true`、`yes` 或 `on`（不区分大小写并忽略首尾空白）可开启 Windows 和 macOS 的[扫码取景框](../guides/transports.md#qr-viewfinder)，同时适用于 `age` 解密和 `setup --transport qr`。连接方式需另选 `qr` |
+| `AGE_PLUGIN_PHONE_QR_PREVIEW` | 关闭 | 设为 `1`、`true`、`yes` 或 `on`（不区分大小写并忽略首尾空白）可开启 Windows 和 macOS 的[扫码取景框](../guides/transports.md#qr-viewfinder)，同时适用于 `age` 解密和二维码配对。连接方式需另选 `qr` |
 | `AGE_PLUGIN_PHONE_MESSAGES` | 关闭 | 设为 `1`、`true`、`yes` 或 `on`（不区分大小写并忽略首尾空白）启用不含载荷的电脑端进度提示；关闭时仍显示 QR |
 | `AGE_PLUGIN_PHONE_CONFIG_DIR` | `%LOCALAPPDATA%\age-plugin-phone`（Windows）或 `~/Library/Application Support/age-plugin-phone`（macOS） | 绝对路径形式的替代配置根目录；配对和后续 `age` 调用必须使用相同值 |
 

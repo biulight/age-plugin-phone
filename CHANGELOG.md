@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## [0.1.0-rc.1](docs/releases/v0.1.0-rc.1.md) — Unreleased
+## [0.1.0-rc.1](docs/releases/v0.1.0-rc.1.md) — 2026-12-21
 
 - Use native pairing dialogs for Wi-Fi and Developer USB and a full-screen
   QR confirmation page. Android requires the entire QR sequence to fit
@@ -13,9 +13,11 @@ All notable changes to this project are documented here.
 - Distinguish QR scan timeout and invalid fragments from camera failure.
   Direct users to system settings when camera access is denied. Improve
   interrupted pairing feedback and expire idle iOS QR assemblies in internal tests.
-- Prepare Android build 1005 with the existing signing identity. Keep the
-  protocol v2 baseline, three recipient formats and original pairing state.
-  [Exact-package acceptance](docs/rc-acceptance.md) is pending.
+- Keep the existing Android signing identity, protocol v2 and all three
+  recipient formats. Upgrading in place preserves the original pairing.
+
+[GitHub Release](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-rc.1)
+· [Desktop CLI](https://crates.io/crates/age-plugin-phone/0.1.0-rc.1)
 
 ## [0.1.0-beta.8] - 2026-12-19
 
@@ -26,8 +28,8 @@ were published from `b510582`.
 - Added a macOS 14+ ARM64 tar.gz and `install.sh` for Apple Silicon.
   The installer verifies the archive and plugin before replacement and
   keeps Cargo-managed installations separate.
-- Included both desktop packages, both installers and signed Android build
-  1004 in one release with shared checksums and build evidence.
+- Included both desktop packages, both installers and the signed Android
+  APK in one release with shared checksums and build evidence.
 - Improved macOS replay-store error diagnostics and regression coverage
   for lock contention across processes.
 

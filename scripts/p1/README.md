@@ -3,8 +3,10 @@
 Use PowerShell 7.2+ and the EXE and APK from the same release candidate.
 For RC and stable use the [full acceptance matrix](../../docs/rc-acceptance.md).
 This minimal harness covers only part of it. It requires a distinct valid
-nonmatching stub for Beta, RC and stable. Test the Windows PowerShell 5.1
-installer separately from this PowerShell 7 harness.
+nonmatching stub for Beta, RC and stable. Run the [offline installer tests](../release/README.md#freeze-and-verify)
+separately from this PowerShell 7 harness. For RC and stable, follow
+[A3](../../docs/rc-acceptance.md#a1-and-a3-desktop-distribution) for the
+installed binary and conditional interactive coverage.
 From Beta 7, verify the unsigned Windows EXE against the frozen candidate and
 check the Android signature and installed APK. Run the separate
 [Android restart checks](../g3/android-restart.md) for all three interruption cases.
@@ -69,29 +71,97 @@ It cannot authenticate a header, check which keys match or demonstrate
 decryption. Never pass a key or stub to this tool. Complete each phone
 and recovery read separately. Keep all private material and outputs local.
 
+## Offline lifecycle checks
+
+Use a checkout of the candidate sources with only the reviewed test additions.
+Run from the repository root on a Unix host. Neither check uses ADB or a phone.
+
+**M1** compiles the Android plugin's confirmation methods and prompt logic
+with JVM doubles for the dialog, storage and bridge. It checks callback
+ownership and counts simulated writes. It does not render Android UI or
+delete hardware keys. Use JDK 17 and Kotlin 2, or supply the local Gradle
+8.14.3 distribution with `--gradle-home` for its bundled compiler.
+
+```sh
+python3 -B scripts/p1/test_lifecycle.py
+```
+
+**M2** uses age 1.4, age-keygen and a verified `age-plugin-phone` executable
+in an isolated directory. Set the three variables to absolute paths. The
+plugin encrypts to synthetic paired v2 recipients. The test uses the core
+library with temporary software keys to check the phone path. Only age with
+the independent X25519 identity performs recovery.
+
+```sh
+RECOVERY_AGE=/path/to/age RECOVERY_KEYGEN=/path/to/age-keygen \
+RECOVERY_PLUGIN=/path/to/age-plugin-phone \
+cargo test --locked -p age-plugin-phone-core --test recovery -- --ignored
+```
+
+Record the source and test revisions, executable digest, tool versions and
+results. Require the named test to run. A skipped test gives no evidence.
+
 ## Beta 7 recovery and feedback
 
 Repeat this procedure on each RC and final candidate for A5–A7. Verify
 the actual plugin path locally. Record its match result and digest, client versions and owner observations
 per host. Use the frozen packages for live runs. Keep the offline fixture
-results separate. A failed or incomplete live case blocks approval.
+results separate. A failed or incomplete required live case blocks approval.
 
-Check Wi-Fi after 30 minutes and two hours idle, repeated foreground transitions,
-same-network reconnects with unchanged and changed addresses, AP roaming and
-a subnet change. Exercise persistent discovery receive and send faults separately.
-While either socket is unavailable, the phone must withdraw readiness. Only
-the passive listener can retry. After recovery check foreground readiness,
-authenticated discovery without an address override and a **new** decryption
-with fresh verification. Record the duration of each step. A ready label alone
-does not establish reachability.
+For [A6](../../docs/rc-acceptance.md#a6-foreground-wi-fi), start with the
+paired phone listening in the foreground. Check signed discovery on both
+desktops without an address override. Keep the app process and pairings intact.
 
-For Wi-Fi and Developer USB, distinguish verification timeout, response
-delivery timeout, signed expiry and connection loss on the phone. Try cancellation,
-loss during verification and a fresh request in the same process. Late callbacks
-must leave that new request alone. For QR, verify expiry and retry with a new
-code. Check both languages, the countdown and long untrusted desktop names.
-Invalid input before verification must leave the last result unchanged.
-Only the computer can confirm decryption.
+1. Time two independent idle periods of 30 minutes and two hours. Check a
+   fresh decryption on each desktop before each period. During the interval
+   allow only passive observation. Do not touch the phone, run discovery
+   or request decryption.
+2. Background the app and return repeatedly. Check that neither desktop
+   finds a matching phone in the background and that listening resumes
+   automatically on return.
+3. Disconnect and reconnect Wi-Fi on the same network. Verify actual link
+   loss, withdrawal of readiness and return of the phone's original IPv4 address.
+
+After each interval and each recovery, check foreground readiness and repeat
+signed discovery on Windows and Apple Silicon. Require one match per host
+without an address override. On each desktop decrypt a new sample with
+fresh native verification and compare the bytes. Record the duration of
+each step. Stop on unexpected requests or automatic retries of accepted
+operations.
+
+For a conditional same-network address change, verify that the phone gets
+a different IPv4 address on the same AP and subnet. Record a verified AP
+handoff and a subnet change separately. Test discovery from desktops on
+the reachable destination LAN. For persistent discovery faults, identify
+receive and send exceptions separately. Packet loss or a
+desktop timeout alone cannot establish either. Check that a failed endpoint
+withdraws readiness and only passive listening retries. Apply the same
+recovery checks. Record unrun cases and follow the A6 escalation criteria.
+Keep deterministic tests of network changes and both fault directions
+mandatory even when these hardware setups are unavailable.
+
+For [A5](../../docs/rc-acceptance.md#a5-and-a6-recovery-and-foreground-wi-fi),
+use the frozen packages on Wi-Fi and Developer USB. In the same phone process,
+try cancellation, verification timeout and connection loss during verification.
+After each, check the phone outcome and retry hint, an unsuccessful desktop
+exit with empty stdout, then a new decryption with fresh native verification.
+Check both languages, long untrusted desktop names and the verification
+countdown. Confirm that the new result persists. Only the computer can confirm
+decryption by comparing the synthetic sample byte for byte.
+
+For each route, establish a known last result and wait until the phone shows
+at least one minute elapsed. Record the route, outcome and displayed time.
+Confirm that the phone received the invalid test input, produced no prompt
+or response and retained that result without resetting its time. A desktop
+rejection, discovery failure or closed connection alone cannot establish
+phone receipt. Mark the case BLOCKED if receipt or preservation is uncertain.
+Verify a fresh decryption in the same process.
+
+Keep separate automated evidence for the exact last-result fields, overlapping
+callbacks, response delivery timeout and signed expiry. Include the source
+revision, test revision and cases run. Check both countdowns and retry hints in
+both languages. A desktop timeout alone cannot establish a phone send timeout.
+For QR, verify expiry and retry with a new code.
 
 Run the following optional **offline caller check** from the repository root
 with Python 3, a working `rustc` and the actual Shine and age executables

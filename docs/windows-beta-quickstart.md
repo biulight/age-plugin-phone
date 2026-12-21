@@ -2,7 +2,8 @@
 
 # Windows RC 1 quick start
 
-Use disposable data and an independent recovery identity. Read
+Include an independent recovery recipient when encrypting and verify
+recovery with the phone offline. Read
 `v0.1.0-rc.1.md` in this ZIP before updating either device. The online manual covers
 published releases. [English](https://biulight.github.io/age-plugin-phone/installation/windows)
 · [简体中文](https://biulight.github.io/age-plugin-phone/zh-Hans/installation/windows)
@@ -18,7 +19,7 @@ published releases. [English](https://biulight.github.io/age-plugin-phone/instal
    updating either device** if a check fails.
 3. Update the desktop first using the instructions below. Reconnect the
    phone and test the original pairing with the old app before installing
-   the verified RC 1 APK (build **1005**) in place. Stop on a signer conflict.
+   the verified RC 1 APK in place. Stop on a signer conflict.
    Never uninstall, clear app data or restore old replay files.
 4. Compare the original identity and full fingerprint. Stop on any change.
    Skip pairing and repeat both decryption checks with retained and new files.

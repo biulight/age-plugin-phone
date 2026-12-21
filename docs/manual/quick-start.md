@@ -5,7 +5,7 @@ sidebar_position: 4
 
 # Encrypt and decrypt your first file
 
-Prepare your computer and Android phone using the [Windows](installation/windows.md) or [macOS](installation/macos.md) guide, and open a new empty directory for your test files. Already paired? [Check the upgrade steps](guides/recovery.md) and jump to step 2 with your existing stub and [paired recipient](guides/recipients.md).
+Prepare your computer and Android phone using the [Windows](installation/windows.md) or [macOS](installation/macos.md) guide, and open a new empty directory for your test files. Already paired? [Check the upgrade steps](guides/recovery.md#upgrade-in-place) and jump to step 2 with your existing stub and [paired recipient](guides/recipients.md).
 
 ## 1. Pair the phone
 
@@ -17,7 +17,7 @@ In Lumekey, tap **Add computer** after creating your identity, or go to **Device
 age-plugin-phone setup --label "My PC" --transport wifi
 ```
 
-- **Developer USB (computer first)**: Connect and authorize the Android device. Run the command below **before** tapping **Developer USB pairing → Connect to computer**. If multiple Android devices are connected, add `--adb-serial SERIAL` and set [`AGE_PLUGIN_PHONE_ADB_SERIAL`](reference/commands.md) for decryption.
+- **Developer USB (computer first)**: Connect and authorize the Android device. Run the command below **before** tapping **Developer USB pairing → Connect to computer**. If multiple Android devices are connected, add `--adb-serial SERIAL` and set [`AGE_PLUGIN_PHONE_ADB_SERIAL`](reference/commands.md#environment-variables) for decryption.
 
 ```sh
 age-plugin-phone setup --label "My PC" --transport adb
@@ -26,10 +26,10 @@ age-plugin-phone setup --label "My PC" --transport adb
 **Verify and confirm the 64-character fingerprint:**
 
 1. Compare **all 64 characters** of the pairing fingerprint on both screens. Computer names are unverified. If any character differs, cancel immediately.
-2. Only after a full match, tap **Fingerprints match** in Lumekey’s native pairing dialog.
-3. Within 5 minutes, enter the 64-character lowercase hexadecimal fingerprint **without spaces** in your computer's terminal (after verifying every character matches your phone, you may type it or copy-paste the continuous string from the terminal).
+2. Only after a full match, tap **Fingerprints match · Pair** in Lumekey’s native pairing dialog.
+3. After confirming every character matches, paste the continuous 64-character lowercase hex string from the terminal (or type it **without spaces**) and press Enter. The computer’s five-minute pairing window includes the wait for the phone response.
 
-Save the printed `Public identity stub` path and `Recipient` address. By default, `setup` saves your stub under `%LOCALAPPDATA%\age-plugin-phone` (Windows) or `~/Library/Application Support/age-plugin-phone` (macOS), and you can reprint the recipient anytime with `age-plugin-phone recipients -i "<identity-stub-path>"`. If setup stops partway through, follow [Recover interrupted setup](guides/recovery.md).
+Save the printed `Public identity stub` path and `Recipient` address. By default, `setup` saves your stub under `%LOCALAPPDATA%\age-plugin-phone` (Windows) or `~/Library/Application Support/age-plugin-phone` (macOS), and you can reprint the recipient anytime with `age-plugin-phone recipients -i "<identity-stub-path>"`. If setup stops partway through, follow [Recover interrupted setup](guides/recovery.md#interrupted-setup).
 
 :::caution Use the paired address from your computer
 **Phone address · v1** in Lumekey (**Settings → Public address**) is for legacy files only. For new files, always use the address printed by `setup` or [`age-plugin-phone recipients`](guides/recipients.md).
@@ -50,7 +50,7 @@ $identityStub = "<printed-public-identity-stub-path>"
 $phoneRecipient = "<printed-recipient>"
 age-keygen -pq=false -o .\recovery-test-identity.txt
 $recoveryRecipient = age-keygen -y .\recovery-test-identity.txt
-Set-Content -NoNewline -Encoding utf8 .\probe.txt "synthetic beta probe"
+Set-Content -NoNewline -Encoding utf8 .\probe.txt "synthetic test file"
 age -e -r $phoneRecipient -r $recoveryRecipient -o .\probe.txt.age .\probe.txt
 ```
 
@@ -66,7 +66,7 @@ Close Lumekey and disconnect any USB cable. Open the same file with the independ
 age -d -i .\recovery-test-identity.txt -o .\probe.recovery.txt .\probe.txt.age
 ```
 
-Read both decrypted files (`synthetic beta probe`) and verify their SHA-256 digests match the original (the hash checks print nothing when both match):
+Read both decrypted files (`synthetic test file`) and verify their SHA-256 digests match the original (the hash checks print nothing when both match):
 
 ```powershell
 Get-Content .\probe.phone.txt
@@ -84,7 +84,7 @@ identityStub='<printed-public-identity-stub-path>'
 phoneRecipient='<printed-recipient>'
 age-keygen -pq=false -o recovery-test-identity.txt
 recoveryRecipient=$(age-keygen -y recovery-test-identity.txt)
-printf '%s' 'synthetic beta probe' > probe.txt
+printf '%s' 'synthetic test file' > probe.txt
 age -e -r "$phoneRecipient" -r "$recoveryRecipient" -o probe.txt.age probe.txt
 ```
 
@@ -100,7 +100,7 @@ Close Lumekey and disconnect any USB cable. Open the same file with the independ
 age -d -i recovery-test-identity.txt -o probe.recovery.txt probe.txt.age
 ```
 
-Read both decrypted files (`synthetic beta probe`) and verify exact byte equality with `cmp` (`cmp` prints nothing when files match):
+Read both decrypted files (`synthetic test file`) and verify exact byte equality with `cmp` (`cmp` prints nothing when files match):
 
 ```sh
 cat probe.phone.txt; echo

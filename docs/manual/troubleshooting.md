@@ -14,8 +14,8 @@ Check `age-plugin-phone --version` in the exact shell or app environment calling
 Both the [Windows PowerShell installer](installation/windows.md#powershell-installer) and the [macOS install script](installation/macos.md#install-plugin) leave `PATH` unchanged:
 
 - **Windows**: After adding the install folder (`%LOCALAPPDATA%\Programs\age-plugin-phone` by default) to your user `Path`, check `where.exe age-plugin-phone` and `Get-Command age-plugin-phone -All` in a new PowerShell window to make sure an older copy or wrapper does not take precedence. If replacement failed during an upgrade, keep any reported backup, close running plugin processes, and retry. If scripts are blocked on your system, use the portable ZIP instead.
-- **macOS** — Run `type -a age-plugin-phone` in a new Terminal window. Put the directory for your chosen copy first in `PATH`. The Apple Silicon installer defaults to `~/.local/bin` and Cargo defaults to `~/.cargo/bin`. If Gatekeeper blocks the prebuilt plugin, keep it enabled and [build from source](installation/macos.md#build-from-source).
-- **Intel Mac with T2** — If `dyld` cannot load `libswiftCore.dylib`, repeat the [source build](installation/macos.md#build-from-source) with `MACOSX_DEPLOYMENT_TARGET=14.0` and add `--force` to the Cargo command to rebuild the same version.
+- **macOS**: Run `type -a age-plugin-phone` in a new Terminal window. Put the directory for your chosen copy first in `PATH`. The Apple Silicon installer defaults to `~/.local/bin` and Cargo defaults to `~/.cargo/bin` (if you switched from Cargo to `install.sh`, you can run `cargo uninstall age-plugin-phone` to remove only the old executable without deleting pairing state). If Gatekeeper blocks the prebuilt plugin, keep it enabled and [build from source](installation/macos.md#build-from-source).
+- **Intel Mac with T2**: If `dyld` cannot load `libswiftCore.dylib`, repeat the [source build](installation/macos.md#build-from-source) with `MACOSX_DEPLOYMENT_TARGET=14.0` and add `--force` to the Cargo command to rebuild the same version.
 
 ## Lost track of your stub path or recipient address
 
@@ -32,7 +32,7 @@ age-plugin-phone recipients -i "<identity-stub-path>"
 
 ## Decryption hangs with no output
 
-USB and Wi-Fi progress messages are off by default so standard `age` output stays clean. Set `AGE_PLUGIN_PHONE_MESSAGES=1` in the shell running `age` (see [environment variables](reference/commands.md)) to print payload-free hints showing which transport or phone step is waiting. Also check that your phone is unlocked and, for Wi-Fi, that Lumekey is open in the foreground with **Wi-Fi auto-listen** enabled.
+USB and Wi-Fi progress messages are off by default so standard `age` output stays clean. Set `AGE_PLUGIN_PHONE_MESSAGES=1` in the shell running `age` (see [environment variables](reference/commands.md#environment-variables)) to print payload-free hints showing which transport or phone step is waiting. Also check that your phone is unlocked and, for Wi-Fi, that Lumekey is open in the foreground with **Wi-Fi auto-listen** enabled.
 
 ## Hardware or phone verification is unavailable
 
@@ -54,6 +54,8 @@ On **Home**, the heading shows whether Lumekey can accept a request right now, w
 | --- | --- |
 | **Request expired** | Check both clocks. Start a new request and verify promptly. A verification or delivery countdown reaching zero does not confirm the outcome. |
 | **Request cancelled**, **Connection lost**, or **Verification timed out** | Wait for **Ready for requests**, then start a new decryption in `age` (or your app, such as Shine). The phone must ask again. |
+| **Request stopped when the app left the foreground** | Keep Lumekey open on screen, wait for **Ready for requests**, and start a new decryption on your computer. |
+| **Auto-listen is off** or **Can't listen on Wi-Fi** | Turn on **Wi-Fi auto-listen** on **Home**, check Wi-Fi and your paired devices, and wait for **Ready for requests**. |
 | **Response delivery timed out** | The phone timed out while sending the response. Check the computer’s result. If decryption failed, wait for readiness and start a new request with fresh verification. |
 | **Waiting for Wi-Fi** or **Resuming Wi-Fi** | Keep Lumekey open, reconnect to the local network, and wait for readiness. Listening resumes without resending your old request. |
 | **Response sent** | Check the result on your computer before using the output—the phone cannot confirm whether file decryption succeeded. |
@@ -78,7 +80,7 @@ Discovery replies come **from** UDP port 47141 to an ephemeral desktop port. If 
 <details>
 <summary>Windows firewall helper (<code>windows-wifi-firewall.ps1</code>)</summary>
 
-Get `windows-wifi-firewall.ps1` from the verified ZIP or matching source checkout and review it first. The PowerShell installer copies only the EXE. Select the path of the executable you actually use.
+The PowerShell installer (`install.ps1`) copies only the EXE. If you installed with `install.ps1`, download and verify the [portable ZIP](installation/windows.md#portable-zip) (or use a matching source checkout) to get `windows-wifi-firewall.ps1`, and review it first. Select the path of the executable you actually use.
 
 - **Windows 11 Private vs. Public Wi-Fi profile**: Windows 11 defaults new Wi-Fi networks to **Public**, and this helper intentionally refuses `Public` and `Domain` profiles. If `Get-NetConnectionProfile` shows `NetworkCategory : Public` on your **trusted home/private Wi-Fi**, switch that network to **Private** in Windows (*Settings → Network & internet → Wi-Fi → network properties*) first. Never switch untrusted public Wi-Fi to Private.
 - **PowerShell script execution**: If your system blocks running local `.ps1` scripts, review the script contents first; on a managed work computer, keep organizational policies in place and ask your administrator to review the required firewall rule.
@@ -118,17 +120,18 @@ Removal should report `Present=False`. A stored rule does not guarantee that act
 
 - **Difficulty aiming a small screen at the webcam**: Enable the [optional desktop viewfinder](guides/transports.md#qr-viewfinder) (`AGE_PLUGIN_PHONE_QR_PREVIEW=1`) and keep the entire response code and its white border inside the frame.
 - **Phone shows "Enlarge window for QR"**: Exit split-screen or pop-up view, or unfold/expand the Lumekey window so the full QR code can render.
-- **Phone cannot scan the desktop request code**: Widen the terminal window or zoom out slightly so the request QR code does not wrap across lines, and confirm Lumekey has camera permission in Android settings.
+- **Phone cannot scan the desktop request code**: Widen the terminal window or zoom out slightly so the request QR code does not wrap across lines.
 - **Computer does not scan the phone response**: Check camera permission for the exact caller (Terminal or GUI app) and make sure no other app holds exclusive camera access. Even if the preview window fails to open, background scanning can still continue.
-- **Countdown ends, you see "Request timed out", or you cancel**: Start a new decryption on the computer, scan the new request, compare the full **request fingerprint**, and verify again.
+- **Camera access denied on the phone**: Allow Lumekey to use the camera in Android settings, then scan again.
+- **`QR response scan timed out`, invalid response or cancellation**: Start a new decryption on the computer, scan the new request, check the full **request fingerprint** and verify again. Never present a previous response to the new request.
 
 ## Setup stops or private state is unavailable
 
-Do not overwrite an existing stub. Use [Recover interrupted setup](guides/recovery.md) for the recorded attempt, and confirm that pairing and `age` use the same configuration root (`AGE_PLUGIN_PHONE_CONFIG_DIR`). Missing or corrupt private state is fatal even when passing multiple `-i` identities. Never restore an old backup snapshot to bypass it—use your independent recovery key if the original pairing is unavailable.
+Do not overwrite an existing stub. Use [Recover interrupted setup](guides/recovery.md#interrupted-setup) for the recorded attempt, and confirm that pairing and `age` use the same configuration root (`AGE_PLUGIN_PHONE_CONFIG_DIR`). Missing or corrupt private state is fatal even when passing multiple `-i` identities. Never restore an old backup snapshot to bypass it—use your independent recovery key if the original pairing is unavailable.
 
 ## Tag decryption fails
 
-Check which client encrypted the file. For a P-256 tag address (`age1tag1…`), `age` 1.4.0 and `rage` 0.13.0 write `p256tagv2`. Check `age-plugin-phone --version` in the shell where you run `age` and check Lumekey's version under **Settings → About Lumekey**. Both need Beta 4 or later. If either still runs Beta 3, [upgrade in place](guides/recovery.md) or use your recovery key.
+Check which client encrypted the file. For a P-256 tag address (`age1tag1…`), `age` 1.4.0 and `rage` 0.13.0 write `p256tagv2`. Run `age-plugin-phone --version` in the shell where you use `age` and check **Settings → About Lumekey** on the phone. If either version is out of date, [upgrade in place](guides/recovery.md#upgrade-in-place) or use the independent recovery key included at encryption.
 
 For legacy `p256tag` files, confirm you are using the original public stub, paired computer, and phone identity. Exporting a different recipient cannot change an existing file; see [recipient choices](guides/recipients.md).
 

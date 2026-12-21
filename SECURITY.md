@@ -2,17 +2,22 @@
 
 ## Supported versions
 
-The published [Beta 8](docs/releases/v0.1.0-beta.8.md) and the
-[RC 1 candidate](docs/releases/v0.1.0-rc.1.md) are for owner-only testing
-with synthetic or disposable data. Do not use prereleases to protect real
-secrets. Include a recovery recipient independent of both the phone and the
-paired computer when encrypting. Verify it with the phone offline before
-upgrading, replacing hardware, revoking a pairing or deleting an identity.
-Both versions target frozen protocol v2, suite 1.
-For supported platforms and upgrade limitations, see the [version guide](docs/manual/reference/releases.md).
-Beta 1 and Beta 2 predate the freeze. Beta 3 was the first release targeting that baseline.
-For [`p256tagv2`](docs/protocol.md#additive-p-256-tag-revision-beta-4), both the desktop
-plugin and phone app require Beta 4 or later. Each unwrap still requires fresh native phone verification.
+[RC 1](docs/releases/v0.1.0-rc.1.md) (`0.1.0-rc.1`) is the current public release
+candidate. It uses frozen protocol v2, suite 1, and requires fresh native phone
+verification for every unwrap. Always include a recovery recipient independent of
+both the phone and the paired computer when encrypting, and verify recovery with
+the phone offline before upgrading, replacing hardware, revoking a pairing, or
+deleting an identity.
+
+Only approve requests you initiated on a trusted computer. Software on a
+compromised computer can read plaintext after approval. An independent
+recovery key can decrypt the file without the phone, so keep it offline
+and separate from both devices.
+
+This is an independently maintained free open-source project provided as-is. It
+has not undergone a third-party cryptography audit and has been verified on a
+limited set of hardware configurations—see [supported configurations](docs/manual/support.md)
+and [versions and known limitations](docs/manual/reference/releases.md).
 
 Prerelease versions before protocol freeze do not promise cross-version compatibility, automatic
 migration or downgrade support. Clearly announced breaking updates may require endpoint updates,
@@ -31,8 +36,8 @@ the stable maintenance period.
 Keep access to existing ciphertext and document any deprecation, affected
 versions, update order and recovery steps before withdrawing support. An
 incompatible protocol change needs a distinct version and transition plan.
-Stable support periods and permitted uses for real secrets will be confirmed
-before v0.1.0. See the [release criteria](docs/roadmap.md#upgrade-and-support-policy).
+Stable support periods and maintenance commitments will be confirmed with
+`v0.1.0`. See the [release criteria](docs/roadmap.md#upgrade-and-support-policy).
 
 Windows and macOS cannot guarantee detection of an older valid desktop
 replay snapshot. Never restore replay files to recover access. See the

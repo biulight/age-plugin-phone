@@ -5,39 +5,36 @@ sidebar_position: 2
 
 # Versions and known limitations
 
-Use only disposable or synthetic data. Check the [official releases](https://github.com/biulight/age-plugin-phone/releases) for the latest downloads.
+## RC 1 {#rc-1}
 
-## Beta 8 {#beta-8}
+[0.1.0-rc.1](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-rc.1) shipped on December 21, 2026. The [desktop plugin](https://crates.io/crates/age-plugin-phone/0.1.0-rc.1) is also available through Cargo. It is an independently maintained free open-source project provided as-is and has not undergone a third-party security audit. Always include an independent recovery recipient at encryption time and verify recovery with the phone offline.
 
-[Beta 8](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8) was released on December 19, 2026. The matching [desktop CLI is on crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.8). You can upgrade in place from Beta 3–7 and keep using all three recipient formats (`phone`, `p256tag`, and `p256tagv2`).
+- **Existing pairings.** [Upgrade the desktop plugin first, then update the phone in place](../guides/recovery.md#upgrade-in-place). Keep your identity, pairing and stub to read existing `phone`, `p256tag` and `p256tagv2` files.
+- **New pairings.** Wi-Fi and Developer USB use native dialogs. QR pairing uses a full-screen confirmation page. Confirm only after all 64 fingerprint characters match on both devices. See [connection options](../guides/transports.md).
+- **Deleting a phone identity.** Check the public recipient and number of affected pairings before confirming. Ciphertext remains, but removing the key can permanently prevent access.
+- **QR troubleshooting.** Check system settings if camera access is denied. Start a new request on the computer after a scan timeout or an invalid response. See [troubleshooting](../troubleshooting.md).
 
-- **macOS installation** — Apple Silicon users can install the [prebuilt ARM64 plugin](../installation/macos.md#install-plugin) with `install.sh` or by hand. The script verifies the archive, executable hash and signature before replacement and keeps Cargo installations separate. Intel Macs with T2 require a [source build](../installation/macos.md#build-from-source).
-- **Unified release checksums**: ships one `SHA256SUMS.txt` covering the macOS archive, Windows ZIP, both installers, both inner executables, and the signed Android APK.
-- **In-place upgrade from Beta 3–7**: [upgrade the desktop plugin first](../guides/recovery.md#upgrade-in-place), then install the Beta 8 Android APK over the existing app without re-pairing. Apple Silicon users moving from an earlier Cargo build to `install.sh` should verify `PATH` precedence or uninstall the old Cargo copy.
+## Current limitations {#limits}
 
-## Beta 7 {#beta-7}
-
-[Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7) stays compatible with Beta 3–6 pairings and existing recipient formats. Check **Settings → About Lumekey** on your phone and `age-plugin-phone --version` on your computer.
-
-- **Simpler Windows installation**: adds a [PowerShell installer](../installation/windows.md#powershell-installer) alongside the portable ZIP, with a single `SHA256SUMS.txt` checksum list for the release. Beta 7 on macOS requires a source build.
-- **Clearer expiry and retry handling**: Lumekey distinguishes verification and response-delivery countdowns, enforces signed request deadlines, and gives clearer retry guidance for Wi-Fi, Developer USB, and QR.
-- **Stricter USB checks**: verifies the selected Android device and reverse-port mapping before accepting results, and flags uncertain cleanup instead of ignoring it.
-- **In-place upgrades**: upgrade from Beta 3–6 by updating the desktop plugin first and installing the Beta 7 Android APK over the existing app—your keys, pairing, and existing `phone`, `p256tag`, and `p256tagv2` files stay intact. (Upgrading in place from Beta 1 or Beta 2 remains unverified.)
-
-## Current limitations
-
-- Every decryption requires fresh native phone verification. No cached authorization or unattended mode exists.
-- Windows beta executables are not commercially code-signed yet; keep SmartScreen enabled.
-- On macOS, [testing](../support.md) covered the Apple Silicon package and a source build on an Intel Mac with T2. A clean macOS 14 installation without developer tools, Gatekeeper behavior after a browser download and GUI callers remain unverified.
-- Wi-Fi is foreground-only. Bluetooth (BLE) is unavailable. Physical testing for QR/tag and multi-phone setups remains incomplete.
-- If Wi-Fi drops during verification or Lumekey restarts, the old prompt does not automatically reappear—always start a new decryption request from your computer.
-- Windows and macOS do not guarantee detection of older valid desktop replay snapshots. Never restore replay state from backups as recovery.
-- Replacing a phone or computer requires independent recovery and re-encryption: a new pairing cannot open old `phone` v2 files. A surviving phone identity may open old `tag` files through a newly confirmed pairing, but lost hardware keys cannot be restored.
+- Every phone-assisted decryption needs fresh native verification. Cached authorization and unattended decryption are unavailable.
+- The Windows executable is unsigned. Keep SmartScreen enabled. The Apple Silicon binary has an ad-hoc signature without Developer ID or Apple notarization. Keep Gatekeeper enabled and preserve quarantine. Intel Macs with T2 require a [source build](../installation/macos.md#build-from-source).
+- Wi-Fi requires Lumekey in the foreground. Developer USB requires Android USB debugging authorization. QR remains experimental with the desktop viewfinder off by default. Bluetooth (BLE) is unavailable and there is no public iOS build.
+- If Wi-Fi drops during verification or Lumekey restarts, wait for listening to resume and start a fresh request on the computer. In Shine 2.14.2, when progress messages are off, its file groups and Hybrid mode can omit retry guidance. Check the desktop result and **Last request** on the phone. See [application integration](../guides/applications.md).
+- Windows and macOS cannot guarantee detection of older valid desktop replay snapshots. Never restore replay state from backups.
+- A new pairing cannot open old paired `phone` v2 files. [Verify independent recovery](../guides/recovery.md) before replacing a device. A surviving phone identity may open old `tag` files through a new pairing, but lost hardware keys cannot be restored.
 
 ## Earlier beta versions
 
 <details>
-<summary>Beta 6, Beta 5, Beta 4, Beta 3, Beta 2, and pre-freeze compatibility history</summary>
+<summary>Beta 8 through Beta 2 and pre-freeze compatibility history</summary>
+
+### Beta 8 {#beta-8}
+
+[Beta 8](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8) shipped on December 19, 2026. It added the prebuilt Apple Silicon package and `install.sh` and unified the platform checksum lists.
+
+### Beta 7 {#beta-7}
+
+[Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7) added the Windows PowerShell installer, separate verification and response-delivery countdowns, and stricter USB device and reverse-port checks.
 
 ### Beta 6
 

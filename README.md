@@ -5,14 +5,17 @@ your phone with **Lumekey** while keeping the long-term decryption key off
 your computer. It works with standard `age` clients and compatible applications without relying on
 any third-party service.
 
-> **Prerelease testing only.** Use synthetic or disposable data and always
-> include an independently verified recovery recipient when encrypting.
-> Do not use Beta or RC builds to protect real secrets.
+> **Always include an independent recovery key.** Hardware-bound keys cannot be
+> exported—encrypt to both your phone recipient and an independently verified
+> offline recovery key so you keep access if a device is lost, replaced, or hits
+> a compatibility issue. `0.1.0-rc.1` is an independently maintained free
+> open-source project provided as-is without a third-party security audit; please
+> report device compatibility issues on GitHub.
 
-This checkout prepares [RC 1](docs/releases/v0.1.0-rc.1.md). It includes
-updated native pairing and identity deletion dialogs, clearer QR feedback
-and the [RC acceptance plan](docs/rc-acceptance.md). The public download
-links below remain on Beta 8 while the candidate awaits verification.
+[Release candidate 0.1.0-rc.1](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-rc.1)
+is available for Windows, macOS and Android. It updates pairing confirmation,
+shows how many pairings deleting a phone identity will revoke and improves
+QR troubleshooting.
 
 ## How it works
 
@@ -21,8 +24,9 @@ links below remain on Beta 8 while the candidate awaits verification.
    (Apple Silicon or Intel with the Apple T2 Security Chip).
 2. **Encrypt offline:** Encrypt files on your computer with `age` even when your
    phone is disconnected.
-3. **Approve each decryption:** When decrypting with `age -d -i <identity-stub>`,
-   confirm a fresh biometric prompt on your phone. Authorization is never cached.
+3. **Approve phone requests.** Each decryption using the phone identity
+   requires fresh biometric verification. Only approve requests you started
+   on a trusted computer. That computer receives the plaintext.
 
 ## User manual and downloads
 
@@ -37,11 +41,11 @@ links below remain on Beta 8 while the candidate awaits verification.
   [Upgrade, revoke, and recover](https://biulight.github.io/age-plugin-phone/guides/recovery) ·
   [Versions and known limitations](https://biulight.github.io/age-plugin-phone/reference/releases)
 - **Downloads:**
-  [Beta 8 packages and installers](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8) ·
-  [Desktop CLI on crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.8) ·
-  [Installation and upgrade notes](docs/releases/v0.1.0-beta.8.md)
+  [RC 1 packages and installers](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-rc.1) ·
+  [Desktop CLI on crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-rc.1) ·
+  [Installation and upgrade notes](docs/releases/v0.1.0-rc.1.md)
 
-Beta 8 ships an unsigned Windows x64 ZIP, an Apple Silicon ARM64 tar.gz
+RC 1 ships an unsigned Windows x64 ZIP, an Apple Silicon ARM64 tar.gz
 and a signed Android ARM64 APK. Use the release's `install.ps1` on Windows
 or `install.sh` on Apple Silicon. The repository scripts are build templates.
 Verify downloads against the release's `SHA256SUMS.txt`.
@@ -69,7 +73,7 @@ option. QR remains experimental with the desktop preview off by default.
 Shine 2.14.2 can hide retry guidance for file groups and Hybrid when progress
 is off. Check the desktop result and Lumekey's **Last request** before retrying.
 
-Windows ZIPs built from this checkout include the versioned release notes,
+The Windows ZIP includes the release notes as packaged,
 [setup instructions](docs/windows-beta-quickstart.md), and
 [Wi-Fi diagnostics](docs/windows-wifi.md).
 
@@ -79,7 +83,7 @@ Windows ZIPs built from this checkout include the versioned release notes,
 - [Architecture](docs/architecture.md), [protocol](docs/protocol.md), and [threat model](docs/threat-model.md)
 - [Protocol v2 freeze notes](docs/protocol-v2-freeze-preparation.md)
 - [Security policy](SECURITY.md)
-- [Development roadmap](docs/roadmap.md)
+- [Development roadmap](docs/roadmap.md) and [release acceptance](docs/rc-acceptance.md)
 - [Documentation maintenance](docs/documentation-maintenance.md)
 
 User manuals are maintained in this repository in English and Simplified Chinese.

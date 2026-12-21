@@ -2,7 +2,8 @@
 
 Windows TPM and macOS CryptoKit Secure Enclave desktop key custody.
 
-Use RC 1 only with disposable data and verified independent recovery.
+Always include a verified independent recovery recipient when encrypting;
+this project is provided as-is without a third-party security audit.
 TPM and Secure Enclave key custody
 do not guarantee desktop replay snapshot freshness on either platform.
 

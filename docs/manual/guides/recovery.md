@@ -17,26 +17,26 @@ Before changing devices, upgrading, or deleting state, verify that an **independ
 
 ## Upgrade without replacing the pairing {#upgrade-in-place}
 
-Upgrading in place from Beta 3–7 to **Beta 8** preserves your existing pairing and keeps encrypted files readable—no re-pairing or re-encryption needed. (Upgrading in place from Beta 1 or Beta 2 remains unverified.) See [versions and known limitations](../reference/releases.md) for release changes.
+Keep your phone identity, desktop pairing state, and public identity stub—skip `setup`. A new pairing cannot open the original pairing’s `phone` files. See [what changed in RC 1](../reference/releases.md#rc-1).
 
-1. **Check your recovery key first** — disconnect the phone and verify your independent recovery key can open any files you want to keep.
-2. **Update the desktop plugin first** — install Beta 8 using the [Windows](../installation/windows.md) or [macOS](../installation/macos.md) guide, then confirm `age-plugin-phone --version` reports `0.1.0-beta.8` (restart Shine if you changed `PATH`). If you previously installed an earlier beta on Apple Silicon with Cargo (`~/.cargo/bin`) and now switch to `install.sh` (`~/.local/bin`), check `type -a age-plugin-phone` to make sure `~/.local/bin` comes first, or run `cargo uninstall age-plugin-phone` to remove only the old executable (pairing state stays intact).
-3. **Install the Beta 8 Android APK over the existing app** — install directly without uninstalling Lumekey or clearing app data. If Android reports a signing conflict or Lumekey asks to create a new identity, stop and preserve both devices’ state.
-4. **Verify your pairing** — open **Settings → About Lumekey** to confirm `0.1.0-beta.8`, check that your computer still appears under **Devices**, and test decrypting a file with your original stub. Do not run `setup` again—a new pairing cannot recover old paired `phone` files.
+1. **Verify recovery first.** Disconnect the phone and confirm your independent recovery key can open any files you want to keep. Stop if that fails.
+2. **Update the desktop plugin first.** Follow the [Windows](../installation/windows.md) or [macOS](../installation/macos.md) guide, confirm `age-plugin-phone --version` reports `0.1.0-rc.1`, and restart Shine if you use it. If you switched from Cargo to `install.sh` on Apple Silicon, confirm `~/.local/bin` comes first on `PATH` (or run `cargo uninstall age-plugin-phone` to remove only the old executable without deleting pairing state).
+3. **Install the signed APK over the existing app.** Never uninstall Lumekey or clear its data to fix an upgrade. If Android reports a signing conflict or Lumekey asks to create a new identity, stop and preserve both devices’ state.
+4. **Verify your pairing.** Check `0.1.0-rc.1` in **Settings → About Lumekey**, confirm your computer still appears under **Devices**, and test decrypting an existing file with your original stub.
 
 <details>
-<summary>Optional: strict upgrade verification checklist</summary>
+<summary>Strict upgrade verification checklist (recommended for thorough checks)</summary>
 
-- Before updating, note all 64 characters of your computer’s pairing fingerprint in Lumekey (**Devices**) and test decrypting retained files with both the original stub and the independent recovery key.
-- After updating the desktop plugin, test the existing pairing before installing the new APK.
-- Before installing the APK, compare `certificate_sha256` in `android-signature-verification.txt` with your previous release’s trusted record.
-- After updating Lumekey, re-verify all 64 fingerprint characters under **Devices**, then test both retained files and a new disposable test file. To verify `phone`, `p256tag`, and `p256tagv2` independently, use a separate test file per format containing only that single phone recipient plus one recovery recipient (see [recipient choices](recipients.md)).
+- **Before updating**: Note the original phone address and privately record all 64 characters of your computer’s pairing fingerprint under **Devices**. Open retained files with the original stub and phone approval, then disconnect the phone and open them with only your independent recovery key, comparing results byte for byte.
+- **After updating the desktop**: Reconnect your phone and test opening retained files with the new desktop plugin and the existing phone app before updating Lumekey.
+- **Before installing the APK**: Compare `certificate_sha256` in `android-signature-verification.txt` against the trusted record from your previous installation; stop if it differs.
+- **After updating Lumekey**: Re-verify that the public address, device list, and all 64 pairing fingerprint characters are unchanged. Test both retained and new test files with phone approval and offline independent recovery. To check `phone`, `p256tag`, and `p256tagv2` separately, use one test file per format (each also encrypted to your recovery recipient; see [recipient choices](recipients.md)).
 
 </details>
 
 Never downgrade, restore replay files from an older backup snapshot, copy pairing state with a device migration tool, or manually delete files inside the config folder to work around an upgrade problem.
 
-## Recover interrupted setup
+## Recover interrupted setup {#interrupted-setup}
 
 If pairing was interrupted **after** you already confirmed the full 64-character fingerprint on the computer, finish it with:
 
@@ -57,7 +57,7 @@ Cleanup deletes only the exact incomplete attempt after you verify and enter the
 These actions are destructive—verify your independent recovery key first.
 
 1. In Lumekey, open **Devices**, select the computer, and copy down its full 64-character **Pairing fingerprint** (names and abbreviated fingerprints in the list are insufficient).
-2. Tap **Revoke pairing**. Compare all 64 characters again in the native dialog. Confirm only if every character matches. Cancelling leaves the pairing in place.
+2. Tap **Revoke pairing**. Compare all 64 characters again in the native dialog, then tap **Revoke desktop** only if every character matches. Cancelling leaves the pairing in place.
 3. Only after revoking on the phone, remove the local state on your computer:
 
 ```sh
@@ -72,7 +72,7 @@ If the public stub file is already lost, locate the exact private locator file d
 age-plugin-phone remove-orphaned-desktop-state --locator "<absolute-locator-path>"
 ```
 
-Never use wildcards or guess by computer name. Prefer stub-based cleanup whenever possible. On macOS, deleting local key references does not prove every copied reference on the same Mac was destroyed—phone-side revocation is authoritative.
+Never use wildcards or guess by computer name. Prefer stub-based cleanup whenever possible. On macOS, cleaning up this computer’s local records does not guarantee every copied key reference on the same Mac was destroyed—always rely on phone-side revocation as authoritative.
 
 <details>
 <summary>Advanced cleanup notes (shared state conflicts and macOS custom <code>pair</code> paths)</summary>
@@ -91,4 +91,8 @@ Before retiring a phone or computer:
 2. Pair the new devices and re-encrypt to the new recipient plus your independent recovery key.
 3. Verify both phone decryption and independent recovery before revoking the old pairing or deleting the old phone identity.
 
-**Settings → My identity → Delete phone identity** removes **all** pairings and keys belonging to that Lumekey identity after native confirmation. To remove just one computer, use **Devices → Revoke pairing** instead. If a phone is lost, local computer cleanup does not revoke the phone. Updating recipients never revokes access to previously copied ciphertexts.
+In **Settings → My identity → Delete phone identity**, check the **Public recipient** and **Pairings affected** in the native confirmation. Choose **I verified recovery. Delete** only after verifying independent recovery for the files you need. Deletion permanently removes the phone key and revokes all pairings. Encrypted files remain, but you may permanently lose access to them.
+
+If deletion was interrupted, return to **My identity**, expand **Delete phone identity** and choose **Finish identity cleanup**. In the native dialog, choose **Finish cleanup** to remove the remaining keys and pairings.
+
+To remove just one computer, use **Devices → Revoke pairing** instead. If a phone is lost, local computer cleanup does not revoke the phone. Updating recipients never revokes access to previously copied ciphertexts.

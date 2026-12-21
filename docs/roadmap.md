@@ -1,30 +1,27 @@
 # Roadmap
 
-[Beta 8](releases/v0.1.0-beta.8.md) shipped on December 19, 2026 for
-synthetic or disposable data. It supports in-place upgrades from Beta 3–7.
-See [what shipped](#shipped-in-beta-8), [current support](manual/support.md)
+[RC 1](releases/v0.1.0-rc.1.md) shipped on December 21, 2026.
+Include an independent recovery recipient when encrypting and verify
+recovery with the phone offline. See
+[what shipped](#shipped-in-rc-1), [supported devices](manual/support.md)
 and the [upgrade guide](manual/guides/recovery.md).
 
-The [RC 1 candidate inputs](releases/v0.1.0-rc.1.md) are in
-[freeze preparation](rc-acceptance.md#decisions-and-owners).
-The [independent source review](independent-rc1-review-2026-12-19.md)
-and its fixes through `8683187` precede the version change. Reconcile
-the remaining delta against protected `main` before signing.
-The Beta 8 release waiver applies only to that prerelease.
-The [remaining checks](#checks-carried-into-rc-1) are still open.
+Features are frozen. Prepare [v0.1.0](#v010--final-release) and settle the
+[stable support policy](#upgrade-and-support-policy). Cut [RC 2](#rc-2--only-if-needed)
+only if a release blocker requires a corrected candidate.
 
 ## Target scope for v0.1.0
 
 The priority is everyday decryption with Shine on Windows and Lumekey in
 the foreground on Android. Windows and macOS packages are now available.
-Freeze features for `rc.1` and add `rc.2` only if fixes need another candidate.
+Limit work before stable to fixes, regression tests, acceptance and documentation.
 
 | Platform | Planned support | Distribution |
 | --- | --- | --- |
 | Windows 11+ x64 with TPM 2.0 | Supported | Unsigned portable ZIP and `install.ps1` |
 | Android ARM64 with StrongBox and strong biometrics | Supported on qualified devices | Signed Lumekey APK with the existing signing identity |
 | macOS 14+ on Apple Silicon | Supported | Precompiled ARM64 tar.gz, `install.sh` or source build |
-| macOS 14+ on Intel with the Apple T2 Security Chip | Supported | [Source build only](manual/installation/macos.md#build-from-source) |
+| macOS 14+ on Intel with the Apple T2 Security Chip | Supported | [Source build only](https://biulight.github.io/age-plugin-phone/installation/macos#build-from-source) |
 | iOS | Internal development testing | No public package |
 
 Keep publishing all four crates and preserve the
@@ -34,106 +31,90 @@ Foreground Wi-Fi with broadcast discovery is the primary route. Developer USB
 remains an Android developer option. QR pairing and decryption stay experimental,
 with the desktop viewfinder off by default. Bonjour stays opt-in for development.
 
-## RC 1 — Feature freeze and acceptance
+<a name="rc-1--feature-freeze-and-acceptance"></a>
 
-Feature work stops at `b9adb61`. Limit changes to fixes, their regression
-tests, acceptance tooling and documentation. Independently review changes
-since the protocol freeze affecting pairing, fresh authorization, device
-and request binding, durable replay consumption, identity selection,
-revocation and cleanup. Include installer integrity and release provenance.
-Use the [source review checklist](rc-acceptance.md#source-review) and
-[upgrade matrix](rc-acceptance.md#platform-and-upgrade-matrix) before
-approving any candidate. Reserve separate old installations for the final
-direct upgrades before updating either endpoint for RC.
+## Shipped in RC 1
+
+[GitHub prerelease](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-rc.1)
+and [all four crates](https://github.com/biulight/age-plugin-phone/actions/runs/50759956545)
+shipped from `9bf87ac`. The [frozen build](https://github.com/biulight/age-plugin-phone/actions/runs/50509542888)
+included both desktop packages, their installers and the signed Android APK.
+Public digests and a clean CLI install from crates.io on Ubuntu were verified.
+
+Feature work stopped at `b9adb61`. The [independent source review](independent-rc1-review-2026-12-19.md)
+and follow-up checks covered changes since protocol freeze. RC 1 updated native
+pairing confirmation, identity deletion and QR feedback. The in-place upgrade
+from Beta 8 kept the phone identity and original pairings. Windows, Apple
+Silicon and Intel T2 opened retained and new files in all three formats and
+recovered them independently with the phone offline. Lifecycle checks combined
+automated identity selection, revocation and cleanup with pairing and recovery
+on hardware.
 
 ### Checks carried into RC 1
 
-These gaps were waived for Beta 8 only. Keep them open until verified on
-the relevant hardware. Both desktop archives, both installers, the signed
-APK and physical Mac acceptance remain required for feature freeze.
-Repeat the [device checks](#device-checks) on the exact RC packages.
-Record each [A1–A8 result](rc-acceptance.md#eight-carried-checks) separately.
-Missing required equipment or observations block approval.
+All eight [acceptance checks](rc-acceptance.md#eight-carried-checks) passed for
+RC 1 within the approved scope. Conditional hardware cases remain separate
+from the checks performed on these devices.
 
-| Area | Evidence still needed |
+| Check | RC 1 result |
 | --- | --- |
-| macOS distribution | Use a standard account on an Apple Silicon Mac running macOS 14 without Rust, Xcode or Command Line Tools. Test the versioned installer and manual download. Check runtime dependencies, browser quarantine, Archive Utility and first launch with Gatekeeper enabled. |
-| Secure Enclave | After a Mac reboot and unlock, reopen the original pairing and decrypt with the same keys and public stub. Keep this separate from restarting the CLI. |
-| Windows distribution | Check a real download with SmartScreen enabled and the interactive Windows PowerShell 5.1 installer with inbox PSReadLine 2.0.0. |
-| Android restart | Complete the [signed APK restart checks](../scripts/g3/android-restart.md), including Wi-Fi loss during verification. For each case require both phone-local rejections before expiry and a successful fresh request. |
-| Recovery without restart | Check that late callbacks cannot complete a replacement request. Distinguish verification timeout, delivery timeout, signed expiry and connection loss. Require no plaintext on failure and fresh approval on retry. |
-| Foreground Wi-Fi | Repeat the 30-minute and two-hour idle checks and foreground transitions. Check reconnects with unchanged and changed addresses, AP roaming, subnet changes and persistent discovery send/receive faults. Verify recovery with signed discovery and a new decryption. |
-| Developer USB and Shine | Check direct caller failures and retries over Wi-Fi and Developer USB. Exercise Shine text, file groups and Hybrid with progress off and on. Preserve output isolation and single-attempt behavior. |
-| Experimental QR | Check camera permission denial and recovery, pairing, scanning with the viewfinder off, visible and hidden, cancellation, expiry, response replay rejection and fresh retry. Record frame collection and successful decryption separately. |
+| A1 · macOS distribution | Verified the Apple Silicon archive, installer protections and installed plugin through age and Shine. Tested Intel T2 separately from source. |
+| A2 · Secure Enclave | Reopened the original pairings and decrypted after reboot and unlock on both Macs. The Windows TPM checks also passed after reboot. |
+| A3 · Windows distribution | Verified the x64 ZIP, installer protections and installed plugin through age and Shine. |
+| A4 · Android restart | After cancellation, verification timeout and Wi-Fi loss during verification, the restarted app rejected both replay attempts in each case and accepted a fresh request. |
+| A5 · Recovery and feedback | Checked invalid input, cancellation, timeouts, disconnects and fresh retries without restarting. Automation covered callback ordering, delivery deadlines and signed expiry. |
+| A6 · Foreground Wi-Fi | Verified separate 30-minute and two-hour idle periods, repeated foreground transitions and same-address reconnection. Automation covered address changes and persistent discovery faults. |
+| A7 · Developer USB and Shine | Tested Wi-Fi and USB with direct callers and Shine on Windows and Apple Silicon. The [Shine 2.14.2 retry guidance issue](#shine-3x-follow-up) remains open. |
+| A8 · Experimental QR | Both desktop packages passed pairing and decryption with preview off, visible and hidden using the Samsung cover screen. Camera permission recovery, cancellation, expiry, old-response rejection and fresh retry also passed. |
 
-Follow the [recovery and feedback procedure](../scripts/p1/README.md#beta-7-recovery-and-feedback).
-Only the known missing retry instructions in Shine 2.14.2 remain a
-[Shine 3.x follow-up](#shine-3x-follow-up).
+## Requirements for the next candidate
 
 ### Installer requirements
 
-Both scripts install only the desktop plugin without administrator access.
-Keep manual downloads available. Scripts fetched from a versioned GitHub
-Release should default to that release, including betas and RCs. Use the
-`latest` URLs for the default stable installation once v0.1.0 ships.
-Support `AGE_PLUGIN_PHONE_VERSION` and `AGE_PLUGIN_PHONE_INSTALL_DIR`.
-
-- Pin each download and its checksums to one version per install. Verify
-  the archive before extraction and the executable before replacing an
-  existing copy. Preserve the working installation on failure.
-- Test repeated installs, upgrades, custom directories and conflicting
-  copies on `PATH`. Report the installed path and version and check which
-  copy `age` and Shine actually invoke.
-- Leave keys, pairings and replay state untouched. Keep `setup`, installation
-  of `age` and ADB, and phone updates separate.
+Keep versioned manual downloads and per-user installers. Verify the archive
+before extraction and the executable before replacement. Preserve the working
+copy on failure, leave keys and pairings untouched and verify which executable
+age and Shine invoke. Keep version and directory overrides. Reserve `latest`
+for stable releases. See [distribution checks](rc-acceptance.md#a1-and-a3-desktop-distribution).
 
 ### Device checks
 
-Test the Windows and Apple Silicon builds with Android using disposable data and the
-[exact candidate packages](release-signing.md#device-checks-by-release-scope).
-Both platforms require hardware key custody, fresh native verification
-for every unwrap and durable replay protection. Resolve security failures
-before release.
+Use the [candidate matrix](rc-acceptance.md#platform-and-upgrade-matrix)
+and [release procedure](release-signing.md#device-checks-by-release-scope)
+on each new build. Verify Windows x64 and Apple Silicon packages with Android.
+Check Intel T2 separately from source with `MACOSX_DEPLOYMENT_TARGET=14.0`.
+Require hardware key custody, fresh native verification, replay rejection
+and offline recovery. Check `phone` with both client pairs. Check `p256tag`
+with age 1.3.1 and rage 0.12.1 and `p256tagv2` with age 1.4.0 and rage 0.13.0.
 
-| Check | Windows x64 | macOS ARM64 |
-| --- | --- | --- |
-| Manual and scripted install, fresh pairing, existing pairing after upgrade | Required | Required |
-| Foreground Wi-Fi, retained and new `phone`, `p256tag` and `p256tagv2` files | Required | Required |
-| Cancellation, timeout, disconnect, restart, replay rejection and fresh retry | Required | Required |
-| Independent recovery with the phone offline | Required | Required |
-| Shine | Required | Verify the advertised scope |
-| Developer USB | Required | Verify the advertised scope |
-| QR pairing, decryption and response replay rejection | Experimental checks | Experimental checks |
-
-On Intel Macs with T2, build the matching source with `MACOSX_DEPLOYMENT_TARGET=14.0`.
-Check startup, Secure Enclave pairing, Wi-Fi decryption and independent recovery
-separately from the Apple Silicon package.
-
-Check both client pairs (`age` 1.3.1 with `rage` 0.12.1 and `age` 1.4.0 with
-`rage` 0.13.0). Record phone-assisted decryption, offline recovery and
-caller integration separately. Exercise wrong-phone and multiple-phone
-selection, key invalidation, revocation, device replacement and recovery.
-Aim to qualify a second StrongBox family. Limit claims to verified devices
-if only one family is available.
+Follow the [native pairing](rc-acceptance.md#native-pairing-regression)
+and [lifecycle checks](rc-acceptance.md#lifecycle-and-selection).
+Reuse observations from the same frozen build where applicable. Keep
+additional installation environments and destructive drills conditional.
+A widespread installation failure or a security failure blocks approval.
 
 ### Upgrade and support policy
 
-| Starting version | Target for v0.1.0 |
-| --- | --- |
-| Beta 6 and later prereleases | Verify direct in-place upgrades with the original keys, pairing and public stub. |
-| Beta 4 and Beta 5 | Preserve format compatibility. Document the upgrade paths verified on devices. |
-| Beta 3 | Preserve the frozen baseline and explain that `p256tagv2` requires Beta 4 or later on both devices. |
-| Beta 2 and earlier | Make no automatic migration promise. Document independent recovery and re-encryption. |
+Through v0.1.0, verify [in-place upgrade](rc-acceptance.md#platform-and-upgrade-matrix)
+from the immediately preceding published release only. For the final candidate,
+start from RC 1 unless another candidate ships first.
+Keep the original identity, pairings and public stubs. Verify retained and new
+files across all supported recipient formats and test independent recovery.
+These checks make no compatibility commitment for older installations.
 
-Define the supported uses for real secrets and the requirements for
-independent recovery. State how long each version receives security fixes,
-how to report issues and how deprecations work. Document known limits,
+RC 1 follows the [public security policy](../SECURITY.md#supported-versions).
+For personal files and secrets, use a trusted computer and keep an independent
+recovery key separate from both devices. Each use of the phone identity
+requires fresh verification. After approval, the computer can read the plaintext.
+Keep acceptance samples synthetic so no secrets enter test records.
+
+Before v0.1.0, confirm the supported configurations and document known limits,
 including the [desktop snapshot restore boundary](threat-model.md#desktop-replay-persistence-and-restore-boundary).
-Align the README, security policy, crate READMEs, package guides and both
-manuals (English and Simplified Chinese) with the verified scope.
+Keep the README, security policy, crate READMEs, package guides and both
+manuals aligned with the verified scope.
 
 The following policy is proposed for stable and still needs a maintainer
-decision. Keep all RC builds limited to disposable data.
+decision.
 
 - Allow personal secrets only on verified configurations with independent
   recovery tested offline. Exclude unattended decryption and sole-copy
@@ -148,26 +129,27 @@ decision. Keep all RC builds limited to disposable data.
 
 ## RC 2 — Only if needed
 
-If RC 1 exposes release blockers, fix them, add regression coverage and
-repeat candidate acceptance on the new packages, with additional checks
-for the affected paths. Add no features or platforms.
-Proceed directly to the final candidate if RC 1 passes.
+Proceed directly to the final candidate unless a release blocker requires
+a fix. In that case, add regression coverage and repeat acceptance on the
+new RC packages, with additional checks for the affected paths. Add no
+features or platforms.
 
 ## v0.1.0 — Final release
 
 1. Confirm the version and exact internal dependencies. Run full CI and
    [registry preflight](crates-io-release.md#dispatch-a-preflight) on the
    final protected `main` commit.
-2. Build and audit the planned release assets below. Repeat the [device checks](#device-checks)
-   and verify the promised [upgrade paths](#upgrade-and-support-policy) on
-   these exact packages before publication approval. RC results cannot
-   substitute for final package acceptance.
+2. Build and audit the planned release assets below. Repeat [A1–A8](rc-acceptance.md#eight-carried-checks)
+   against the final source and frozen packages, reassessing conditional coverage.
+   Repeat the [device checks](#device-checks) and verify the
+   [in-place upgrade](#upgrade-and-support-policy) on those packages before
+   publication approval. RC results cannot substitute for final acceptance.
 3. Verify the annotated tag, publish a stable GitHub Release and recheck
    remote digests and [versioned downloads](rc-acceptance.md#after-publication).
    [Publish and verify all four crates](crates-io-release.md#normal-publication)
    from the same commit, including a fresh install.
-4. Test the one-line installs from clean environments using
-   `releases/latest/download/install.ps1` and `releases/latest/download/install.sh`.
+4. Verify that `releases/latest/download/install.ps1` and
+   `releases/latest/download/install.sh` deliver the approved stable scripts.
    Publish both manual locales.
 
 | Planned GitHub Release assets | Files |
@@ -193,7 +175,7 @@ recoveries and two expected rejections with age and rage.
   passed local download mapping tests for installation, upgrade and failure
   handling. The Mac had developer tools installed. During the desktop upgrade,
   age and Shine 2.14.2 text decryption used the verified binaries on both hosts.
-- **Upgrade and recovery.** Signed Android build 1004 replaced 1003 in place,
+- **Upgrade and recovery.** The signed Android APK replaced Beta 7 in place,
   preserving the phone identity and both original pairings. The Windows PC and
   Apple Silicon Mac each opened four retained and four new files over
   Wi-Fi across all three formats. All 16 reads required separate approvals.
@@ -212,7 +194,7 @@ recoveries and two expected rejections with age and rage.
 - **Android restart.** After cancellation and after verification timeout,
   the restarted app rejected four still-valid duplicate deliveries in total.
   Each rejection was confirmed on the phone with no new prompt or response.
-  Both fresh recovery requests succeeded. Wi-Fi loss remains open for RC 1.
+  Both fresh recovery requests succeeded. The [RC 1 checks](#checks-carried-into-rc-1) later covered Wi-Fi loss.
 - **Mac replay storage.** [Workspace and packaged core tests](https://github.com/biulight/age-plugin-phone/actions/runs/50460619429/job/155699164048)
   passed under process contention and lock replacement. The cause of the
   [earlier intermittent failure](https://github.com/biulight/age-plugin-phone/blob/6d88143bff0a5913057a55f279dd467377e44472/docs/protocol-v2-g3-acceptance-plan.md#macos-desktop-replay-store-observation)
@@ -223,8 +205,8 @@ recoveries and two expected rejections with age and rage.
 
 The [six release assets](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7)
 and four crates share commit `c41c21a`. The unsigned Windows ZIP and PowerShell
-installer passed installation, upgrade and PATH checks. Android build 1003
-replaced 1002 in place. The original pairing opened retained and new files
+installer passed installation, upgrade and PATH checks. The Android APK
+replaced Beta 6 in place. The original pairing opened retained and new files
 in all three formats. Independent recovery passed with age and rage.
 
 On the signed APK, cancellation, verification timeout and Wi-Fi loss each
@@ -234,9 +216,10 @@ succeeded. Foreground recovery included same-address reconnects and separate
 30-minute and two-hour idle checks. These results apply to that candidate.
 
 Remaining network and feedback cases, Developer USB and dedicated Shine
-checks were waived for this release only. Persistent UDP faults, late callbacks,
-delivery deadlines, address changes, roaming and subnet changes need separate
-hardware evidence. Track [Shine 2.14.2 feedback](#shine-3x-follow-up) separately.
+checks were waived for this release only. Beta 7 lacked hardware evidence for
+persistent UDP faults, late callbacks, delivery deadlines, address changes,
+roaming and subnet changes. See the current [A5 and A6 requirements](rc-acceptance.md#a5-and-a6-recovery-and-foreground-wi-fi).
+Track [Shine 2.14.2 feedback](#shine-3x-follow-up) separately.
 
 ## Shipped in Beta 6
 
@@ -245,8 +228,8 @@ were tested together on one Windows 11 x64 PC with TPM 2.0 and one
 Samsung SM-F9660 with StrongBox. Testing used synthetic files and an
 isolated caller environment with the released Windows executable.
 
-- **Upgrade and recovery.** Installing Android build 1002 over Beta 5
-  (1001) preserved the identity and pairing. With the original public stub,
+- **Upgrade and recovery.** Installing the Android APK over Beta 5
+  preserved the identity and pairing. With the original public stub,
   `age` opened retained and new `phone`, `p256tag` and `p256tagv2` files
   over foreground Wi-Fi. After the upgrade, `age` and `rage` also opened
   the files with an independent recovery key while the phone was offline.
@@ -302,8 +285,7 @@ separate from the Beta 6 Windows and Android results.
 
 Shine 2.14.2 is the final 2.x release. Defer the missing retry guidance
 until Shine 3.x development on `next` is complete. Keep the limitation
-visible in the [Beta 8 notes](releases/v0.1.0-beta.8.md). Record the
-missing guidance separately when running the RC checks.
+visible in the [RC 1 notes](releases/v0.1.0-rc.1.md) and the user manual.
 
 With progress off, Shine 2.14.2 suppresses the phone plugin's final
 instructions for file groups and Hybrid over both Wi-Fi and Developer USB.
@@ -334,7 +316,10 @@ backends. Verify both transports on Windows before declaring it resolved.
   and network with a build signed for [UDP broadcast reception](development.md#foreground-wi-fi-on-ios).
   Test both Wi-Fi pairing and paired discovery. If a miss recurs, compare
   broadcast and unicast probes with phone-side receive and send counts.
-- Verify iOS file protection while locked and QR timeout feedback on hardware.
+- Before expanding iOS support, verify file protection while locked, foreground
+  scene changes and pairing retry on hardware. After a partial scan, check
+  timeout without another frame after the 30-second assembly window, camera
+  release and a fresh scan.
 - **iOS launch with SDK 27.** The [scene configuration](development.md#mobile-development)
   is now part of the project. An isolated iPhone installation launched after an in-place
   upgrade and used its existing pairing over Wi-Fi. Verify the default bundle on a

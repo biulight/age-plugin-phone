@@ -5,39 +5,36 @@ sidebar_position: 2
 
 # 版本与已知限制
 
-只使用可丢弃或合成的测试数据。前往[官方发布页](https://github.com/biulight/age-plugin-phone/releases)获取最新安装包。
+## RC 1 {#rc-1}
 
-## Beta 8 {#beta-8}
+[0.1.0-rc.1](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-rc.1) 于 2026 年 12 月 21 日发布。[桌面插件](https://crates.io/crates/age-plugin-phone/0.1.0-rc.1)也可通过 Cargo 安装。本项目为个人维护的免费开源软件，按现状提供，尚未经过第三方安全审计。加密时请始终加入独立恢复收件人，并在手机离线时验证恢复。
 
-[Beta 8](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8) 于 2026 年 12 月 19 日发布，同版[桌面插件已上架 crates.io](https://crates.io/crates/age-plugin-phone/0.1.0-beta.8)。从 Beta 3–7 均可原地升级，原有配对和三种密文格式（`phone`、`p256tag` 和 `p256tagv2`）均可继续使用。
+- **已有配对**。先[原地升级桌面插件，再覆盖安装手机应用](../guides/recovery.md#upgrade-in-place)。保留原身份、配对和存根，继续读取 `phone`、`p256tag` 和 `p256tagv2` 文件。
+- **新配对**。Wi-Fi 和开发者 USB 使用原生确认对话框，二维码配对使用全屏确认页。两端全部 64 位指纹一致后才能确认。参见[连接方式](../guides/transports.md)。
+- **删除手机身份**。确认前请核对公开收件人和受影响的配对数。密文会保留，但删除密钥后可能再也无法解密。
+- **二维码排障**。相机权限不足时请检查系统设置。扫码超时或响应无效时，请从电脑发起新请求。参见[故障排查](../troubleshooting.md)。
 
-- **macOS 安装** — Apple Silicon Mac 可通过 `install.sh` 或手动安装 [ARM64 预编译插件](../installation/macos.md#install-plugin)。脚本会在替换前核对压缩包、可执行文件摘要和签名，并与 Cargo 管理的安装目录保持隔离。配备 T2 的 Intel Mac 需[从源码安装](../installation/macos.md#build-from-source)。
-- **统一发布校验清单**：提供单一 `SHA256SUMS.txt`，覆盖 macOS 压缩包、Windows ZIP、两端安装脚本、两端可执行文件及已签名 Android APK。
-- **从 Beta 3–7 原地升级**：[先升级桌面插件](../guides/recovery.md#upgrade-in-place)，再用 Beta 8 Android APK 覆盖安装，无需重新配对。此前通过 Cargo 安装旧测试版的 Apple Silicon 用户若改用 `install.sh`，请检查 `PATH` 优先级或卸载旧版 Cargo 副本。
+## 当前已知限制 {#limits}
 
-## Beta 7 {#beta-7}
-
-[Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7) 兼容 Beta 3–6 的配对与现有密文格式。手机版本可在**设置 → 关于 Lumekey**查看，电脑端运行 `age-plugin-phone --version`。
-
-- **更简洁的 Windows 安装方式**：新增 [PowerShell 安装脚本](../installation/windows.md#powershell-installer)与便携 ZIP，整个发布提供统一的 `SHA256SUMS.txt` 校验清单。Beta 7 的 macOS 版本需从源码安装。
-- **更清晰的超时与重试提示**：Lumekey 区分验证倒计时和响应发送倒计时，强制执行签名请求过期时间，并为 Wi-Fi、开发者 USB 和二维码提供更明确的重试引导。
-- **更严格的 USB 检查**：在接受结果前核对目标 Android 设备和反向端口映射，并在无法确认清理状态时明确提示。
-- **支持原地升级**：从 Beta 3–6 升级时先更新桌面插件，再用 Beta 7 Android APK 覆盖安装即可——原密钥、配对以及已有的 `phone`、`p256tag`、`p256tagv2` 文件均保持可用。（从 Beta 1 或 Beta 2 原地升级仍未验证。）
-
-## 当前已知限制
-
-- 每次解密都需要新的手机原生验证，没有缓存授权或无人值守模式。
-- Windows 测试版程序暂未购买商业代码签名证书，请保持 SmartScreen 开启。
-- macOS [实测](../support.md)覆盖了 Apple Silicon 预编译包和配备 T2 的 Intel Mac 源码构建。尚未验证无开发工具的 macOS 14 全新安装、浏览器下载后 Gatekeeper 的首次运行行为及图形应用调用。
-- Wi-Fi 仅支持前台。蓝牙（BLE）不可用。二维码/tag 与多手机场景的真机覆盖仍不完整。
-- 验证期间若断网或重启 Lumekey，旧请求不会自动重新弹出，重试时务必从电脑发起新的解密请求。
-- Windows 和 macOS 不保证检测到旧的有效电脑重放快照被恢复，切勿通过恢复重放备份来修复故障。
-- 更换手机或电脑需要独立恢复与重新加密：新配对无法打开旧 `phone` v2 密文。若原手机身份仍在，可通过新确认的配对访问旧 `tag` 密文，但丢失的硬件密钥无法恢复。
+- 每次借助手机解密都要重新完成原生验证。无法缓存授权或无人值守解密。
+- Windows 可执行文件未签名，请保持 SmartScreen 开启。Apple Silicon 预编译包采用 Ad-hoc 签名，没有 Developer ID 签名，也未经过 Apple 公证。请保持 Gatekeeper 开启并保留隔离标记。配备 T2 的 Intel Mac 需[从源码安装](../installation/macos.md#build-from-source)。
+- Wi-Fi 仅在前台可用。开发者 USB 需要 Android USB 调试授权。二维码仍处于实验阶段，电脑取景框默认关闭。暂不支持蓝牙（BLE），也没有公开的 iOS 安装包。
+- 验证时若断网或重启 Lumekey，请等手机恢复监听后在电脑重新发起请求。Shine 2.14.2 关闭进度显示时，其文件组和 Hybrid 模式可能缺少重试提示。请查看电脑端结果和手机上的**上次请求**。参见[应用接入](../guides/applications.md)。
+- Windows 和 macOS 无法保证识别所有旧的有效重放状态快照。切勿用备份覆盖本地重放状态。
+- 新配对无法打开旧配对的 `phone` v2 文件。更换设备前请先[验证独立恢复](../guides/recovery.md)。若原手机身份仍在，通过新配对仍有机会读取旧 `tag` 文件。丢失的硬件密钥无法恢复。
 
 ## 早期测试版历史
 
 <details>
-<summary>Beta 6、Beta 5、Beta 4、Beta 3、Beta 2 与协议冻结前兼容性说明</summary>
+<summary>Beta 8 至 Beta 2 及协议冻结前的兼容性记录</summary>
+
+### Beta 8 {#beta-8}
+
+[Beta 8](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.8) 于 2026 年 12 月 19 日发布，新增 Apple Silicon 预编译包和 `install.sh`，并统一了各平台的校验清单。
+
+### Beta 7 {#beta-7}
+
+[Beta 7](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0-beta.7) 新增 Windows PowerShell 安装脚本，区分验证和发送响应的倒计时，并加强了 USB 设备及反向端口映射检查。
 
 ### Beta 6
 

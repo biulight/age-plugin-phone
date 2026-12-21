@@ -125,38 +125,12 @@ fn v2_requires_its_own_selector_and_hpke_domain() {
     }
 }
 
-fn tagged_stanzas(header: &str) -> Vec<TaggedStanza> {
-    let mut lines = header.lines().peekable();
-    assert_eq!(lines.next(), Some("age-encryption.org/v1"));
-    let mut stanzas = Vec::new();
-    while let Some(line) = lines.next() {
-        let Some(args) = line.strip_prefix("-> ") else {
-            panic!("invalid stanza header")
-        };
-        let mut args = args.split(' ');
-        let name = args.next().unwrap();
-        let mut body = String::new();
-        while lines.peek().is_some_and(|l| !l.starts_with("-> ")) {
-            body.push_str(lines.next().unwrap());
-        }
-        if tag::Version::from_tag(name).is_some() {
-            stanzas.push(TaggedStanza {
-                tag: name.into(),
-                args: args.map(str::to_owned).collect(),
-                body: B64.decode(body).unwrap(),
-            });
-        }
-    }
-    stanzas
-}
+mod support;
 
 /// Explicit external-client acceptance, never silently skipped as a passing check.
 #[test]
 #[ignore = "requires P256TAG_AGE_CLIENT set to an absolute age 1.3+ or tagged-capable rage binary"]
 fn native_client_without_plugin_encrypts_and_payload_authenticates() {
-    use chacha20poly1305::{ChaCha20Poly1305, KeyInit as _, Nonce, aead::Aead as _};
-    use hkdf::Hkdf;
-    use sha2::Sha256;
     use std::{
         io::Write as _,
         process::{Command, Stdio},
@@ -193,15 +167,7 @@ fn native_client_without_plugin_encrypts_and_payload_authenticates() {
         String::from_utf8_lossy(&output.stderr)
     );
     let ciphertext = output.stdout;
-    let mac_start = ciphertext.windows(4).position(|w| w == b"--- ").unwrap();
-    let header_end = mac_start
-        + ciphertext[mac_start..]
-            .iter()
-            .position(|b| *b == b'\n')
-            .unwrap()
-        + 1;
-    let header = std::str::from_utf8(&ciphertext[..mac_start]).unwrap();
-    let stanzas = tagged_stanzas(header);
+    let stanzas = support::stanzas(&ciphertext, |name| tag::Version::from_tag(name).is_some());
     assert_eq!(stanzas.len(), 2);
     if let Ok(expected) = std::env::var("P256TAG_EXPECTED_STANZA") {
         assert!(stanzas.iter().all(|s| s.tag == expected));
@@ -215,26 +181,7 @@ fn native_client_without_plugin_encrypts_and_payload_authenticates() {
             .find(|s| tag::matches(&public, s).unwrap())
             .unwrap();
         let file_key = tag::unwrap(&key, stanza).unwrap();
-        let mut mac_key = [0; 32];
-        Hkdf::<Sha256>::new(None, &*file_key)
-            .expand(b"header", &mut mac_key)
-            .unwrap();
-        let (mac, _) = Hkdf::<Sha256>::extract(Some(&mac_key), &ciphertext[..mac_start + 3]);
-        assert_eq!(
-            B64.encode(mac),
-            std::str::from_utf8(&ciphertext[mac_start + 4..header_end - 1]).unwrap()
-        );
-        let mut payload_key = [0; 32];
-        Hkdf::<Sha256>::new(Some(&ciphertext[header_end..header_end + 16]), &*file_key)
-            .expand(b"payload", &mut payload_key)
-            .unwrap();
-        let mut nonce = [0; 12];
-        nonce[11] = 1;
-        let opened = ChaCha20Poly1305::new_from_slice(&payload_key)
-            .unwrap()
-            .decrypt(Nonce::from_slice(&nonce), &ciphertext[header_end + 16..])
-            .unwrap();
-        assert_eq!(opened, plaintext);
+        support::verify_payload(&ciphertext, &file_key, plaintext);
     }
 }
 

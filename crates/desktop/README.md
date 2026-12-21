@@ -1,13 +1,14 @@
 # age-plugin-phone
 
 Desktop CLI plugin for phone-authorized [age](https://age-encryption.org/)
-decryption. Encrypt files offline on your computer and approve each decryption
-with fresh biometric verification on your phone, keeping the long-term
-decryption key off the desktop.
+decryption. Encrypt files offline on your computer. Each decryption using
+the phone identity requires fresh biometric verification. The private key
+stays on your phone. The computer receives the plaintext after approval.
 
-> **Release candidate 0.1.0-rc.1.** Use disposable or synthetic data with an
-> independently verified recovery recipient. Do not protect real secrets
-> with this prerelease.
+> **Always include an independent recovery key.** Hardware-bound keys cannot be
+> exported—encrypt to both your phone recipient and an independently verified
+> offline recovery key. `0.1.0-rc.1` is an independently maintained free
+> open-source project provided as-is without a third-party security audit.
 
 ## User manual and companion phone app
 
@@ -15,7 +16,7 @@ This crate installs only the **desktop plugin** (`age-plugin-phone`). You also
 need the matching **signed Android ARM64 APK** from the
 [GitHub Releases page](https://github.com/biulight/age-plugin-phone/releases).
 Check the versioned notes for RC 1 and the original signing certificate
-before installing Android build 1005. If upgrading, verify independent
+before installing the RC 1 APK. If upgrading, verify independent
 recovery with the phone offline, then update the desktop plugin first.
 Keep the original pairing and public stub. Each unwrap needs fresh approval.
 

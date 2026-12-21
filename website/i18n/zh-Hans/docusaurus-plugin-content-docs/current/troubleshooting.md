@@ -14,8 +14,8 @@ sidebar_position: 6
 [Windows PowerShell 安装脚本](installation/windows.md#powershell-installer)和 [macOS 安装脚本](installation/macos.md#install-plugin)都不会修改 `PATH`：
 
 - **Windows**：将安装目录（默认 `%LOCALAPPDATA%\Programs\age-plugin-phone`）加入用户 `Path` 后，在新 PowerShell 窗口运行 `where.exe age-plugin-phone` 和 `Get-Command age-plugin-phone -All`，确认排在前面的不是旧版插件或包装脚本。若升级替换失败，请保留提示中的备份，关闭正在运行的插件进程后再重试。若系统禁止执行脚本，请改用便携 ZIP。
-- **macOS** — 在新终端窗口运行 `type -a age-plugin-phone`，将要使用的副本所在目录放在 `PATH` 最前面。Apple Silicon 安装脚本默认安装到 `~/.local/bin`，Cargo 默认安装到 `~/.cargo/bin`。若 Gatekeeper 阻止预编译插件运行，请保持 Gatekeeper 开启并改为[从源码安装](installation/macos.md#build-from-source)。
-- **配备 T2 的 Intel Mac** — 如果 `dyld` 无法加载 `libswiftCore.dylib`，请按[源码安装步骤](installation/macos.md#build-from-source)指定 `MACOSX_DEPLOYMENT_TARGET=14.0`，在 Cargo 命令末尾加上 `--force` 重新编译同一版本。
+- **macOS**：在新终端窗口运行 `type -a age-plugin-phone`，将要使用的副本所在目录放在 `PATH` 最前面。Apple Silicon 安装脚本默认安装到 `~/.local/bin`，Cargo 默认安装到 `~/.cargo/bin`（若从 Cargo 改用 `install.sh`，可运行 `cargo uninstall age-plugin-phone` 仅移除旧可执行文件，不会删除配对状态）。若 Gatekeeper 阻止预编译插件运行，请保持 Gatekeeper 开启并改为[从源码安装](installation/macos.md#build-from-source)。
+- **配备 T2 的 Intel Mac**：如果 `dyld` 无法加载 `libswiftCore.dylib`，请按[源码安装步骤](installation/macos.md#build-from-source)指定 `MACOSX_DEPLOYMENT_TARGET=14.0`，在 Cargo 命令末尾加上 `--force` 重新编译同一版本。
 
 ## 忘了存根路径或收件人地址
 
@@ -32,7 +32,7 @@ age-plugin-phone recipients -i "<identity-stub-path>"
 
 ## 解密命令没有输出或看似卡住
 
-为了保持标准 `age` 输出简洁，USB 和 Wi-Fi 的进度提示默认关闭。在运行 `age` 的终端中设置 `AGE_PLUGIN_PHONE_MESSAGES=1`（见[环境变量参考](reference/commands.md)），即可打印不含载荷的进度提示，查看当前是在等待 Wi-Fi 发现、ADB 还是手机生物识别。同时检查手机是否已解锁；若使用 Wi-Fi，确认 Lumekey 处于前台且已开启 **Wi-Fi 自动监听**。
+为了保持标准 `age` 输出简洁，USB 和 Wi-Fi 的进度提示默认关闭。在运行 `age` 的终端中设置 `AGE_PLUGIN_PHONE_MESSAGES=1`（见[环境变量参考](reference/commands.md#environment-variables)），即可打印不含载荷的进度提示，查看当前是在等待 Wi-Fi 发现、ADB 还是手机生物识别。同时检查手机是否已解锁；若使用 Wi-Fi，确认 Lumekey 处于前台且已开启 **Wi-Fi 自动监听**。
 
 ## 硬件或手机验证不可用
 
@@ -54,6 +54,8 @@ age-plugin-phone recipients -i "<identity-stub-path>"
 | --- | --- |
 | **请求已过期** | 检查两端时钟，重新发起请求并及时验证。验证或发送倒计时归零时，仍需等待实际处理结果。 |
 | **请求已取消**、**连接中断**或**验证已超时** | 等首页显示**等待验证请求**，再回到 `age`（或 Shine 等应用）重新发起解密。手机应再次要求验证。 |
+| **应用离开前台，请求已中止** | 保持 Lumekey 在前台显示，等首页恢复为**等待验证请求**后，再从电脑重新发起解密。 |
+| **自动监听已关闭**或**监听暂不可用** | 在**首页**开启 **Wi-Fi 自动监听**，检查 Wi-Fi 连接和已配对设备，等待显示**等待验证请求**。 |
 | **响应发送超时** | 手机在发送响应时超时。先看电脑端结果，若解密失败，等监听就绪后重新发起并再次验证。 |
 | **等待 Wi-Fi 连接**或**正在恢复监听** | 保持 Lumekey 在前台，重新连上局域网并等待监听就绪。手机不会自动重发旧请求。 |
 | **已发送响应** | 使用输出前先在电脑上确认解密成功——手机无法判断电脑是否已解开文件。 |
@@ -78,7 +80,7 @@ age-plugin-phone wifi-doctor --identity-stub "<identity-stub-path>"
 <details>
 <summary>Windows 防火墙配置脚本（<code>windows-wifi-firewall.ps1</code>）</summary>
 
-从已校验的 ZIP 或匹配版本的源码中取得 `windows-wifi-firewall.ps1`，先检查脚本内容。PowerShell 安装器只复制 EXE，请选中实际使用的可执行文件路径。
+PowerShell 安装脚本（`install.ps1`）只复制 EXE。如果你是通过 `install.ps1` 安装的，请先按[便携 ZIP](installation/windows.md#portable-zip) 步骤下载并校验 ZIP（或使用匹配版本的源码）以获取 `windows-wifi-firewall.ps1`，使用前先检查脚本内容。请选中实际使用的可执行文件路径。
 
 - **Windows 11 的「专用网络」与「公用网络」**：Windows 11 默认将新连接的 Wi-Fi 设为**公用网络（Public）**，而本脚本会刻意拒绝 `Public` 和 `Domain` 配置。如果 `Get-NetConnectionProfile` 在你**可信的家庭/局域网 Wi-Fi** 上显示 `NetworkCategory : Public`，请先在 Windows 设置中将其切换为**专用网络**（*设置 → 网络和 Internet → WLAN → 网络属性*）。切勿将不可信的公共 Wi-Fi 设为专用网络。
 - **PowerShell 脚本执行策略**：若系统阻止运行本地 `.ps1` 脚本，请先核对脚本内容；在受管理的公司设备上，请保留组织安全策略并联系管理员核对所需的防火墙规则。
@@ -118,17 +120,18 @@ $helper = '<absolute-path-to-windows-wifi-firewall.ps1>'
 
 - **小屏幕不好对准电脑摄像头**：开启[电脑取景框](guides/transports.md#qr-viewfinder)（`AGE_PLUGIN_PHONE_QR_PREVIEW=1`），让整个响应码连同白边都留在画面内。
 - **手机提示「请放大窗口以显示二维码」**：退出分屏或小窗模式，或放大/展开 Lumekey 窗口，确保二维码能完整显示。
-- **手机扫不出电脑上的请求码**：拉宽终端窗口或略微缩小字号，避免请求二维码自动折行；同时检查 Android 系统设置中是否已授予 Lumekey 相机权限。
+- **手机扫不出电脑上的请求码**：拉宽终端窗口或略微缩小字号，避免请求二维码自动折行。
 - **电脑摄像头识别不到手机响应码**：确认实际调用程序（终端或图形应用）拥有摄像头权限，且没有其他应用独占摄像头。即使取景框窗口未能打开，后台仍可继续扫码。
-- **倒计时结束、显示「请求已超时」或中途取消**：在电脑上重新发起解密，扫描新请求，逐位核对完整**请求指纹**后重新验证。
+- **手机提示相机权限未开启**：在 Android 系统设置中允许 Lumekey 访问相机，然后重新扫码。
+- **电脑提示 `QR response scan timed out`、响应无效或已取消**：从电脑重新发起解密，扫描新请求，核对完整**请求指纹**后再次验证。不要向新请求展示上一次的响应码。
 
 ## 配对中断或私有状态不可用
 
-不要覆盖已有存根。使用[恢复中断的配对](guides/recovery.md)处理记录中的操作，并确认配对与 `age` 使用同一个配置根目录（`AGE_PLUGIN_PHONE_CONFIG_DIR`）。即使调用传入多个 `-i` 身份，私有状态缺失或损坏仍是致命错误。切勿恢复旧快照来绕过；原配对不可用时请使用独立恢复密钥。
+不要覆盖已有存根。使用[恢复中断的配对](guides/recovery.md#interrupted-setup)处理记录中的操作，并确认配对与 `age` 使用同一个配置根目录（`AGE_PLUGIN_PHONE_CONFIG_DIR`）。即使调用传入多个 `-i` 身份，私有状态缺失或损坏仍是致命错误。切勿恢复旧快照来绕过；原配对不可用时请使用独立恢复密钥。
 
 ## Tag 解密失败
 
-先检查加密时使用的客户端。对 P-256 tag 地址（`age1tag1…`），`age` 1.4.0 和 `rage` 0.13.0 会生成 `p256tagv2` 文件。在平时运行 `age` 的终端里执行 `age-plugin-phone --version`，并在 Lumekey 的**设置 → 关于 Lumekey**核对手机版本。两端都需要 Beta 4 或更高版本。若任一端仍是 Beta 3，请[原地升级](guides/recovery.md)，或使用恢复密钥解密。
+先检查加密时使用的客户端。对于 P-256 tag 地址（`age1tag1…`），`age` 1.4.0 和 `rage` 0.13.0 写入 `p256tagv2`。在调用 `age` 的终端中运行 `age-plugin-phone --version`，并在**设置 → 关于 Lumekey**中检查手机版本。若一端过旧，请[原地升级](guides/recovery.md#upgrade-in-place)，或使用加密时加入的独立恢复密钥。
 
 对于旧的 `p256tag` 文件，请确认使用的是原公开身份存根、已配对电脑和原手机身份。导出其他收件人不会改变已有文件，参见[收件人选择](guides/recipients.md)。
 
