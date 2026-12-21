@@ -71,6 +71,36 @@ It cannot authenticate a header, check which keys match or demonstrate
 decryption. Never pass a key or stub to this tool. Complete each phone
 and recovery read separately. Keep all private material and outputs local.
 
+## Offline lifecycle checks
+
+Use a checkout of the candidate sources with only the reviewed test additions.
+Run from the repository root on a Unix host. Neither check uses ADB or a phone.
+
+**M1** compiles the Android plugin's confirmation methods and prompt logic
+with JVM doubles for the dialog, storage and bridge. It checks callback
+ownership and counts simulated writes. It does not render Android UI or
+delete hardware keys. Use JDK 17 and Kotlin 2, or supply the local Gradle
+8.14.3 distribution with `--gradle-home` for its bundled compiler.
+
+```sh
+python3 -B scripts/p1/test_lifecycle.py
+```
+
+**M2** uses age 1.4, age-keygen and a verified `age-plugin-phone` executable
+in an isolated directory. Set the three variables to absolute paths. The
+plugin encrypts to synthetic paired v2 recipients. The test uses the core
+library with temporary software keys to check the phone path. Only age with
+the independent X25519 identity performs recovery.
+
+```sh
+RECOVERY_AGE=/path/to/age RECOVERY_KEYGEN=/path/to/age-keygen \
+RECOVERY_PLUGIN=/path/to/age-plugin-phone \
+cargo test --locked -p age-plugin-phone-core --test recovery -- --ignored
+```
+
+Record the source and test revisions, executable digest, tool versions and
+results. Require the named test to run. A skipped test gives no evidence.
+
 ## Beta 7 recovery and feedback
 
 Repeat this procedure on each RC and final candidate for A5–A7. Verify

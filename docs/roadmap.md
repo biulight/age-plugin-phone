@@ -121,10 +121,11 @@ separately from the Apple Silicon package.
 
 Check both client pairs (`age` 1.3.1 with `rage` 0.12.1 and `age` 1.4.0 with
 `rage` 0.13.0). Record phone-assisted decryption, offline recovery and
-caller integration separately. Exercise wrong-phone and multiple-phone
-selection, key invalidation, revocation, device replacement and recovery.
-Aim to qualify a second StrongBox family. Limit claims to verified devices
-if only one family is available.
+caller integration separately. Follow the [lifecycle and selection checks](rc-acceptance.md#lifecycle-and-selection)
+for automated multi-identity, revocation, cleanup and replacement coverage.
+Reuse physical pairing and recovery evidence from the same build. Keep
+destructive drills and additional hardware conditional. Limit hardware claims
+to verified devices.
 
 ### Upgrade and support policy
 

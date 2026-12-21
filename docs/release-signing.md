@@ -285,6 +285,10 @@ checks. After promotion verify both scripts and archives at
    For [R1](rc-acceptance.md#native-pairing-regression), reuse signed Android
    observations and matching isolated test results. Keep optional live resizing
    and internal iOS hardware checks separate from the release decision.
+   For R5 and R6, record [M1 and M2](../scripts/p1/README.md#offline-lifecycle-checks)
+   alongside selection and storage regressions. Bind the tests to the candidate
+   sources and executable. Distinguish simulated operations from hardware
+   results and record any conditional checks left unrun.
    For [A5](rc-acceptance.md#a5-and-a6-recovery-and-foreground-wi-fi) and
    [A6](rc-acceptance.md#a6-foreground-wi-fi), require frozen-package observations
    and deterministic tests separately. Record the source and test revisions.

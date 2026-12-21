@@ -61,10 +61,9 @@ synthetic data on 2026-08-30. age 1.3.1 and rage 0.12.1 each decrypted ciphertex
 other client through both the phone identity and an independent recovery identity. Shine 1.8.0
 also completed direct decrypt, workspace seal and runtime decrypt, followed by recovery of the
 direct ciphertext and a copied sealed workspace without the phone or plugin. Recovered-output
-digests matched and the phone path required a fresh biometric operation for every unwrap. This
-evidence validates the independent recovery mechanism for the recorded candidate; migration to a
-fresh pairing, verification through both new paths, and retirement of old ciphertext remain part
-of the pending packaged lifecycle run.
+digests matched and the phone path required a fresh biometric operation for every unwrap. That
+drill covered independent recovery only. It did not exercise migration to a fresh pairing,
+verification through both new paths or retirement of old ciphertext.
 
 ## Paired-desktop revocation
 
@@ -229,7 +228,13 @@ aliases, raw identifiers, protocol payloads, stanza bodies, QR contents, or priv
 
 The Android product UI implements journaled paired-desktop revocation and identity deletion, and the
 Windows CLI implements journaled local desktop cleanup. Doctor remains a development-only diagnostic
-surface. Packaged physical validation must cover at least:
+surface. The [RC and final checklist](../rc-acceptance.md#lifecycle-and-selection)
+defines the required evidence for each build. Use automated tests for selection,
+confirmation callbacks, storage transitions and synthetic recovery. Combine them
+with physical pairing, hardware and independent recovery checks on the same
+candidate. The following scenarios guide regression tests and targeted device
+investigations. Physical destructive drills require disposable targets and
+explicit owner confirmation.
 
 - revoking one desktop without deleting the identity or another pairing;
 - a request already captured from the revoked desktop and a replayed old response;

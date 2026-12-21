@@ -40,8 +40,9 @@ including fixes made during review. Reconcile the reviewed tree with protected
 
 Before assembly, review the implementation, run automated regressions and
 identify the outstanding owner checks in each row. After assembly, complete
-those checks on the frozen packages, including Android pairing and lifecycle
-tests, before approving promotion. Keep these two decisions separate.
+those checks on the frozen packages, including Android pairing. Combine them
+with the [lifecycle evidence](#lifecycle-and-selection) before approving promotion.
+Keep these two decisions separate.
 
 | ID | Review boundary | Required regression evidence |
 | --- | --- | --- |
@@ -182,37 +183,54 @@ before each read. Never regenerate a retained sample or mix phone and tag in it.
    only the independent recovery identity. Use new output paths and require
    successful exit and byte equality. Offline recovery cannot establish phone
    support. Record actual caller integration separately.
-5. Use separate disposable pairings for fresh setup and lifecycle checks. Keep
-   the original upgrade control intact throughout.
+5. Use separate disposable pairings for fresh setup and any physical lifecycle
+   drills. Keep the original upgrade control intact throughout.
 
 ### Lifecycle and selection
 
-Use distinct phone identities for wrong-phone and multi-phone checks. A second
-pairing to the same phone key also matches its tag. An ordinary miss must not
-prompt. With a miss followed by a match, only the matching identity may prompt.
+For each RC and final build, combine the following automated evidence with
+existing hardware observations from the same candidate. Keep the
+[lifecycle invariants](adr/0017-lifecycle-and-recovery.md#invariants) in force.
+
+**Selection.** Use distinct test identities for wrong-phone and multi-phone
+checks. A second pairing to the same phone key also matches its tag. An ordinary
+miss must not prompt. After a miss, only a matching identity may prompt.
 For paired v2 stanzas in one identity-v1 invocation, a valid match among
 opened identities still works if another locator is unavailable. Without
 a match, report the state error instead of an ordinary miss. A client that
 invokes the plugin separately for each identity can stop at that first error.
 Once selected, cancellation or failure must end the attempt. Test distinct-key
-ambiguity and same-key ordering separately. Aim for a second StrongBox family.
-If unavailable, qualify only the tested family and retain the multi-phone checks.
+ambiguity and same-key ordering separately.
 
-On disposable targets cancel revocation and verify continued access. Confirm
-revocation natively, check denial, reject cleanup with a one-digit mismatch,
-then clean only the exact target and verify the control pairing. Use dedicated
-hardware or disposable identities for invalidation and replacement with explicit
-owner confirmation. Recover and re-encrypt old paired phone files independently.
-A newly confirmed pairing to the same surviving phone identity may read old tag
-files. Never assume revocation erases existing ciphertext or plaintext.
+**Revocation and deletion.** Use native store and desktop journal tests to
+verify denial after revocation, rejection of pending or unusable state, exact
+fingerprint matching, interrupted cleanup and preservation of unrelated
+pairings. Check both languages for the full recipient, affected count,
+retained ciphertext warning and explicit recovery acknowledgement. An
+unreadable list cannot imply zero pairings. Cancelling or backgrounding pending
+cleanup must leave it pending.
+Run [M1](../scripts/p1/README.md#offline-lifecycle-checks) against the candidate
+callbacks. Cancellation, dismissal, backgrounding and stale actions must not
+commit. Recheck the deletion target and require a fresh native confirmation
+for each destructive operation. Repeated clicks must commit at most once.
 
-For identity deletion use a separate disposable identity. Verify the full
-public recipient, affected pairing count, retained ciphertext warning and
-explicit recovery acknowledgement in the native dialog in both languages.
-Cancel and background the dialog separately and verify the identity remains.
-Check narrow screens and large fonts. Require a new native confirmation for
-deletion. Check pending cleanup separately, including cancellation. An
-unreadable pairing list must not appear as zero affected pairings.
+**Recovery.** Reuse real pairing, hardware reopen, fresh authorization and
+offline recovery from the upgrade and hardware checks. Run
+[M2](../scripts/p1/README.md#offline-lifecycle-checks) once with the frozen
+plugin and synthetic pairs. Recover a paired v2 file independently, encrypt
+to the replacement pair and recovery recipient, and verify both reads.
+Reject cross-pair use and require zero output on failed recovery without the
+recovery stanza. A new pairing with the same surviving phone key can still
+read old tag files. Revocation does not erase past data.
+
+**Conditional hardware coverage.** When a reported failure, native change or
+support expansion raises a hardware-specific question, run only the relevant
+drill. Examples include a second phone, real revocation or cleanup, identity
+deletion, key invalidation, reinstallation and physical replacement.
+Use disposable targets and separate
+owner confirmation. Preserve all upgrade controls. Record skipped cases and
+limit claims to tested hardware. Missing required evidence or a known failure
+of selection, consent, isolation or recovery blocks approval.
 
 ## Eight carried checks
 
