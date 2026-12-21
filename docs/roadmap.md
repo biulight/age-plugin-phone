@@ -1,7 +1,8 @@
 # Roadmap
 
 [RC 1](releases/v0.1.0-rc.1.md) shipped on December 21, 2026.
-Use synthetic or disposable data with independent recovery. See
+Include an independent recovery recipient when encrypting and verify
+recovery with the phone offline. See
 [what shipped](#shipped-in-rc-1), [supported devices](manual/support.md)
 and the [upgrade guide](manual/guides/recovery.md).
 
@@ -101,15 +102,19 @@ Keep the original identity, pairings and public stubs. Verify retained and new
 files across all supported recipient formats and test independent recovery.
 These checks make no compatibility commitment for older installations.
 
-Define the supported uses for real secrets and the requirements for
-independent recovery. State how long each version receives security fixes,
-how to report issues and how deprecations work. Document known limits,
+RC 1 follows the [public security policy](../SECURITY.md#supported-versions).
+For personal files and secrets, use a trusted computer and keep an independent
+recovery key separate from both devices. Each use of the phone identity
+requires fresh verification. After approval, the computer can read the plaintext.
+Keep acceptance samples synthetic so no secrets enter test records.
+
+Before v0.1.0, confirm the supported configurations and document known limits,
 including the [desktop snapshot restore boundary](threat-model.md#desktop-replay-persistence-and-restore-boundary).
-Align the README, security policy, crate READMEs, package guides and both
-manuals (English and Simplified Chinese) with the verified scope.
+Keep the README, security policy, crate READMEs, package guides and both
+manuals aligned with the verified scope.
 
 The following policy is proposed for stable and still needs a maintainer
-decision. Keep all RC builds limited to disposable data.
+decision.
 
 - Allow personal secrets only on verified configurations with independent
   recovery tested offline. Exclude unattended decryption and sole-copy

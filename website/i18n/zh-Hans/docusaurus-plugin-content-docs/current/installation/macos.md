@@ -55,8 +55,6 @@ sh ./install.sh
 
 ### 手动下载
 
-> 通过浏览器下载压缩包会附带 macOS 隔离标记，通常会导致 Gatekeeper 阻止这个 Ad-hoc 签名的程序运行。建议优先使用上方的**安装脚本**（通过终端下载）或改为[从源码安装](#build-from-source)。
-
 从同一发布页下载 [`age-plugin-phone-0.1.0-rc.1-darwin-arm64.tar.gz`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-rc.1/age-plugin-phone-0.1.0-rc.1-darwin-arm64.tar.gz) 到新建目录中，解压前先与 `SHA256SUMS.txt` 核对压缩包摘要：
 
 ```sh
@@ -167,7 +165,7 @@ adb devices -l
 - **原地升级**：在**设置 → 关于 Lumekey**中核对版本 `0.1.0-rc.1`，再到**设备**查看原电脑。若应用要求重新创建身份，请停止操作并保留应用数据。原配对还在时，跳过配对步骤，按[升级指南](../guides/recovery.md#upgrade-in-place)验证原配对。
 
 :::note macOS 连接提示
-在 macOS 上通过 USB 连接 Android 时，配对命令必须显式指定 `--transport adb`——默认 `auto` 策略在找不到 Wi-Fi 监听器时会回退到二维码而非 ADB。即使已授权 ADB，每次解密仍需在手机上验证。iPhone 暂不对外分发，也不支持 ADB。
+在 macOS 上通过 USB 连接 Android 时，配对命令必须显式指定 `--transport adb`——默认 `auto` 策略在找不到 Wi-Fi 监听器时会回退到二维码而非 ADB。即使已授权 ADB，每次使用手机身份解密仍需在手机上重新验证。iPhone 暂不对外分发，也不支持 ADB。
 :::
 
 首次配对请继续阅读[第一次加密与解密](../quick-start.md)。

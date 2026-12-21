@@ -8,8 +8,8 @@ with `MACOSX_DEPLOYMENT_TARGET=14.0`. Use the matching RC version even if
 the online manual still shows an earlier release.
 
 Use macOS 14 or later with Secure Enclave, age and Lumekey on an ARM64
-Android phone with StrongBox P-256 and strong biometrics. Use disposable
-data with an independent recovery recipient.
+Android phone with StrongBox P-256 and strong biometrics. Include an independent
+recovery recipient when encrypting and verify recovery with the phone offline.
 
 ## Before an upgrade
 

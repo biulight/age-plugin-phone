@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Choose a connection
 
-In Lumekey, open **Devices → Add computer**. For any new pairing, compare all 64 fingerprint characters before confirming on either device. Every decryption requires fresh native verification.
+In Lumekey, open **Devices → Add computer**. For any new pairing, compare all 64 fingerprint characters before confirming on either device. Each decryption using the phone identity requires fresh native verification.
 
 | Route | Best for | Which device goes first? | Before decrypting |
 | --- | --- | --- | --- |

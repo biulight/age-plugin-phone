@@ -55,8 +55,6 @@ Continue to [Add to PATH and verify](#check-path).
 
 ### Manual download
 
-> Downloading the archive in a web browser attaches a macOS quarantine attribute that typically causes Gatekeeper to block this ad-hoc signed binary. Prefer the **Install script** above (which downloads in Terminal) or [build from source](#build-from-source).
-
 Download [`age-plugin-phone-0.1.0-rc.1-darwin-arm64.tar.gz`](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-rc.1/age-plugin-phone-0.1.0-rc.1-darwin-arm64.tar.gz) into a new folder and check its SHA-256 hash against `SHA256SUMS.txt` before extracting:
 
 ```sh
@@ -167,7 +165,7 @@ Open **Lumekey**. Tap the globe icon on the welcome screen to choose English, Si
 - **Upgrade**: Check **Settings → About Lumekey** for `0.1.0-rc.1` and **Devices** for your computer. If Lumekey asks you to create a new identity, stop and preserve the app data. If the pairing is present, skip setup and test the existing pairing as described in the [upgrade guide](../guides/recovery.md#upgrade-in-place).
 
 :::note macOS connection notes
-To pair an Android phone over USB on macOS, pass `--transport adb` explicitly—the default `auto` policy tries Wi-Fi discovery first and falls back to QR (not ADB) on macOS. Each decryption still requires phone verification even when ADB is authorized. There is no public iPhone package, and iPhone cannot use ADB.
+To pair an Android phone over USB on macOS, pass `--transport adb` explicitly—the default `auto` policy tries Wi-Fi discovery first and falls back to QR (not ADB) on macOS. Even with ADB authorized, each use of the phone identity requires fresh verification on the phone. There is no public iPhone package, and iPhone cannot use ADB.
 :::
 
 For a new pairing, continue to [Encrypt and decrypt your first file](../quick-start.md).

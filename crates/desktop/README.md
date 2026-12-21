@@ -1,9 +1,9 @@
 # age-plugin-phone
 
 Desktop CLI plugin for phone-authorized [age](https://age-encryption.org/)
-decryption. Encrypt files offline on your computer and approve each decryption
-with fresh biometric verification on your phone, keeping the long-term
-decryption key off the desktop.
+decryption. Encrypt files offline on your computer. Each decryption using
+the phone identity requires fresh biometric verification. The private key
+stays on your phone. The computer receives the plaintext after approval.
 
 > **Always include an independent recovery key.** Hardware-bound keys cannot be
 > exported—encrypt to both your phone recipient and an independently verified

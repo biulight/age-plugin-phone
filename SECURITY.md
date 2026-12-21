@@ -9,6 +9,11 @@ both the phone and the paired computer when encrypting, and verify recovery with
 the phone offline before upgrading, replacing hardware, revoking a pairing, or
 deleting an identity.
 
+Only approve requests you initiated on a trusted computer. Software on a
+compromised computer can read plaintext after approval. An independent
+recovery key can decrypt the file without the phone, so keep it offline
+and separate from both devices.
+
 This is an independently maintained free open-source project provided as-is. It
 has not undergone a third-party cryptography audit and has been verified on a
 limited set of hardware configurations—see [supported configurations](docs/manual/support.md)

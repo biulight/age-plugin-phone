@@ -2,7 +2,8 @@
 
 # Windows RC 1 quick start
 
-Use disposable data and an independent recovery identity. Read
+Include an independent recovery recipient when encrypting and verify
+recovery with the phone offline. Read
 `v0.1.0-rc.1.md` in this ZIP before updating either device. The online manual covers
 published releases. [English](https://biulight.github.io/age-plugin-phone/installation/windows)
 · [简体中文](https://biulight.github.io/age-plugin-phone/zh-Hans/installation/windows)

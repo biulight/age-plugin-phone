@@ -24,8 +24,9 @@ QR troubleshooting.
    (Apple Silicon or Intel with the Apple T2 Security Chip).
 2. **Encrypt offline:** Encrypt files on your computer with `age` even when your
    phone is disconnected.
-3. **Approve each decryption:** When decrypting with `age -d -i <identity-stub>`,
-   confirm a fresh biometric prompt on your phone. Authorization is never cached.
+3. **Approve phone requests.** Each decryption using the phone identity
+   requires fresh biometric verification. Only approve requests you started
+   on a trusted computer. That computer receives the plaintext.
 
 ## User manual and downloads
 
