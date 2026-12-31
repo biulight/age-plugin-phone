@@ -71,6 +71,28 @@ It cannot authenticate a header, check which keys match or demonstrate
 decryption. Never pass a key or stub to this tool. Complete each phone
 and recovery read separately. Keep all private material and outputs local.
 
+## Offline upgrade matrix
+
+Run both groups against the candidate sources before relying on the
+[rotated device reads](../../docs/rc-acceptance.md#samples-and-order).
+Use Python 3.11+, Cargo and the trusted client paths. CI runs the two groups
+with the registry-installed test plugin. Use a matching public encryption
+binary for a local repeat. Neither call opens a real phone identity.
+
+```sh
+python3 -B scripts/p1/upgrade_matrix.py --group 13 --age /path/to/age-1.3.1 --keygen /path/to/age-keygen --rage /path/to/rage-0.12.1 --plugin /path/to/age-plugin-phone
+python3 -B scripts/p1/upgrade_matrix.py --group 14 --age /path/to/age-1.4.0 --keygen /path/to/age-keygen --rage /path/to/rage-0.13.0 --plugin /path/to/age-plugin-phone
+```
+
+For each row, each client writes a separate synthetic file and both clients
+read each file. Only paired v2 encryption uses the supplied plugin. Tag
+encryption runs without it. For identity-v1 the isolated test executable uses
+a public test vector. Check a wrong test key and empty output for each reader.
+Both clients also recover every file without the test plugin, using a fresh
+classic X25519 key passed by pipe. Check the two expected stanzas and unchanged
+file digest before reading. Keep these results separate from real upgrade,
+physical key selection, original-pairing continuity and native authorization.
+
 ## Offline lifecycle checks
 
 Use a checkout of the candidate sources with only the reviewed test additions.
@@ -101,7 +123,9 @@ cargo test --locked -p age-plugin-phone-core --test recovery -- --ignored
 Record the source and test revisions, executable digest, tool versions and
 results. Require the named test to run. A skipped test gives no evidence.
 
-## Beta 7 recovery and feedback
+<a name="beta-7-recovery-and-feedback"></a>
+
+## Recovery and feedback
 
 Repeat this procedure on each RC and final candidate for A5–A7. Verify
 the actual plugin path locally. Record its match result and digest, client versions and owner observations
@@ -112,22 +136,25 @@ For [A6](../../docs/rc-acceptance.md#a6-foreground-wi-fi), start with the
 paired phone listening in the foreground. Check signed discovery on both
 desktops without an address override. Keep the app process and pairings intact.
 
-1. Time two independent idle periods of 30 minutes and two hours. Check a
-   fresh decryption on each desktop before each period. During the interval
-   allow only passive observation. Do not touch the phone, run discovery
-   or request decryption.
-2. Background the app and return repeatedly. Check that neither desktop
-   finds a matching phone in the background and that listening resumes
-   automatically on return.
-3. Disconnect and reconnect Wi-Fi on the same network. Verify actual link
-   loss, withdrawal of readiness and return of the phone's original IPv4 address.
+1. Background and return twice. Neither desktop should find a match in
+   the background. Listening must resume automatically after each return.
+2. Drop and restore Wi-Fi on the same network. Verify actual loss, withdrawal
+   of readiness and return of the phone's original IPv4 address.
+3. After each of those three recoveries, require readiness, exactly one
+   signed match per desktop and a fresh, byte-identical decryption on each.
+   Use the reconnect checks as the baseline for a two-hour foreground idle.
+4. Allow only passive observation throughout the interval. Do not touch the
+   phone, run discovery or request decryption. Repeat step 3's two desktop
+   checks at the end. A 30-minute observation alone is not an active check.
+   Add an independent 30-minute idle with both desktops checked before and
+   after if the model, OS, power policy or listener changes or a relevant
+   report warrants investigation.
 
-After each interval and each recovery, check foreground readiness and repeat
-signed discovery on Windows and Apple Silicon. Require one match per host
-without an address override. On each desktop decrypt a new sample with
-fresh native verification and compare the bytes. Record the duration of
-each step. Stop on unexpected requests or automatic retries of accepted
-operations.
+Use a new sample per desktop at each of the four checkpoints. The four new
+upgrade samples on each packaged host can serve in table order under the
+same conditions. Keep the original pairing and record both IDs for each
+shared result. Otherwise run A6 separately. Record durations and stop on
+unexpected requests or automatic retries of accepted operations.
 
 For a conditional same-network address change, verify that the phone gets
 a different IPv4 address on the same AP and subnet. Record a verified AP
@@ -141,7 +168,7 @@ Keep deterministic tests of network changes and both fault directions
 mandatory even when these hardware setups are unavailable.
 
 For [A5](../../docs/rc-acceptance.md#a5-and-a6-recovery-and-foreground-wi-fi),
-use the frozen packages on Wi-Fi and Developer USB. In the same phone process,
+use both packaged hosts on Wi-Fi and Developer USB. In the same phone process,
 try cancellation, verification timeout and connection loss during verification.
 After each, check the phone outcome and retry hint, an unsuccessful desktop
 exit with empty stdout, then a new decryption with fresh native verification.
@@ -149,7 +176,7 @@ Check both languages, long untrusted desktop names and the verification
 countdown. Confirm that the new result persists. Only the computer can confirm
 decryption by comparing the synthetic sample byte for byte.
 
-For each route, establish a known last result and wait until the phone shows
+On one host per route, establish a known last result and wait until the phone shows
 at least one minute elapsed. Record the route, outcome and displayed time.
 Confirm that the phone received the invalid test input, produced no prompt
 or response and retained that result without resetting its time. A desktop
@@ -163,40 +190,48 @@ revision, test revision and cases run. Check both countdowns and retry hints in
 both languages. A desktop timeout alone cannot establish a phone send timeout.
 For QR, verify expiry and retry with a new code.
 
-Run the following optional **offline caller check** from the repository root
-with Python 3, a working `rustc` and the actual Shine and age executables
-(not version-manager shims).
+## Offline Shine matrix
+
+For [A7](../../docs/rc-acceptance.md#a7-developer-usb-and-shine) run these
+checks on Windows and Apple Silicon with Python 3.11+, Cargo and real
+executables (no version-manager shims).
 
 ```powershell
+python -B scripts/p1/test_shine_feedback.py
 python -B scripts/p1/shine-feedback.py --shine '<path to shine.exe>' --age '<path to age.exe>'
 ```
 
-The check isolates configuration and uses a temporary identity-v1 fixture that
-always fails. Use trusted binaries and a trusted Rust toolchain. Each case has
-its own start record. An inherited-pipe reader verifies the client's ACKs
-for optional progress and the final error, then records the observed transport
-and progress setting. The client may terminate the plugin after the last ACK,
-so this does not attest to receipt of the closing `done` or plugin exit status.
-Exit 0 requires the complete transport-specific hint on stderr in every case.
-The fixture checks the desktop messages for incomplete Wi-Fi and USB responses.
-Exit 3 identifies missing hints with no recognizable fragment. Incomplete
-exchanges, wrong routes, recognizable truncation and unexpected caller exits
-invalidate the run. Very short or rewritten fragments can be indistinguishable
-from the caller's own text. Check the actual caller separately.
-Run `python -B scripts/p1/test_shine_feedback.py` for synthetic regressions.
+The test compiles a native test-only identity-v1 executable and isolates
+configuration and executable lookup. It runs the full 16 combinations of
+direct age, Shine text, file groups and Hybrid over the two route settings
+with progress off and on. Each has a success, failure and explicit fresh
+retry. Record the client versions, candidate SHA, tool digests and result.
+The route setting selects the simulated message. No actual connection,
+hardware key or native authorization is exercised.
 
-For Shine 2.14.2, record the [deferred feedback issue](../../docs/roadmap.md#shine-3x-follow-up)
-only when the missing hints are confined to file groups and Hybrid with
-progress off. Keep exit 3 and the individual results visible. Do not
-save raw stderr or enable progress by default to hide the gap.
+Require one plugin invocation and expected acknowledgements per call, exact
+output on success and retry, and empty output on failure. A dependent command
+must read the expected binary file exactly once on file-group success and
+never run on failure. GPG sentinels must stay unused. The Hybrid test uses
+real age encryption of the synthetic wrapper and an authenticated payload.
+The unused GPG field is opaque fixture data. This tests the selected age
+backend only. ACK evidence does not establish that a client waited for the
+plugin's final closing frame.
 
-Repeat the matrix on Windows with the frozen plugin and signed APK. Check
-that failed attempts leave stdout empty, never start the dependent command
-and never fall back to another backend. Verify successful binary output
-byte for byte and check retry guidance independently from progress messages.
-Keep the check open for any additional missing instructions or invalid
-observations. After Shine 3.x development is complete, check all 16 cases
-again, plus file export and Hybrid file groups, without the 2.x exception.
+Exit 0 requires all hints. Record exit 3 and every omitted hint individually
+only for [Shine 2.14.2](../../docs/roadmap.md#shine-3x-follow-up) file groups
+and Hybrid with progress off on either route. Any other omission, detectable
+truncation or invalid exchange blocks acceptance. Very short or rewritten
+fragments may be indistinguishable from caller text. Do not save raw stderr
+or change default progress. Repeat the full matrix with Shine 3.x when ready,
+plus file export and Hybrid file groups, without this exception.
+
+On the frozen packages execute the [eight live cells per host](../../docs/rc-acceptance.md#a7-developer-usb-and-shine).
+Cancel each attempt and explicitly retry with fresh verification. Check
+progress and final instructions separately, plugin path, single attempt,
+output, dependent commands and backend. Reuse qualifying A5 direct age
+cancellations, fresh retries and cable interruptions. Verify real USB
+selection, wake and exact cleanup alongside non-conflicting existing rules.
 
 ## Beta 2 follow-up tools
 

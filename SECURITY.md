@@ -25,19 +25,44 @@ re-pairing and recovery-based re-encryption. See the [compatibility policy](docs
 Unsupported state must fail closed, never become an empty replay store. Protocol freeze alone does
 not establish platform support or production-secret readiness.
 
-### Release candidates and maintenance
+### Release candidates
 
 Report issues against the exact version and platform tested. Fixes target
-the current candidate. A release blocker found after RC 1 publication
-requires a corrected candidate and new acceptance. Earlier prereleases
+the current candidate. A blocker during final preparation requires a
+corrected, freshly accepted final candidate. Earlier prereleases
 have no ongoing patch commitment. Publishing a candidate does not start
 the stable maintenance period.
 
-Keep access to existing ciphertext and document any deprecation, affected
-versions, update order and recovery steps before withdrawing support. An
-incompatible protocol change needs a distinct version and transition plan.
-Stable support periods and maintenance commitments will be confirmed with
-`v0.1.0`. See the [release criteria](docs/roadmap.md#upgrade-and-support-policy).
+### Stable policy from v0.1.0
+
+This policy takes effect when v0.1.0 ships. Personal files and secrets are in
+scope on verified configurations with a trusted computer, fresh native verification
+for each phone unwrap and independently tested offline recovery. Unattended phone
+decryption and reliance on one pairing as the sole way to recover irreplaceable
+credentials are outside that scope.
+
+- **Security maintenance.** Fixes target the latest stable release first.
+  Backports of critical security fixes to older stable lines are decided
+  individually based on impact, affected users and available safe upgrade paths.
+  There is no fixed period of parallel maintenance or guaranteed response or
+  resolution time. Use the [private reporting channel](#reporting-a-vulnerability).
+- **Installation upgrades.** The direct upgrade target for v0.1.0 is RC 1 to
+  final. Update all paired desktops first, then update the signed Android app
+  in place. Keep the identity, original pairing and public stub. Do not assume
+  that skipping releases, downgrading or copying private state is supported.
+- **Existing ciphertext.** Retain access to existing `phone`, `p256tag` and
+  `p256tagv2` files. Preserve the frozen v2 suite 1 semantics. An incompatible
+  protocol needs a distinct version and a transition plan. A replacement pairing
+  cannot open old paired v2 files. A surviving phone key may still open old tag
+  files through a new pairing. To migrate, decrypt with the original pairing or
+  independent recovery key, then encrypt to both the new pairing and a recovery
+  recipient. Verify both reads before retiring the old state. See the
+  [recovery guide](docs/manual/guides/recovery.md).
+- **Deprecation.** Give at least one minor release of notice for normal removal.
+  A deprecation announced in 0.2.0 may take effect in 0.3.0 at the earliest.
+  Urgent security issues can require immediate restrictions. Explain affected
+  versions and formats, update order, impact on existing ciphertext and recovery
+  or migration steps with the announcement.
 
 Windows and macOS cannot guarantee detection of an older valid desktop
 replay snapshot. Never restore replay files to recover access. See the

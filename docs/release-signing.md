@@ -252,7 +252,7 @@ protection and the workflow guard. Record the results privately and stop
 if any check fails. All other release and device checks still apply.
 
 The [RC 1 notes](releases/v0.1.0-rc.1.md) identify `0.1.0-rc.1`.
-The Android manifest records build `1005`. On December 19, 2026 the
+The RC 1 Android manifest records build `1005`. On December 19, 2026 the
 39 visible binary workflow runs referenced 37 distinct commits. The
 highest explicit versionCode in those manifests was Beta 8 build `1004`
 ([run 50462055323](https://github.com/biulight/age-plugin-phone/actions/runs/50462055323)).
@@ -261,9 +261,9 @@ versions, including Android-only acceptance builds, and the intended
 installed versions. Stop on conflict. The workflow floor alone cannot
 prove a number is unused. Keep the original single pinned certificate.
 
-Use the exact RC 1 installers from the frozen inventory for prepublication
-checks. After promotion verify both scripts and archives at
-`releases/download/v0.1.0-rc.1/` before proceeding to crates. Keep
+Use the exact candidate installers from the frozen inventory before
+publication. For final, verify both scripts and archives at
+`releases/download/v0.1.0/` after promotion and before proceeding to crates. Keep
 `latest` reserved for stable. Leave both public manual locales on their
 [published version](manual-release.json) until the public checks pass.
 
@@ -271,7 +271,10 @@ checks. After promotion verify both scripts and archives at
    [upgrade baseline](rc-acceptance.md#platform-and-upgrade-matrix) from the
    immediately preceding published release, including prereleases. Check the
    original pairings, old files and independent recovery before upgrading
-   either endpoint. Keep the full signed-build history for versionCode checks.
+   either endpoint. For final use RC 1 (1005) on Android and RC 1 on all
+   three hosts, one original pairing each. Reserve these installations until
+   the frozen packages have been verified. Keep the full signed-build history
+   for versionCode checks.
 2. Assemble and verify [one frozen inventory](rc-acceptance.md#candidate-and-evidence)
    for the exact protected commit. Apply [A1 and A3](rc-acceptance.md#a1-and-a3-desktop-distribution)
    separately. Record manual archive verification, offline installer and
@@ -281,7 +284,9 @@ checks. After promotion verify both scripts and archives at
 3. Complete the [sample sequence](rc-acceptance.md#samples-and-order),
    [lifecycle tests](rc-acceptance.md#lifecycle-and-selection) and
    [all eight carried checks](rc-acceptance.md#eight-carried-checks).
-   Review owner observations and machine evidence together before promotion.
+   Complete all three desktop transitions with the verified final programs
+   before updating the shared Android phone in place. Review owner observations
+   and machine evidence together before promotion.
    For [R1](rc-acceptance.md#native-pairing-regression), reuse signed Android
    observations and matching isolated test results. Keep optional live resizing
    and internal iOS hardware checks separate from the release decision.
@@ -293,7 +298,12 @@ checks. After promotion verify both scripts and archives at
    [A6](rc-acceptance.md#a6-foreground-wi-fi), require frozen-package observations
    and deterministic tests separately. Record the source and test revisions.
    Verify that later tests ran against unchanged candidate production sources.
-   Review the disposition of each conditional A6 hardware case.
+   Review the disposition of each conditional A6 hardware case. Require
+   the two [offline upgrade groups](../scripts/p1/README.md#offline-upgrade-matrix)
+   and both hosts' [offline Shine checks](../scripts/p1/README.md#offline-shine-matrix)
+   alongside the reduced [live matrix](rc-acceptance.md#a7-developer-usb-and-shine).
+   Use the [final scheduling budget](rc-acceptance.md#final-scheduling-budget)
+   for planning only. The historical Beta 8 checklist below does not set final scope.
 
    If applying a revised checklist after assembly, record maintainer approval
    for the specific checks, checklist revision, candidate SHA and frozen

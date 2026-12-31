@@ -52,9 +52,9 @@ pub fn verify_payload(ciphertext: &[u8], file_key: &[u8; 16], plaintext: &[u8]) 
         .expand(b"header", &mut mac_key)
         .unwrap();
     let (mac, _) = Hkdf::<Sha256>::extract(Some(&mac_key), &ciphertext[..mac_start + 3]);
-    assert!(
-        B64.encode(mac) == std::str::from_utf8(&ciphertext[mac_start + 4..header_end - 1]).unwrap()
-    );
+    // Keep mismatch diagnostics free of header bytes and decrypted payloads.
+    let expected_mac = std::str::from_utf8(&ciphertext[mac_start + 4..header_end - 1]).unwrap();
+    assert!(B64.encode(mac).eq(expected_mac), "header MAC mismatch");
     let mut payload_key = [0; 32];
     Hkdf::<Sha256>::new(Some(&ciphertext[header_end..header_end + 16]), file_key)
         .expand(b"payload", &mut payload_key)
@@ -65,5 +65,5 @@ pub fn verify_payload(ciphertext: &[u8], file_key: &[u8; 16], plaintext: &[u8]) 
         .unwrap()
         .decrypt(Nonce::from_slice(&nonce), &ciphertext[header_end + 16..])
         .unwrap();
-    assert!(opened == plaintext);
+    assert!(opened.as_slice().eq(plaintext), "payload mismatch");
 }

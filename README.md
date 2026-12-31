@@ -77,6 +77,17 @@ The Windows ZIP includes the release notes as packaged,
 [setup instructions](docs/windows-beta-quickstart.md), and
 [Wi-Fi diagnostics](docs/windows-wifi.md).
 
+## Security and support
+
+Personal files and secrets require a trusted computer, fresh native verification
+for each phone unwrap and independent recovery verified offline. Never rely on a
+single pairing as your only recovery path. Windows and macOS cannot reliably
+detect restoration of an older valid replay snapshot. Never restore replay files.
+
+The [stable policy](SECURITY.md#stable-policy-from-v010) starts with v0.1.0.
+It distinguishes direct upgrades, access to existing ciphertext and security
+maintenance. RC 1 remains the public release candidate.
+
 ## Development and security
 
 - [Development entry points](docs/development.md)
