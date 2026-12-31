@@ -60,7 +60,7 @@ iOS has no public distribution, Linux desktop hardware setup is unsupported,
 and BLE is unavailable.
 
 **Upgrading an existing pairing?** [Verify recovery and update in place](https://biulight.github.io/age-plugin-phone/guides/recovery).
-Update `age-plugin-phone` first, then install the signed APK over the existing app.
+Update `age-plugin-phone` on all paired computers first, then install the signed APK over the existing app.
 Check **Settings → About Lumekey** and the original pairing under **Devices**.
 Keep your identity, public stub and pairing to open existing `phone`, `p256tag`
 and `p256tagv2` files.
@@ -73,9 +73,9 @@ option. QR remains experimental with the desktop preview off by default.
 Shine 2.14.2 can hide retry guidance for file groups and Hybrid when progress
 is off. Check the desktop result and Lumekey's **Last request** before retrying.
 
-The Windows ZIP includes the release notes as packaged,
-[setup instructions](docs/windows-beta-quickstart.md), and
-[Wi-Fi diagnostics](docs/windows-wifi.md).
+The RC 1 Windows ZIP includes the release notes as packaged,
+[setup instructions](https://github.com/biulight/age-plugin-phone/blob/v0.1.0-rc.1/docs/windows-beta-quickstart.md)
+and [Wi-Fi diagnostics](https://github.com/biulight/age-plugin-phone/blob/v0.1.0-rc.1/docs/windows-wifi.md).
 
 ## Security and support
 
@@ -86,7 +86,9 @@ detect restoration of an older valid replay snapshot. Never restore replay files
 
 The [stable policy](SECURITY.md#stable-policy-from-v010) starts with v0.1.0.
 It distinguishes direct upgrades, access to existing ciphertext and security
-maintenance. RC 1 remains the public release candidate.
+maintenance. See the [v0.1.0 preparation notes](docs/releases/v0.1.0.md)
+for the planned direct upgrade from RC 1. Until publication, use the RC 1
+downloads above and keep the current pairing.
 
 ## Development and security
 

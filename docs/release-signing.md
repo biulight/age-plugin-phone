@@ -252,14 +252,23 @@ protection and the workflow guard. Record the results privately and stop
 if any check fails. All other release and device checks still apply.
 
 The [RC 1 notes](releases/v0.1.0-rc.1.md) identify `0.1.0-rc.1`.
-The RC 1 Android manifest records build `1005`. On December 19, 2026 the
-39 visible binary workflow runs referenced 37 distinct commits. The
-highest explicit versionCode in those manifests was Beta 8 build `1004`
-([run 50462055323](https://github.com/biulight/age-plugin-phone/actions/runs/50462055323)).
-This is a source check only. Before signing, reconcile all previous signed
-versions, including Android-only acceptance builds, and the intended
-installed versions. Stop on conflict. The workflow floor alone cannot
-prove a number is unused. Keep the original single pinned certificate.
+The RC 1 Android manifest records build `1005`. The public
+[RC 1 release evidence](https://github.com/biulight/age-plugin-phone/releases/download/v0.1.0-rc.1/release-evidence.json)
+also reports `1005`.
+
+The [v0.1.0 inputs](releases/v0.1.0.md) reserve Android build `1006`.
+During preparation, 41 visible binary workflow runs, including failed and
+acceptance runs, referenced 38 distinct commits through
+[RC 1](https://github.com/biulight/age-plugin-phone/actions/runs/50509542888).
+The highest explicit source versionCode was `1005`. Earlier manifests
+without an explicit code used version-derived numbering. This inventory
+does not establish the contents of every signed APK.
+
+Before signing, refresh the run and attempt inventory. Reconcile all prior
+signed builds, including acceptance-only and any separately signed builds,
+and the intended installed versions. Stop on conflict or uncertainty.
+The workflow floor of `1005` for final cannot prove the reservation is
+unused. Keep the original single pinned certificate.
 
 Use the exact candidate installers from the frozen inventory before
 publication. For final, verify both scripts and archives at

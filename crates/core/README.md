@@ -1,6 +1,6 @@
 # age-plugin-phone-core
 
-P-256 recipients and the frozen phone protocol v2, suite 1. RC 1 keeps
+P-256 recipients and the frozen phone protocol v2, suite 1. Version 0.1.0 keeps
 the default paired `phone` format and both `p256tag` and `p256tagv2`.
 
 Always include a verified independent recovery recipient when encrypting;

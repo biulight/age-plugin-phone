@@ -27,8 +27,10 @@ from test_candidate import SHA, CI, windows_archive, windows_fixture
 import macos
 from test_macos import image
 
-VERSION = '0.1.0-rc.1'
-ANDROID_CODE = 1005
+RC_VERSION = '0.1.0-rc.1'
+RC_CODE = 1005
+VERSION = '0.1.0'
+ANDROID_CODE = 1006
 
 ROOT = Path(__file__).resolve().parents[2]
 SIGNATURE = f'Number of signers: 1\nSigner #1 certificate SHA-256 digest: {ANDROID_SIGNER}\n'
@@ -159,7 +161,9 @@ class CheckoutInputs(unittest.TestCase):
                        'age-plugin-phone-platform-storage', 'age-plugin-phone-mobile', 'tauri-plugin-phone-identity')
             self.assertCountEqual(local, [(name, version) for name in members])
             code = candidate.android_code()
-            self.assertGreater(code, 1004)
+            self.assertGreater(code, RC_CODE)
+            if version == VERSION:
+                self.assertEqual(code, ANDROID_CODE)
             notes = build.notes(version)
             self.assertTrue(notes.startswith(f'# v{version} '))
             for name in (*(n for names in candidate.payloads(version).values() for n in names),
@@ -175,18 +179,17 @@ class CheckoutInputs(unittest.TestCase):
                     self.assertNotIn('version_code', text)
                     self.assertNotRegex(text, rf'\b{code}\b')
 
-    def test_rc1_upgrade_instructions_match_build_inputs(self):
-        with contextlib.chdir(ROOT):
-            version = candidate.manifest_version()
-            if version == VERSION:
-                self.assertEqual(candidate.android_code(), ANDROID_CODE)
-            notes = build.notes(VERSION)
-        self.assertIn('Install the signed Android APK over the existing app.', notes)
-        self.assertNotIn('version_code', notes)
-        self.assertNotRegex(notes, rf'\b{ANDROID_CODE}\b')
-        self.assertEqual(re.findall(r'`age-plugin-phone ([^`\s]+)`', notes), [VERSION])
+    def test_upgrade_instructions_match_build_inputs(self):
         signing = (ROOT / 'docs/release-signing.md').read_text(encoding='utf-8')
-        self.assertIn(f'Android manifest records build `{ANDROID_CODE}`', signing)
+        self.assertIn(f'Android manifest records build `{RC_CODE}`', signing)
+        self.assertIn(f'reserve Android build `{ANDROID_CODE}`', signing)
+        for version, code in [(RC_VERSION, RC_CODE), (VERSION, ANDROID_CODE)]:
+            with self.subTest(version=version), contextlib.chdir(ROOT):
+                notes = build.notes(version)
+                self.assertIn('Install the signed Android APK over the existing app.', notes)
+                self.assertNotIn('version_code', notes)
+                self.assertNotRegex(notes, rf'\b{code}\b')
+                self.assertEqual(re.findall(r'`age-plugin-phone ([^`\s]+)`', notes), [version])
 
 
 class Pipeline(unittest.TestCase):
@@ -268,7 +271,7 @@ class Pipeline(unittest.TestCase):
         self.freeze()
         self.step('publish')
         public = self.api.current
-        self.assertEqual((public['draft'], public['prerelease'], public['make_latest']), (False, True, 'false'))
+        self.assertEqual((public['draft'], public['prerelease'], public['make_latest']), (False, False, 'true'))
         self.assertTrue(public['body'].startswith(build.notes(VERSION) + '\n\n'))
         self.assertEqual(len(public['assets']), 8)
         installer = Path('candidate/install.ps1').read_bytes()
@@ -319,13 +322,22 @@ class Pipeline(unittest.TestCase):
             self.step('metadata')
 
     def test_beta8_build_number_stops_rc_and_stable_even_for_acceptance_only(self):
-        for version in (VERSION, '0.1.0'):
+        for version in (RC_VERSION, VERSION):
             for acceptance in (False, True):
                 with self.subTest(version=version, acceptance=acceptance), \
                         patch('check_signing.verify', return_value=(version, SHA, CI)), \
                         patch('candidate.android_code', return_value=1004), \
                         self.assertRaisesRegex(Stop, 'android-build-not-newer'):
                     build.metadata(self.api, acceptance)
+        self.assertFalse(self.api.writes)
+
+    def test_final_must_advance_past_published_rc1_even_for_acceptance_only(self):
+        for acceptance in (False, True):
+            with self.subTest(acceptance=acceptance), \
+                    patch('check_signing.verify', return_value=(VERSION, SHA, CI)), \
+                    patch('candidate.android_code', return_value=RC_CODE), \
+                    self.assertRaisesRegex(Stop, 'android-build-not-newer'):
+                build.metadata(self.api, acceptance)
         self.assertFalse(self.api.writes)
 
     def test_old_build_number_or_invalid_notes_stop_candidate_preparation(self):
@@ -461,7 +473,7 @@ class Pipeline(unittest.TestCase):
             self.step('publish')
         self.assertTrue(self.api.current['draft'])
         self.retry()
-        for change in (dict(body='unrelated'), dict(prerelease=False), dict(draft=False)):
+        for change in (dict(body='unrelated'), dict(prerelease=True), dict(draft=False)):
             with patch.dict(self.api.current, change), self.assertRaises(Stop):
                 self.step('publish')
         with patch.dict(self.api.annotation['object'], sha='0' * 40), self.assertRaises(Stop):
@@ -609,7 +621,7 @@ class PlatformChecks(unittest.TestCase):
                     (SIGNATURE.replace('signers: 1', 'signers: 2'), BADGING), (SIGNATURE * 2, BADGING),
                     (SIGNATURE.replace(ANDROID_SIGNER, 'f' * 64), BADGING), ('', BADGING),
                     (SIGNATURE, BADGING.replace('_phone', '_phone.wifipoc')), (SIGNATURE, BADGING + 'application-debuggable'),
-                    (SIGNATURE, BADGING.replace(str(ANDROID_CODE), '1004')), (SIGNATURE, BADGING.replace(VERSION, '0.1.0')),
+                    (SIGNATURE, BADGING.replace(str(ANDROID_CODE), str(RC_CODE))), (SIGNATURE, BADGING.replace(VERSION, RC_VERSION)),
                     (SIGNATURE, BADGING.replace('arm64-v8a', 'x86_64')), (SIGNATURE, BADGING + "native-code: 'x86'\n")]:
                 with patch('build_release.command', side_effect=[signature, badging]), self.assertRaises(Stop):
                     build.verify_apk(Path('test.apk'), VERSION, ANDROID_CODE)

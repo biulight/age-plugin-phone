@@ -122,7 +122,9 @@ prerelease would require a separate decision. Add no features or platforms.
 
 ## v0.1.0 — Final release
 
-1. Confirm the version and exact internal dependencies. Run full CI and
+1. Check the [v0.1.0 notes](releases/v0.1.0.md), versions and exact internal
+   dependencies. Reconcile the [reserved Android build](release-signing.md#rc-and-stable-checklist)
+   with all signed builds and intended installations. Run full CI and
    [registry preflight](crates-io-release.md#dispatch-a-preflight) on the
    final protected `main` commit.
 2. Build and audit the planned release assets below. Repeat [A1–A8](rc-acceptance.md#eight-carried-checks)

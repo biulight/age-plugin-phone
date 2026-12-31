@@ -2,9 +2,10 @@
 
 ## Supported versions
 
-[RC 1](docs/releases/v0.1.0-rc.1.md) (`0.1.0-rc.1`) is the current public release
-candidate. It uses frozen protocol v2, suite 1, and requires fresh native phone
-verification for every unwrap. Always include a recovery recipient independent of
+[RC 1](docs/releases/v0.1.0-rc.1.md) (`0.1.0-rc.1`) is the direct upgrade
+source for [v0.1.0](docs/releases/v0.1.0.md). Both use frozen protocol v2,
+suite 1, and require fresh native phone verification for every unwrap.
+Always include a recovery recipient independent of
 both the phone and the paired computer when encrypting, and verify recovery with
 the phone offline before upgrading, replacing hardware, revoking a pairing, or
 deleting an identity.

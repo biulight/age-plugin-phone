@@ -65,7 +65,11 @@ def metadata(api, acceptance):
     if not candidate.legacy(version):
         # Published build floor. Check later signing runs, including acceptance-only
         # builds, separately before reserving a new versionCode.
-        minimum = {'0.1.0-beta.7': 1002, '0.1.0-beta.8': 1003}.get(version, 1004)
+        minimum = {
+            '0.1.0-beta.7': 1002,
+            '0.1.0-beta.8': 1003,
+            '0.1.0-rc.1': 1004,
+        }.get(version, 1005)
         require(candidate.android_code() > minimum, 'android-build-not-newer')
     if not acceptance:
         notes(version)

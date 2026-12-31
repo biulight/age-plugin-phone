@@ -2,10 +2,16 @@
 
 ## Installation after publication
 
-Install an explicitly published prerelease:
+Once all four v0.1.0 crates are published, install the exact version.
 
 ```console
-cargo install age-plugin-phone --version <published-version> --locked
+cargo install age-plugin-phone --version '=0.1.0' --locked
+```
+
+On Intel T2 Macs, set the deployment target for the source build.
+
+```console
+MACOSX_DEPLOYMENT_TARGET=14.0 cargo install age-plugin-phone --version '=0.1.0' --locked
 ```
 
 Only the CLI is installed; Cargo builds its three library dependencies. Rust 1.88
@@ -184,7 +190,7 @@ preflight can include explicitly blocked production dry-runs: inspect result.jso
 The alternate-registry evidence is separate and its archives are never uploaded.
 
 Use the exact workspace version without a leading `v` for both dispatches
-(`0.1.0-rc.1` for RC 1). Keep the public manual on its previous pin until
+(`0.1.0` for final). Keep the public manual on the RC 1 pin until
 the release downloads, registry versions and fresh installs have been verified.
 Retain the successful first-attempt preflight for that exact commit. The
 binary workflow checks the most recent matching preflight. Complete the

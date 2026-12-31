@@ -42,6 +42,12 @@ class ManualRelease(unittest.TestCase):
                 updated = json.dumps(dict(version=workspace, version_code=1005))
                 self.assertEqual(manual_release(updated, workspace, 1005), (workspace, 1005))
 
+    def test_final_can_follow_rc1_directly_but_must_advance_android_build(self):
+        rc1 = json.dumps(dict(version='0.1.0-rc.1', version_code=1005))
+        self.assertEqual(manual_release(rc1, '0.1.0', 1006), ('0.1.0-rc.1', 1005))
+        with self.assertRaisesRegex(candidate.Stop, 'manual-release-code-mismatch'):
+            manual_release(rc1, '0.1.0', 1005)
+
     def test_invalid_public_record(self):
         for data in ['{}', '{"version":"0.1.0-rc.1","version_code":1005,"version_code":1005}',
                      '{"version":"0.1.0-rc.1","version_code":1005,"extra":1}']:

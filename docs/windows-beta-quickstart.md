@@ -1,14 +1,14 @@
 <a name="windows-beta-quick-start"></a>
 
-# Windows RC 1 quick start
+# Windows 0.1.0 quick start
 
 Include an independent recovery recipient when encrypting and verify
 recovery with the phone offline. Read
-`v0.1.0-rc.1.md` in this ZIP before updating either device. The online manual covers
+`v0.1.0.md` in this ZIP before updating either device. The online manual covers
 published releases. [English](https://biulight.github.io/age-plugin-phone/installation/windows)
 · [简体中文](https://biulight.github.io/age-plugin-phone/zh-Hans/installation/windows)
 
-## Already paired? Verify recovery before installing
+## Upgrade from RC 1
 
 1. Keep the original public stub, desktop keys and phone identity. Open the
    computer in Lumekey **Devices** and privately record all 64 characters of
@@ -18,10 +18,12 @@ published releases. [English](https://biulight.github.io/age-plugin-phone/instal
    recovery identity. Compare both outputs with the original. **Stop before
    updating either device** if a check fails.
 3. Update the desktop first using the instructions below. Reconnect the
-   phone and test the original pairing with the old app before installing
-   the verified RC 1 APK in place. Stop on a signer conflict.
+   phone and test the original pairing with the old app. Repeat on every
+   paired desktop before installing the verified 0.1.0 APK in place.
+   Stop on a signer conflict.
    Never uninstall, clear app data or restore old replay files.
-4. Compare the original identity and full fingerprint. Stop on any change.
+4. Check `0.1.0` in **Settings → About Lumekey**. Compare the original
+   identity, device list, full fingerprints and stubs. Stop on any change.
    Skip pairing and repeat both decryption checks with retained and new files.
 
 ## Prerequisites
@@ -52,7 +54,7 @@ Get-Command age-plugin-phone -All
 Stop if the first result of any lookup is missing, a wrapper, or a different
 file. Resolve the conflict and repeat the checks. Replace the example below
 with the absolute path of the verified EXE. Confirm the version is
-`age-plugin-phone 0.1.0-rc.1` and the platform checks report support.
+`age-plugin-phone 0.1.0` and the platform checks report support.
 
 ```powershell
 $pluginExe = 'C:\Tools\age-plugin-phone\age-plugin-phone.exe'
