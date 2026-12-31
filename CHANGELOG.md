@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here.
 
+## [0.1.0](docs/releases/v0.1.0.md) — Unreleased
+
+- Prepare the first stable release with the existing RC 1 platform scope,
+  frozen protocol v2 suite 1, signing identity and recipient formats.
+- Define stable maintenance and deprecation policy. Prioritize the latest
+  stable version and assess critical backports individually.
+- Document the direct upgrade from RC 1. Verify independent recovery, update
+  all paired desktops first, then update the Android app in place.
+- Extend offline age and rage interoperability tests and exercise Shine
+  success, failure and retry for text, file groups and Hybrid.
+
 ## [0.1.0-rc.1](docs/releases/v0.1.0-rc.1.md) — 2026-12-21
 
 - Use native pairing dialogs for Wi-Fi and Developer USB and a full-screen

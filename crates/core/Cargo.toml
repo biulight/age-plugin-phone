@@ -27,5 +27,10 @@ zeroize.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
+# Executed as a subprocess by scripts/p1, never linked into the desktop CLI.
+[[test]]
+name = "offline_clients"
+harness = false
+
 [lints]
 workspace = true

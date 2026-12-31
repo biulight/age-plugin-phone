@@ -15,10 +15,10 @@ test("the candidate advances native builds and keeps the displayed version in sy
   expect(config.version).toBe(manifest.version);
   // Prerelease suffixes do not advance Tauri's default Android build number.
   expect(Number.isInteger(config.bundle.android.versionCode)).toBe(true);
-  expect(config.bundle.android.versionCode).toBeGreaterThan(1004);
+  expect(config.bundle.android.versionCode).toBeGreaterThan(1005);
   const build = ios.bundle.iOS.bundleVersion;
   expect(build).toMatch(/^[1-9]\d*$/);
-  expect(Number(build)).toBeGreaterThan(8);
+  expect(Number(build)).toBeGreaterThan(9);
   expect(native(apple + "/project.yml").toString()).toContain(`CFBundleVersion: "${build}"`);
 });
 

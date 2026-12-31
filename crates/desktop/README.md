@@ -7,7 +7,7 @@ stays on your phone. The computer receives the plaintext after approval.
 
 > **Always include an independent recovery key.** Hardware-bound keys cannot be
 > exported—encrypt to both your phone recipient and an independently verified
-> offline recovery key. `0.1.0-rc.1` is an independently maintained free
+> offline recovery key. `0.1.0` is an independently maintained free
 > open-source project provided as-is without a third-party security audit.
 
 ## User manual and companion phone app
@@ -15,9 +15,10 @@ stays on your phone. The computer receives the plaintext after approval.
 This crate installs only the **desktop plugin** (`age-plugin-phone`). You also
 need the matching **signed Android ARM64 APK** from the
 [GitHub Releases page](https://github.com/biulight/age-plugin-phone/releases).
-Check the versioned notes for RC 1 and the original signing certificate
-before installing the RC 1 APK. If upgrading, verify independent
-recovery with the phone offline, then update the desktop plugin first.
+Check the [v0.1.0 release notes](https://github.com/biulight/age-plugin-phone/releases/tag/v0.1.0)
+and the original signing certificate before installing the matching APK.
+To upgrade from RC 1, verify independent recovery with the phone offline,
+update all paired desktops first, then update the Android app in place.
 Keep the original pairing and public stub. Each unwrap needs fresh approval.
 
 - User manual: [English](https://biulight.github.io/age-plugin-phone/) ·
@@ -47,10 +48,10 @@ Keep the original pairing and public stub. Each unwrap needs fresh approval.
   - Source builds require Rust 1.88+ and Xcode Command Line Tools
     (`xcrun swiftc`). The Swift bridge is bundled. No mobile build tools
     or Developer ID certificate are needed.
-- Other desktop platforms have no supported hardware-key setup path in RC 1.
+- Other desktop platforms have no supported hardware-key setup path in 0.1.0.
   Windows and macOS provide no software-key fallback.
 
-Use foreground Wi-Fi for daily testing. Developer USB is an Android developer
+Use foreground Wi-Fi for daily decryption. Developer USB is an Android developer
 option and QR remains experimental. Keep `phone` as the default recipient.
 The plugin also reads `p256tag` and `p256tagv2` with compatible phone versions.
 

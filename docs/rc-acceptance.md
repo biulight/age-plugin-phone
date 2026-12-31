@@ -97,8 +97,8 @@ acceptance-only builds. Verify separate signing and promotion approvals.
 Use `acceptance_only=false`. Download the intact frozen Actions ZIP by ID and
 compare its digest and the evidence digest with the trusted assembly summary.
 
-Substitute the exact version without the leading `v` for `V` (initially
-`0.1.0-rc.1`). Require exactly these eight files for each candidate.
+Substitute the exact version without the leading `v` for `V` (`0.1.0` for
+final). Require exactly these eight files for each candidate.
 
 - `age-plugin-phone-V-windows-x64.zip`, `age-plugin-phone-V-darwin-arm64.tar.gz`,
   `install.ps1` and `install.sh`.
@@ -139,52 +139,101 @@ Reserve test devices and old installations **before** updating either endpoint.
 | Host | Install and custody | Required scope |
 | --- | --- | --- |
 | Windows 11+ x64 | Unsigned ZIP, install.ps1, TPM 2.0 and Microsoft Platform Crypto Provider | Fresh pairing, upgrades, all sample rows, Wi-Fi, restart driver, direct callers, Shine, Developer USB and experimental QR. |
-| Apple Silicon macOS 14+ | ARM64 tar.gz, install.sh and separate source check, Secure Enclave | Fresh pairing, upgrades, all sample rows, Wi-Fi, reboot, failure and replay checks, experimental QR. Run Shine and Developer USB for the advertised scope. Plan the full caller matrix. |
+| Apple Silicon macOS 14+ | ARM64 tar.gz, install.sh and separate source check, Secure Enclave | Fresh pairing, upgrades, all sample rows, Wi-Fi, reboot, failure and replay checks, experimental QR. Run Shine and Developer USB for the advertised scope. Use the Apple Silicon column of A7. |
 | Intel T2 macOS 14+ | Matching locked source only with `MACOSX_DEPLOYMENT_TARGET=14.0` | Record toolchain, x86_64 binary digest, startup, Secure Enclave pairing and reopen, Wi-Fi reads across formats and independent recovery. Check retained pairings during the upgrade. Keep results separate from ARM64. |
 
 For each RC and the final v0.1.0 candidate, require one in-place upgrade
 origin per host. Use the immediately preceding published release, including
 prereleases. Exclude drafts, unpromoted candidates and acceptance-only builds.
+Select one original pairing on each of the three hosts and preserve all others.
 Record the source version and installed build before changing either endpoint.
-For RC 1 this is Beta 8 (Android 1004) to RC 1 (1005). For final, repeat
-the sequence with the last published release and the exact final packages.
+For RC 1 this is Beta 8 (Android 1004) to RC 1 (1005). For final, use RC 1 (1005)
+and the exact final packages.
 Do not reserve older starting states or infer support for older upgrade paths
 from retained files. Keep all recipient formats and recovery checks below.
 
 ### Samples and order
 
-Prepare a distinct retained and new sample per row and host.
-Record the writer and version. Exercise both writers for interoperability.
-Use unarmored synthetic files with exactly one phone-related stanza and one
-independent classic X25519 recovery recipient. Keep the recovery key separate
-from both endpoints' hardware and all reports. Check [stanza and digest](../scripts/p1/README.md#upgrade-samples)
-before each read. Never regenerate a retained sample or mix phone and tag in it.
+For final, keep four distinct RC 1 samples and create four final samples per
+host. Use unarmored synthetic files with exactly one phone-related stanza and
+one independent classic X25519 recovery recipient. Record writer and version.
+Keep the recovery key separate from both endpoints and all reports. Check the
+[stanza and original digest](../scripts/p1/README.md#upgrade-samples) before
+each read. Never regenerate a retained sample or mix phone and tag in one file.
 
-| Row | age / rage | Required stanza |
-| --- | --- | --- |
-| P13 | 1.3.1 / 0.12.1 | `phone-p256-v2` |
-| P14 | 1.4.0 / 0.13.0 | `phone-p256-v2` |
-| T1 | 1.3.1 / 0.12.1 | `p256tag` |
-| T2 | 1.4.0 / 0.13.0 | `p256tagv2` |
+| Row | age / rage | Stanza | Old writer → reader | New writer → reader |
+| --- | --- | --- | --- | --- |
+| P13 | 1.3.1 / 0.12.1 | `phone-p256-v2` | age → rage | rage → age |
+| P14 | 1.4.0 / 0.13.0 | `phone-p256-v2` | age → rage | rage → age |
+| T1 | 1.3.1 / 0.12.1 | `p256tag` | rage → age | age → rage |
+| T2 | 1.4.0 / 0.13.0 | `p256tagv2` | rage → age | age → rage |
 
-1. On each original pairing record the identity and device list match, privately
-   compare the full fingerprint and record stub, ciphertext and original digests.
-   Read retained samples with the phone and independently offline. Stop on failure.
-2. Upgrade each desktop first. Skip setup. Check version, status, unchanged stub,
-   live age and Shine image paths and hashes. Read retained files with the old
-   phone app before updating a phone shared by the desktops.
-3. Update Android in place with the verified APK. Check the installed bytes,
-   About version, original identity, devices, full fingerprints and unchanged stubs.
+Use each row's indicated reader for phone-assisted reads, with only the
+original stub and fresh native verification for every unwrap. For independent
+recovery disconnect the phone and supply only the independent recovery identity
+to **both** clients in the row, separately. Always use fresh outputs, require
+successful exit and compare bytes. Keep caller integration and recovery
+records distinct from direct phone-assisted reads.
+
+1. On RC 1 check original identity, device list and full fingerprint privately.
+   Prepare and seal the four old samples before changing either endpoint.
+   Record stub, ciphertext and original sample digests. Read all four old files
+   with the phone and recover each offline with both clients. Stop on failure.
+2. Upgrade each desktop first. Skip setup. Check version, status, unchanged
+   stub and actual running age and Shine plugin paths and hashes. Read the four
+   old files again with RC 1 on Android. Include a separate successful Shine
+   text request on each host. Complete all three hosts before updating the phone.
+3. Update Android in place with the verified APK. Check installed bytes, About
+   version, original identity, devices, full fingerprints and unchanged stubs.
    Stop on signer conflict or identity change. Never downgrade, uninstall, clear
    data, restore replay snapshots or re-pair to pass an upgrade.
-4. Create the new samples. For every retained and new file record age and rage
-   phone-assisted reads separately with only the original stub and fresh native
-   verification each time. Disconnect the phone and run each client again with
-   only the independent recovery identity. Use new output paths and require
-   successful exit and byte equality. Offline recovery cannot establish phone
-   support. Record actual caller integration separately.
+4. With both endpoints updated create four new files per host. Read all eight
+   using the table, then recover all eight offline with both clients.
+   Schedule the Apple Silicon reboot before reading an old paired v2 sample
+   to cover A2. Use signed Wi-Fi discovery for the four new reads on each
+   packaged host to cover A6 when the timing and process constraints match.
 5. Use separate disposable pairings for fresh setup and any physical lifecycle
-   drills. Keep the original upgrade control intact throughout.
+   drills. Preserve the original upgrade controls.
+
+This rotation covers both writers and readers per row across the two periods.
+It does not exercise both phone readers on every individual file. Require the
+[offline cross-client matrix](../scripts/p1/README.md#offline-upgrade-matrix)
+for both groups. Restore affected per-file dual reads and, where relevant,
+both writers in each period for parser, selection, client, custody or migration
+changes, failures or compatibility reports. An offline result cannot establish
+hardware compatibility.
+
+### Final scheduling budget
+
+Plan 92 successful native authorizations and reserve time for 100. These are
+estimates for single-key synthetic requests, never a cap or a pass criterion.
+Reference the same observation under multiple checks only when the candidate,
+host, pairing, route, sample, timing and all required observations match.
+Never carry an RC 1 result into final acceptance.
+
+| Work | Additional successful authorizations | Evidence shared |
+| --- | ---: | --- |
+| RC 1 baseline | 12 | Four per host |
+| Final desktops with RC 1 phone | 15 | Four plus Shine per host, A1/A3 installed paths |
+| Both endpoints updated | 24 | Eight per host, A2 and eight A6 reads included |
+| Three fresh Wi-Fi pairings | 1 | Reopen Intel T2 and check an independent recovery. Use new Windows and Apple Silicon pairings in later checks. |
+| A4 | 6 | Three fresh baselines and three fresh recoveries, with no A5 credit |
+| A5 | 14 | Twelve interruption recoveries plus two pre-verification rejection recoveries |
+| A7 | 12 | Sixteen retries including four direct age cancellations and recoveries shared with A5 |
+| A8 | 8 | Six successful reads plus two authorized responses deliberately left undelivered |
+
+The upgrade alone has 51 successful authorizations and 72 independent offline
+reads (24 before and 48 after). If A6 runs separately, add eight authorizations.
+Keep extra work for invalid timing, changed conditions and retries visible.
+Do not count cancellations, rejected inputs, pairing approvals or offline reads
+as successful phone unwraps. Device owners compare all fingerprints and
+perform all native confirmations and biometric operations themselves.
+
+For R1, distribute back, background and lock interruptions across the three
+first Wi-Fi attempts, then retry. Use USB pairing for natural expiry and
+A8 for the two QR pairings. Run A4 before testing existing USB reverse rules.
+For A5, use successful retries as known results before invalid inputs. Do not
+interrupt A6 with unrelated requests, network changes or restarts.
 
 ### Lifecycle and selection
 
@@ -307,15 +356,18 @@ Loss of focus during the Wi-Fi interruption invalidates that case.
 ### A5 and A6. Recovery and foreground Wi-Fi
 
 Beta 7 checked same-address recovery and both idle intervals. Supplement clock,
-listener ownership and fault fixtures with the [live recovery procedure](../scripts/p1/README.md#beta-7-recovery-and-feedback).
+listener ownership and fault fixtures with the [live recovery procedure](../scripts/p1/README.md#recovery-and-feedback).
 
 - **A5** — Require both sets of evidence below. Record them separately and
   reconcile them in independent review. Missing evidence in either set blocks
   approval. Any observed safety failure stops acceptance.
   - **Frozen packages on hardware.** Keep the app process alive on Wi-Fi and
-    Developer USB. Check cancellation, verification timeout, connection loss
-    during verification and a fresh request after each. Check both languages,
-    the verification countdown, the final `response_sent` indication and retry
+    Developer USB. On both Windows and Apple Silicon check cancellation,
+    verification timeout and connection loss during verification on each route.
+    Retry with a fresh request after each. For each route on one host also
+    check a pre-verification rejection after a known result has aged at least
+    one minute, confirm phone receipt and verify a new request succeeds.
+    Check both languages, the verification countdown, `response_sent` and retry
     guidance. Input rejected before verification must cause no prompt or
     response and preserve the last result. Require empty stdout on failure, fresh native
     verification on each retry and byte equality on the desktop. Check that
@@ -336,11 +388,15 @@ listener ownership and fault fixtures with the [live recovery procedure](../scri
 Review both required evidence sets independently for each RC and final candidate.
 Keep conditional hardware observations separate.
 
-- **Required on frozen packages.** Measure separate uninterrupted 30-minute
-  and two-hour foreground idle periods, repeated background and foreground
-  transitions, and a same-network reconnect that preserves the phone's
-  IPv4 address.
-  Keep the same app process and pairings. After each idle period or recovery,
+- **Required on frozen packages.** Run two background and foreground
+  cycles, then reconnect to the same network with the same IPv4 address.
+  Use the two reconnect reads as the baseline for one uninterrupted two-hour
+  foreground idle interval. A passive observation at 30 minutes provides no
+  decryption evidence. Repeat the independent 30-minute interval as well if
+  the phone model, OS, power policy or listener implementation changes or a
+  relevant issue is reported.
+  Keep the same app process and pairings. Neither desktop should find a
+  match in the background. Before and after idle and after each recovery,
   require both Windows and Apple Silicon to find exactly one signed match
   without an address override and decrypt a new sample with fresh native
   verification. Compare bytes on each desktop.
@@ -370,14 +426,27 @@ Keep conditional hardware observations separate.
 
 ### A7. Developer USB and Shine
 
-Beta 8 checked text invocation during upgrade. Run the
-[offline feedback fixture and physical matrix](../scripts/p1/README.md#beta-7-recovery-and-feedback).
-For direct age, Shine 2.14.2 text, file groups and Hybrid, cross Wi-Fi and
-Developer USB with progress off and on (16 combinations per full host).
-Record success, direct failure and fresh retry separately. Check USB device
-selection, wake, cable loss, pre-existing reverse rules and exact cleanup.
-Require byte-identical success, empty failure output, no dependent command
-on failure, no backend change and only one attempt.
+Require the [offline caller checks](../scripts/p1/README.md#offline-shine-matrix)
+on both Windows and Apple Silicon. On **each** host run all 16 combinations
+of the four callers, both routes and both progress settings offline, using
+success, failure and explicit retry. Then use the frozen plugin and signed APK
+for eight real combinations per host. Keep the default progress setting off.
+
+| Caller | Windows Wi-Fi | Windows USB | Apple Silicon Wi-Fi | Apple Silicon USB |
+| --- | --- | --- | --- | --- |
+| Direct age | off | on | on | off |
+| Shine 2.14.2 text | on | off | off | on |
+| Shine 2.14.2 file group | off | on | on | off |
+| Shine 2.14.2 Hybrid | on | off | off | on |
+
+For each live cell cancel in the native prompt, then explicitly start a new
+request and approve it. The retry supplies successful output evidence. Reuse
+the four direct age pairs from A5 and both A5 cable-loss checks when identical.
+Check USB selection, wake, existing reverse rules and exact cleanup on both
+hosts. Require one attempt per invocation, no backend switch, empty failed
+output, no dependent command on failure and exact successful bytes. Restore
+all 16 live cells on affected hosts for changes to callers, progress, process
+handling or USB cleanup, or additional missing feedback.
 
 Only the [known Shine 2.14.2 missing retry instructions](roadmap.md#shine-3x-follow-up)
 for file groups and Hybrid with progress off on both routes are deferred to
@@ -394,6 +463,14 @@ check small screens and window closure before fingerprint input. Exercise Escape
 close, cancellation, natural expiry, previously used response rejection and fresh
 retry. Distinguish detection, complete assembly, authenticated response handling
 and byte-identical decryption. Keep QR experimental even after these checks.
+
+On each host use one of the three successful responses again while it is
+still valid, with a different desktop request. Require complete assembly,
+explicit authenticated-response rejection and empty output without another
+phone authorization. A scan failure or timeout gives no credit. Use another
+preview mode for the fresh successful retry. Separately authorize a response
+without delivering it and observe natural expiry. Use the two real QR
+pairings and small-screen checks for R1 as well.
 
 ## After publication
 
@@ -413,6 +490,6 @@ return the approved stable scripts. This check supersedes the stable `latest`
 installation step in the [preparation review](independent-rc1-review-2026-12-19.md#remaining-work).
 Only then [advance both public manuals](documentation-maintenance.md#publication).
 
-If published RC 1 exposes a blocker, fix it, add regression coverage and
-repeat acceptance on RC 2. Add no new features. Otherwise proceed
-directly to a separate final candidate. Never promote RC results to final.
+Proceed directly from RC 1 to final. A blocker stops promotion. Fix it, add
+regression coverage and repeat review and acceptance on newly frozen final
+packages. A further public prerelease needs a separate decision.

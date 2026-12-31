@@ -6,9 +6,9 @@ recovery with the phone offline. See
 [what shipped](#shipped-in-rc-1), [supported devices](manual/support.md)
 and the [upgrade guide](manual/guides/recovery.md).
 
-Features are frozen. Prepare [v0.1.0](#v010--final-release) and settle the
-[stable support policy](#upgrade-and-support-policy). Cut [RC 2](#rc-2--only-if-needed)
-only if a release blocker requires a corrected candidate.
+Features are frozen. Go directly from RC 1 to a separately assembled and
+accepted [v0.1.0](#v010--final-release). Keep automatic route selection
+changes in the v0.2.0 plan.
 
 ## Target scope for v0.1.0
 
@@ -95,48 +95,36 @@ A widespread installation failure or a security failure blocks approval.
 
 ### Upgrade and support policy
 
-Through v0.1.0, verify [in-place upgrade](rc-acceptance.md#platform-and-upgrade-matrix)
-from the immediately preceding published release only. For the final candidate,
-start from RC 1 unless another candidate ships first.
-Keep the original identity, pairings and public stubs. Verify retained and new
-files across all supported recipient formats and test independent recovery.
-These checks make no compatibility commitment for older installations.
+The [stable policy](../SECURITY.md#stable-policy-from-v010) is agreed and
+takes effect on publication. Prioritize the latest stable release, decide
+critical backports individually and promise no fixed parallel support or
+response period. Announce normal removals at least one minor release ahead.
+Explain emergency restrictions and how to migrate existing ciphertext.
 
-RC 1 follows the [public security policy](../SECURITY.md#supported-versions).
-For personal files and secrets, use a trusted computer and keep an independent
-recovery key separate from both devices. Each use of the phone identity
-requires fresh verification. After approval, the computer can read the plaintext.
-Keep acceptance samples synthetic so no secrets enter test records.
+For v0.1.0 verify [direct upgrade](rc-acceptance.md#samples-and-order) from
+RC 1 only, one original pairing per host. Keep access to all supported file
+formats independently of the installation upgrade and patch policies.
+Use a trusted computer for personal files and secrets, require fresh native
+verification per phone unwrap and verify independent recovery offline.
+Use synthetic samples for acceptance.
 
-Before v0.1.0, confirm the supported configurations and document known limits,
-including the [desktop snapshot restore boundary](threat-model.md#desktop-replay-persistence-and-restore-boundary).
-Keep the README, security policy, crate READMEs, package guides and both
-manuals aligned with the verified scope.
+Align SECURITY, README, crate READMEs, package guides and both manual locales
+with the verified scope and [desktop restore limit](threat-model.md#desktop-replay-persistence-and-restore-boundary).
+Keep the public manuals and pin on RC 1 until final publication checks pass.
 
-The following policy is proposed for stable and still needs a maintainer
-decision.
+<a name="rc-2--only-if-needed"></a>
 
-- Allow personal secrets only on verified configurations with independent
-  recovery tested offline. Exclude unattended decryption and sole-copy
-  storage of irreplaceable credentials.
-- Maintain the newest patch of the current stable minor series. Offer
-  90 days of security fixes for the previous series after the next minor
-  release. Use the [private reporting channel](../SECURITY.md#reporting-a-vulnerability).
-- Announce normal deprecations at least one minor release and 90 days
-  ahead. For urgent safety issues explain the immediate restriction,
-  affected releases and recovery path. Preserve access to existing
-  ciphertext and document transitions explicitly.
+### Blockers before final
 
-## RC 2 — Only if needed
-
-Proceed directly to the final candidate unless a release blocker requires
-a fix. In that case, add regression coverage and repeat acceptance on the
-new RC packages, with additional checks for the affected paths. Add no
-features or platforms.
+Skip RC 2. On a blocker, stop, fix it, add regression coverage and repeat
+review and acceptance on a newly frozen final candidate. A further public
+prerelease would require a separate decision. Add no features or platforms.
 
 ## v0.1.0 — Final release
 
-1. Confirm the version and exact internal dependencies. Run full CI and
+1. Check the [v0.1.0 notes](releases/v0.1.0.md), versions and exact internal
+   dependencies. Reconcile the [reserved Android build](release-signing.md#rc-and-stable-checklist)
+   with all signed builds and intended installations. Run full CI and
    [registry preflight](crates-io-release.md#dispatch-a-preflight) on the
    final protected `main` commit.
 2. Build and audit the planned release assets below. Repeat [A1–A8](rc-acceptance.md#eight-carried-checks)
@@ -260,6 +248,27 @@ See the [protocol](protocol.md) and [version guide](manual/reference/releases.md
 
 ## After v0.1.0
 
+### v0.2.0 — Unified automatic transport selection
+
+Use the same `auto` policy on Windows and macOS for pairing and decryption.
+[Explicit transport choices](manual/guides/transports.md#automatic-routing-and-manual-overrides)
+and route hints continue to take precedence over automatic selection.
+
+1. Prefer foreground Wi-Fi when discovery finds one matching listener.
+2. If none responds, check whether ADB is available and exactly one eligible
+   Android device is online and authorized. For decryption, confirm that the
+   device matches the existing pairing. Skip ADB for iPhone.
+3. Offer QR when neither Wi-Fi nor Developer USB is available.
+
+Report the selected route or explain why selection stopped. Stop on discovery
+errors or a device mismatch. If multiple devices match, ask the user to choose.
+Finish selection before creating a pairing offer or unwrap request. Never
+switch routes or silently retry after that point.
+
+Verify upgrades with existing `auto` pairings on both desktop platforms.
+Preserve identities, pairings and access to existing ciphertext. Each unwrap
+still requires fresh native verification on the phone.
+
 ### Before expanding support
 
 - Apply the [device checks](release-signing.md#device-checks-by-release-scope)
@@ -289,7 +298,7 @@ visible in the [RC 1 notes](releases/v0.1.0-rc.1.md) and the user manual.
 
 With progress off, Shine 2.14.2 suppresses the phone plugin's final
 instructions for file groups and Hybrid over both Wi-Fi and Developer USB.
-The [offline check](../scripts/p1/README.md#beta-7-recovery-and-feedback)
+The [offline check](../scripts/p1/README.md#offline-shine-matrix)
 reproduced all four cases with age 1.4.0 on macOS. Direct age and ordinary
 Shine text decryption retained the instructions. File export and Hybrid
 file groups also reproduced the loss. These checks used synthetic failures.
